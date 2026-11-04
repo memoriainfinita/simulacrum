@@ -111,6 +111,41 @@ En el Xiaomi (Chrome 156, viewport 366×675 px CSS, viewport movido por código;
 | 1000 | Con ambos | 58 | 27 | 36 | 13 |
 | 2000 | Con ambos | 61 | 21 | 31 | 8 |
 
+## Modelo de datos y eventos
+
+- Un proyecto es una escena con N dispositivos
+- Un nodo del mapa de flujo es una pantalla del sistema emulado (inicio, app, llamada, popup)
+- Las conexiones son eventos; las acciones se asocian a la conexión
+- La escena tiene un reloj y variables compartidas entre dispositivos
+- Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y su propio mapa de flujo
+- La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
+- Cada dispositivo sigue su flujo aunque se corte la red
+- Eventos: toque en una zona, tiempo, orden remota, variable
+- Acciones: ir a una pantalla, escribir una variable, enviar un mensaje a otro dispositivo, lanzar una llamada, un popup o un mensaje
+
+## Layout del editor
+
+- Disposición C (escena primero) como base; el usuario personaliza su layout y puede mostrar u ocultar paneles y previews
+- Una preview oculta deja de renderizarse
+- El layout pertenece al usuario, no a la escena
+- Lienzo de diseño: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK
+
+Prueba de dockview-core 8.6.1 (MIT, sin dependencias), fijada en 8.6.1; la 8.8.3 tenía 5 días y hubo cuatro versiones entre el 28 y el 30 de octubre:
+
+| Acción (Chrome 156 y Firefox 155, headless) | renderer `always` | `onlyWhenVisible` |
+|---|---|---|
+| Cambiar de pestaña | no se recarga | no se recarga; el vídeo oculto se pausa |
+| Mover entre grupos, arrastrar, flotar | no se recarga | recarga el iframe al mover o arrastrar |
+| `fromJSON` con `reuseExistingPanels` | no se recarga | recarga el iframe |
+| `fromJSON` sin esa opción | reconstruye todo | reconstruye todo |
+| Ventana emergente | el iframe se recarga | el iframe se recarga |
+
+- Paneles de prueba: contador en Preact, `<video>` VP8 y iframe `srcdoc`; el ratón (HTML5 y puntero) arrastra bien
+- Con `always`, un vídeo en una pestaña oculta sigue reproduciéndose
+- El paquete ESM no incluye el CSS; se usó la build UMD. La página completa pesa 542 KB (104 KB comprimido)
+- Xiaomi (Chrome 156, toques inyectados por CDP): tocar una pestaña la activa y arrastrarla al otro grupo funciona sin recargar. Tocar una pestaña inactiva cerró su panel en una ejecución (hipótesis: el botón de cierre aparece bajo el dedo). El tirador entre grupos recibió los eventos y no cambió de tamaño
+- Sin probar: teclado y accesibilidad, ventana emergente con vídeo y contador, tableta, gestos reales de dedo
+
 ## Imagen en cámara
 
 - El parpadeo puede ocurrir y se tiene en cuenta al rodar; enfoque modesto

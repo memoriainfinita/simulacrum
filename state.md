@@ -7,6 +7,8 @@ last_updated: 2026-11-04
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
+Siguiente paso: revisión de `docs/spec.md` por mykl. Las pruebas que quedan necesitan su hardware o una versión nueva de Chrome (ver TODO).
+
 ## Project
 
 App web y móvil que emula un sistema operativo personalizable, de un LCARS a un iPhone actual, en móviles, tablets, televisiones y PCs. Sustituye la pantalla verde con marcas de tracking en rodajes: la pantalla se graba encendida, in camera. Control remoto y programable desde otro dispositivo en la red local.

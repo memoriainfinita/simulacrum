@@ -173,7 +173,7 @@ Emparejamiento:
 
 ## Editor, sistema, tiempo y proyecto
 
-Vistas: Mapa, Pantalla, Línea de tiempo y Sistema, como paneles del dock, sobre los mismos datos.
+Vistas: Mapa, Pantalla, Línea de tiempo, Sistema, Medios y Variables, como paneles del dock, sobre los mismos datos.
 
 Editor de pantalla:
 
@@ -215,6 +215,51 @@ Proyecto y envío:
 - Opción "solo lo que cambió" al enviar
 - Caudal del canal con vídeos grandes: sin probar
 - Lienzo de diseño: tableros G a L, confirmados por mykl el 2026-11-04
+
+## Entrada, datos, operación y exportación
+
+Entrada y preparación:
+
+- Inicio: proyectos recientes, nueva escena, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
+- Preparar el dispositivo (actor): nombre y tipo (móvil, tableta, tele, PC); comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión); termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
+- Ajustes: idioma, tema, nombre del dispositivo, conexión (central o en estrella), reconectar automáticamente, previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con vaciar caché, licencia GPL-3.0 con código fuente y licencias de terceros
+
+Datos y recursos:
+
+- Biblioteca de medios: imágenes, vídeos, sonidos y fuentes, con filtros, búsqueda, importar, detalle, "se usa en", reemplazar y eliminar; los medios sin usar se señalan
+- Variables y mensajes: variables con nombre, tipo (sí o no, número, texto, opción), valor inicial en cada toma, visible en el operador y dónde se usa; mensajes con nombre, origen, destino y dónde se envía
+- Editor de componente del paquete de sistema: partes, estados (reposo, pulsado, descartado) y enlace de cada parte a roles de color, forma y movimiento
+
+Operación y estados:
+
+- Menú de paneles y layouts: paneles (Escenario, Mapa, Pantalla, Inspector, Línea de tiempo, Operador, Medios, Variables), previews por dispositivo y disposiciones guardadas (Escena, Edición, Operador), con guardar la actual y restablecer
+- Operador en móvil y tableta: mismas funciones que en escritorio, con los dispositivos como fichas, controles grandes y el reloj fijo abajo
+- Avisos y estados: dispositivo desconectado, enviado, central que no responde (esperar o tomar el control; mecanismo sin probar), versión desactualizada (enviar cambios), medio que no carga (reintentar o quitar) y escena sin dispositivos
+
+Exportación:
+
+- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus), vista previa, progreso, tiempo estimado y descarga
+- Solo en Chrome de escritorio
+- Lienzo de diseño: tableros N a W, confirmados por mykl el 2026-11-04; el tablero M es el inventario de pantallas
+- Calibración del dispositivo y editor en tableta: propuestas sin diseñar
+
+## Marca
+
+- Logo: el visor, con cuatro esquinas de encuadre y un punto central; nombre "simulacrum" en minúsculas
+- Acento: orquídea #b183f0; texto sobre el acento #100d1a
+- Contraste: acento sobre el fondo #101216 6,6:1; texto oscuro sobre el acento 6,7:1
+- Acento del tema claro y tono del logo sobre fondo claro: sin decidir (propuesta #8e5fd8, contraste 3,9:1 sobre #eef1f7)
+
+## Arquitectura (esquema propuesto, sin confirmar)
+
+Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo.
+
+- Aplicaciones: editor, operador, actor y exportación
+- Interfaz: Preact, dockview-core y React Flow en el editor; Preact y paneles del dock en el operador; runtime DOM con las pantallas del paquete de sistema en el actor; HTML-in-Canvas, Mediabunny y ffmpeg.wasm para el vídeo limpio
+- Núcleo sin interfaz: modelo de datos, motor de flujo, reloj de escena, variables y mensajes
+- Servicios del navegador: almacenamiento (archivo .simulacrum), red (WebRTC con señalización manual), PWA (service worker, Wake Lock, pantalla completa) y audio y vídeo
+- Pila y alojamiento: Vite, Preact, GitHub Pages, Playwright en Firefox y Chrome, licencia GPL-3.0
+- Candidatos sin decidir: señales, IndexedDB y OPFS para el almacenamiento, la agrupación "Audio y vídeo" y el marco de pruebas del núcleo
 
 ## Imagen en cámara
 

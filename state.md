@@ -92,6 +92,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Dock (`pages/dock.html`, `src/dock.mjs`, `tests/dock.mjs`, `tests/phone-dock.mjs`; resultados en `results/dock*.json` y `results/phone-dock.json`): dockview-core 8.6.1 exacta (MIT, sin dependencias). Con `renderer: 'always'` no recarga paneles al cambiar, mover, arrastrar, flotar ni con `fromJSON` y `reuseExistingPanels`; la ventana emergente recarga el iframe. En el Xiaomi el arrastre táctil de pestañas funciona; el tirador no respondió y tocar una pestaña inactiva cerró el panel. Detalle en `docs/spec.md`
 - 2026-11-04: mykl confirmó dockview-core 8.6.1 con capa propia como dock, y revisó y aprobó el diseño de modo simulación, operador y emparejamiento (tableros D, E y F del lienzo). Detalle en `docs/captura-2026-11-04-c.md`
 - 2026-11-04: mykl confirmó el diseño de editor de pantalla (construir y sobre imagen), paquete de sistema, línea de tiempo, modo tracking y proyecto y envío (tableros G a L del lienzo), y las listas cerradas de eventos y acciones. Detalle en `docs/captura-2026-11-04-c.md` y `docs/spec.md`
+- 2026-11-04: mykl confirmó otras diez pantallas del lienzo (tableros N a W: inicio, preparar el dispositivo, ajustes, medios, variables y mensajes, editor de componente, menú de paneles, operador en móvil y tableta, avisos y exportar vídeo). El inventario (tablero M) marca 21 pantallas diseñadas, ninguna que falte y dos propuestas sin diseñar: calibración del dispositivo y editor en tableta
+- 2026-11-04: mykl eligió la marca: logo 6 (visor) y acento orquídea #b183f0 (texto sobre acento #100d1a), que sustituye al naranja; los tableros A a W del lienzo ya lo usan (salvo el ámbar de avisos y del inventario) y la página "Archivo" guarda las rondas descartadas en la página "Archivo". Esquema de arquitectura en el tablero Y, sin confirmar. Detalle en `docs/captura-2026-11-04-c.md` y `docs/spec.md`
 
 ## Preferences
 
@@ -118,4 +120,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Pestañas propias sin botón de cierre accidental; investigar el redimensionado táctil
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
+- [ ] Probar el mecanismo para que otro dispositivo tome el control cuando falla el central
+- [ ] Decidir si se diseñan la calibración del dispositivo (parpadeo, fps reales, color) y el editor en tableta, que siguen como propuestas
+- [ ] Revisar el esquema de arquitectura (tablero Y) y decidir señales, almacenamiento (IndexedDB y OPFS) y marco de pruebas del núcleo
+- [ ] Decidir el acento del tema claro y el tono del logo sobre fondo claro
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

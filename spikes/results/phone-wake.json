@@ -1,0 +1,203 @@
+{
+  "timeoutMs": 15000,
+  "runs": [
+    {
+      "name": "phone-wake-con",
+      "wl": 1,
+      "observedS": 93,
+      "wakeLocksAlFinal": [
+        "SCREEN_BRIGHT_WAKE_LOCK           'WindowManager/displayId:0' ON_AFTER_RELEASE ACQ=-1m33s444ms (uid=1000 pid=1918 pkg=android ws=WorkSource{10178 com.android.ch"
+      ],
+      "events": [
+        {
+          "t": 6,
+          "tag": "ready",
+          "vis": "visible"
+        },
+        {
+          "t": 90,
+          "tag": "granted",
+          "vis": "visible"
+        }
+      ],
+      "samples": [
+        {
+          "s": 5,
+          "wake": "Awake",
+          "beats": 2,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 10,
+          "wake": "Awake",
+          "beats": 5,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 15,
+          "wake": "Awake",
+          "beats": 7,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 20,
+          "wake": "Awake",
+          "beats": 10,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 26,
+          "wake": "Awake",
+          "beats": 13,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 31,
+          "wake": "Awake",
+          "beats": 15,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 36,
+          "wake": "Awake",
+          "beats": 18,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 41,
+          "wake": "Awake",
+          "beats": 20,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 46,
+          "wake": "Awake",
+          "beats": 23,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 52,
+          "wake": "Awake",
+          "beats": 25,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 57,
+          "wake": "Awake",
+          "beats": 28,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 62,
+          "wake": "Awake",
+          "beats": 31,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 67,
+          "wake": "Awake",
+          "beats": 33,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 72,
+          "wake": "Awake",
+          "beats": 36,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 77,
+          "wake": "Awake",
+          "beats": 38,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 83,
+          "wake": "Awake",
+          "beats": 41,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 88,
+          "wake": "Awake",
+          "beats": 44,
+          "vis": "visible",
+          "held": true
+        },
+        {
+          "s": 93,
+          "wake": "Awake",
+          "beats": 46,
+          "vis": "visible",
+          "held": true
+        }
+      ]
+    },
+    {
+      "name": "phone-wake-sin",
+      "wl": 0,
+      "observedS": 21,
+      "wakeLocksAlFinal": [],
+      "events": [
+        {
+          "t": 0,
+          "tag": "sin-wakelock",
+          "vis": "visible"
+        },
+        {
+          "t": 2,
+          "tag": "ready",
+          "vis": "visible"
+        },
+        {
+          "t": 15496,
+          "tag": "visibility hidden",
+          "vis": "hidden"
+        }
+      ],
+      "samples": [
+        {
+          "s": 5,
+          "wake": "Awake",
+          "beats": 2,
+          "vis": "visible",
+          "held": false
+        },
+        {
+          "s": 10,
+          "wake": "Awake",
+          "beats": 5,
+          "vis": "visible",
+          "held": false
+        },
+        {
+          "s": 15,
+          "wake": "Dozing",
+          "beats": 7,
+          "vis": "hidden",
+          "held": false
+        },
+        {
+          "s": 21,
+          "wake": "Dozing"
+        }
+      ]
+    }
+  ]
+}

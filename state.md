@@ -84,6 +84,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
     - WebRTC desde el origen público del móvil hacia el PC, sin ningún permiso: canal abierto (44 ms, el PC ya esperaba), camino directo UDP host a host, candidato del móvil `192.168.1.36` (IP, no mDNS), RTT mínimo 4,2 ms y mediana 5,4 ms en 30 pings. Los textos de la pantalla tras la prueba no muestran ningún aviso
     - `fetch` `no-cors` desde el origen público a `192.168.1.34:5180` y a `localhost:5180`: Chrome muestra el aviso "example.com wants to access other devices on your local network" con Block y Allow, y mientras no se decide las peticiones quedan pendientes (las aborté a los 15 s). La consola avisa de contenido mixto (HTTPS pide HTTP). No pulsé Block ni Allow para no guardar un ajuste de sitio en el Chrome de mykl; la pestaña de example.com y otras de pruebas siguen abiertas (22 pestañas en total)
     - No probado: WebSocket a la LAN desde origen público, qué hace Allow en Android, versiones de Chrome posteriores a la 156
+  - Wake Lock frente al apagado de pantalla (Chrome 156 de Android en pestaña, tiempo de pantalla de 15 s puesto por mykl; `pages/wake.html`, `tests/phone-wake.mjs`, `results/phone-wake.json`; sin tocar el móvil durante la prueba): con Wake Lock concedido (a los 90 ms) la pantalla siguió `Awake` los 93 s observados (seis veces el tiempo de apagado), la página `visible` y `dumpsys power` mostró un `SCREEN_BRIGHT_WAKE_LOCK` de WindowManager con WorkSource de Chrome. Sin Wake Lock, como control, la pantalla pasó a `Dozing` a los 15 s y la página a `hidden` a los 15,5 s. No probado: recuperar el Wake Lock tras ocultar la página y volver, ni bloqueo manual con el botón
   - No probado aún: latencia real de audio con sonido; cómo evitar que las barras del sistema aparezcan tras un gesto de borde en Chrome
 
 ## Preferences
@@ -102,7 +103,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Repetir la prueba del permiso de red local (`tests/lna.mjs` en el PC, `tests/lna-phone.mjs` en el móvil) cada vez que salga una versión nueva de Chrome: WebRTC y WebSocket están anunciados para el permiso y hoy WebRTC no lo pide; probar también WebSocket
 - [ ] Medir la latencia real de salida de audio del Xiaomi (bucle con micrófono) y con altavoz externo
 - [ ] Probar cómo ocultar las barras que aparecen tras un gesto de borde y qué hace volver con navegación por gestos; decidir cómo se evita la salida accidental del actor (la trampa de historial no basta)
-- [ ] Probar que el Wake Lock evita el apagado con un tiempo de pantalla corto (lo cambia mykl en el móvil)
+- [ ] Wake Lock: probar que se recupera al ocultar la página y volver a ella
 - [ ] Firefox Android: probar instalar como PWA, el gesto de salida con el dedo de verdad y la entrada a pantalla completa sin toque previo
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
 - [ ] React Flow: probar arrastrar y conectar desde los manejadores de los nodos de evento, y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps)

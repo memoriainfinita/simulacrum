@@ -42,6 +42,7 @@ Resultados de pruebas (Xiaomi, Chrome 156):
 - Firefox 158 de Android, pestaña: `requestFullscreen` tras un toque entra en pantalla completa real (`innerHeight` igual al alto de pantalla, `display-mode: fullscreen`), sin barras del sistema en la captura pero con el aviso propio de Firefox "Drag from top & press back to exit"
 - En esa pestaña, los deslizamientos inyectados por adb desde el borde superior, inferior y lateral no la cierran; Volver sí
 - El viewport de Firefox en el Xiaomi es de 288×640 px CSS frente a 366×814 de Chrome
+- Wake Lock en Chrome 156 de Android con el tiempo de pantalla en 15 s: con Wake Lock la pantalla siguió despierta los 93 s observados; sin él, como control, pasó a `Dozing` a los 15 s y la página a `hidden`
 - Animaciones por compositor a 60 fps; hilo principal cargado, unos 30 fps; vídeo 720×1560 con 5 fotogramas perdidos de 297
 
 ## Control remoto y programación
@@ -237,7 +238,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: permiso de red local en versiones de Chrome posteriores a la 156 y con WebSocket; no se probó Allow en Android]
 - [PENDIENTE: QR con cámara real; Firefox Android]
 - [PENDIENTE: latencia real de audio con sonido]
-- [PENDIENTE: Wake Lock frente al apagado de pantalla; salida accidental con gestos laterales en Chrome]
+- [PENDIENTE: salida accidental con gestos laterales en Chrome; recuperación del Wake Lock tras ocultar la página]
 - [PENDIENTE: Firefox Android: instalar como PWA, gesto de salida con el dedo de verdad, entrada a pantalla completa sin toque previo]
 - [PENDIENTE: sincronía física con cámara]
 - [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]

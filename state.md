@@ -72,7 +72,14 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
     - WebRTC desde el origen público hacia el móvil en `192.168.1.36`: se abrió el canal sin ningún permiso en las cuatro variantes, en 45-162 ms (el móvil ya esperaba), camino directo UDP host a host, RTT mediano de 5 a 8,7 ms. En Chrome 156 de escritorio WebRTC no está sujeto al permiso de red local
     - La variante de control con `--disable-features=LocalNetworkAccessChecks` no es un control limpio: la petición a la LAN siguió bloqueada y la de loopback pasó. No cuenta como evidencia
     - No probado: Chrome de Android como origen público, ni versiones posteriores a la 156. El artículo de Chrome anuncia que WebSocket y WebRTC se incorporarán al permiso
-  - No probado aún: Firefox Android, latencia real de audio con sonido, cómo evitar que las barras del sistema aparezcan tras un gesto
+  - React Flow en el Xiaomi (Chrome 156 de Android, viewport de 366×675 px CSS con dpr 2,95; `src/flow3.mjs` con `?auto=1` mueve el viewport por código con `setViewport` en fases de 1,5 a 2 s, así que no depende de gestos; `tests/phone-flow.mjs`, `results/phone-flow4.json`). Fps en reposo / zoom adentro / desplazar / zoom afuera; en los casos lentos hubo entre 1 y 14 fotogramas por fase, así que son cifras gruesas:
+    - 300 nodos sin nivel de detalle ni `onlyRenderVisibleElements`: 58 / 6 / 9 / 6,5
+    - 300 nodos con ambos: 61 / 34 / 25 / 33
+    - 1000 nodos sin: 22 / 1,9 / 0,5 / 1,1; con ambos: 58 / 27 / 36 / 13
+    - 2000 nodos con ambos: 61 / 21 / 31 / 8
+    - La primera tanda salió sin `<meta name="viewport">`: Chrome maquetó la página a 980×1807 px CSS y dio cifras peores (guardada en `results/phone-flow4-sin-viewport.json`); se corrigió la página y se repitió
+  - Firefox 158 de Android, pantalla completa en pestaña (`pages/ff-fs.html`, `tests/phone-ff.mjs`, `results/phone-ff-fs-firefox.json`; capturas en `results/phone-ff/`, ignoradas por git): tras un toque en la página, `requestFullscreen` entra (`document.fullscreenElement` activo, `innerHeight` 640 igual que `screen.height`, `display-mode: fullscreen` verdadero) y en la captura no se ve ninguna barra del sistema, pero Firefox muestra su propio aviso "Drag from top & press back to exit". Los deslizamientos inyectados por adb desde el borde superior, el inferior y el lateral no la cierran y no muestran barras; la tecla Volver la cierra (`innerHeight` vuelve a 525). El viewport de Firefox en este móvil es de 288×640 px CSS, frente a 366×814 de Chrome. No probado: instalar como PWA en Firefox, gesto con el dedo de verdad, entrar sin toque previo
+  - No probado aún: latencia real de audio con sonido; cómo evitar que las barras del sistema aparezcan tras un gesto de borde en Chrome
 
 ## Preferences
 
@@ -91,8 +98,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Medir la latencia real de salida de audio del Xiaomi (bucle con micrófono) y con altavoz externo
 - [ ] Probar cómo ocultar las barras que aparecen tras un gesto de borde y qué hace volver con navegación por gestos; decidir cómo se evita la salida accidental del actor (la trampa de historial no basta)
 - [ ] Probar que el Wake Lock evita el apagado con un tiempo de pantalla corto (lo cambia mykl en el móvil)
-- [ ] Probar pantalla completa en una pestaña de Firefox de Android
+- [ ] Firefox Android: probar instalar como PWA, el gesto de salida con el dedo de verdad y la entrada a pantalla completa sin toque previo
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
-- [ ] React Flow: probar arrastrar y conectar desde los manejadores de los nodos de evento, y medir en móvil y tableta
+- [ ] React Flow: probar arrastrar y conectar desde los manejadores de los nodos de evento, y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps)
 - [ ] Revisar el resto de `docs/spec.md` (modo simulación y "vista previa" confirmados el 2026-11-04)
 - [ ] Licencias (GPL-3.0 decidida el 2026-11-04): leídas las de preact, React Flow y sus dependencias, @ffmpeg/ffmpeg, @ffmpeg/util (MIT), mediabunny (MPL-2.0, sin aviso de incompatibilidad) y el núcleo (GPL-2.0-or-later, `--enable-gpl`). Leídas también las bibliotecas del núcleo (segunda tanda del PC); sin leer: zlib y la versión de la LGPL de libmp3lame. Falta decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo y confirmar el aviso de licencias

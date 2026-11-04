@@ -1,0 +1,101 @@
+{
+  "pkg": "org.mozilla.firefox",
+  "steps": [
+    {
+      "step": "listo",
+      "state": {
+        "t": 1502,
+        "tag": "tick",
+        "fs": false,
+        "iw": 288,
+        "ih": 525,
+        "vvw": 288,
+        "vvh": 524.8,
+        "sw": 288,
+        "sh": 640,
+        "vis": "visible",
+        "dm": false
+      }
+    },
+    {
+      "step": "tras-tocar",
+      "state": {
+        "t": 4502,
+        "tag": "tick",
+        "fs": true,
+        "iw": 288,
+        "ih": 640,
+        "vvw": 288,
+        "vvh": 640,
+        "sw": 288,
+        "sh": 640,
+        "vis": "visible",
+        "dm": true
+      }
+    },
+    {
+      "step": "tras-deslizar-arriba",
+      "state": {
+        "t": 7503,
+        "tag": "tick",
+        "fs": true,
+        "iw": 288,
+        "ih": 640,
+        "vvw": 288,
+        "vvh": 640,
+        "sw": 288,
+        "sh": 640,
+        "vis": "visible",
+        "dm": true
+      }
+    },
+    {
+      "step": "tras-deslizar-abajo",
+      "state": {
+        "t": 10503,
+        "tag": "tick",
+        "fs": true,
+        "iw": 288,
+        "ih": 640,
+        "vvw": 288,
+        "vvh": 640,
+        "sw": 288,
+        "sh": 640,
+        "vis": "visible",
+        "dm": true
+      }
+    },
+    {
+      "step": "tras-deslizar-lateral",
+      "state": {
+        "t": 15006,
+        "tag": "tick",
+        "fs": true,
+        "iw": 288,
+        "ih": 640,
+        "vvw": 288,
+        "vvh": 640,
+        "sw": 288,
+        "sh": 640,
+        "vis": "visible",
+        "dm": true
+      }
+    },
+    {
+      "step": "tras-volver",
+      "state": {
+        "t": 18008,
+        "tag": "tick",
+        "fs": false,
+        "iw": 288,
+        "ih": 525,
+        "vvw": 288,
+        "vvh": 524.8,
+        "sw": 288,
+        "sh": 640,
+        "vis": "visible",
+        "dm": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spike fullscreen tab</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101828; color: #fff; font: 20px system-ui, sans-serif; }
+  #btn { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; border: 8px solid #f7b731; box-sizing: border-box; user-select: none; }
+</style>
+<div id="btn">toca para pantalla completa</div>
+<script>
+const NAME = new URLSearchParams(location.search).get('name') || 'phone-ff-fs';
+const log = [];
+const t0 = performance.now();
+const post = () => fetch('/result?name=' + NAME, { method: 'POST', body: JSON.stringify({ ua: navigator.userAgent, dpr: devicePixelRatio, log }) }).catch(() => {});
+function snap(tag) {
+  const vv = window.visualViewport;
+  log.push({
+    t: Math.round(performance.now() - t0), tag, fs: !!document.fullscreenElement, iw: innerWidth, ih: innerHeight,
+    vvw: vv ? Math.round(vv.width * 10) / 10 : null, vvh: vv ? Math.round(vv.height * 10) / 10 : null,
+    sw: screen.width, sh: screen.height, vis: document.visibilityState, dm: matchMedia('(display-mode: fullscreen)').matches,
+  });
+  post();
+}
+document.addEventListener('fullscreenchange', () => snap('fullscreenchange'));
+document.addEventListener('fullscreenerror', () => snap('fullscreenerror'));
+document.addEventListener('visibilitychange', () => snap('visibilitychange'));
+addEventListener('resize', () => snap('resize'));
+addEventListener('popstate', () => snap('popstate'));
+document.getElementById('btn').addEventListener('click', () => {
+  snap('click');
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => snap('enter-ok')).catch((e) => snap('enter-error ' + String(e).slice(0, 80)));
+});
+setInterval(() => snap('tick'), 1500);
+snap('ready');
+</script>

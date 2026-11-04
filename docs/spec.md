@@ -39,6 +39,9 @@ Resultados de pruebas (Xiaomi, Chrome 156):
 - Volver puede sacar a la PWA; la trampa de historial no es fiable
 - El deslizamiento desde el borde muestra las barras del sistema sin sacar la PWA
 - `inputmode="none"` evita el teclado del sistema; un campo normal lo abre y reduce `visualViewport`
+- Firefox 158 de Android, pestaña: `requestFullscreen` tras un toque entra en pantalla completa real (`innerHeight` igual al alto de pantalla, `display-mode: fullscreen`), sin barras del sistema en la captura pero con el aviso propio de Firefox "Drag from top & press back to exit"
+- En esa pestaña, los deslizamientos inyectados por adb desde el borde superior, inferior y lateral no la cierran; Volver sí
+- El viewport de Firefox en el Xiaomi es de 288×640 px CSS frente a 366×814 de Chrome
 - Animaciones por compositor a 60 fps; hilo principal cargado, unos 30 fps; vídeo 720×1560 con 5 fotogramas perdidos de 297
 
 ## Control remoto y programación
@@ -95,6 +98,16 @@ Fps con nivel de detalle por zoom (`useStore`, umbral 0,45) y `onlyRenderVisible
 | 2000 | 61 | 42 | 60 | 32 |
 
 - Sin `onlyRenderVisibleElements`, 2000 nodos con nivel de detalle baja a 2 fps al desplazar con zoom 2
+
+En el Xiaomi (Chrome 156, viewport 366×675 px CSS, viewport movido por código; cifras gruesas por pocos fotogramas en los casos lentos):
+
+| Nodos | Configuración | Reposo | Zoom adentro | Desplazar | Zoom afuera |
+|---|---|---|---|---|---|
+| 300 | Sin nivel de detalle ni solo visibles | 58 | 6 | 9 | 6,5 |
+| 300 | Con ambos | 61 | 34 | 25 | 33 |
+| 1000 | Sin | 22 | 1,9 | 0,5 | 1,1 |
+| 1000 | Con ambos | 58 | 27 | 36 | 13 |
+| 2000 | Con ambos | 61 | 21 | 31 | 8 |
 
 ## Imagen en cámara
 
@@ -223,9 +236,10 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: Chrome de Android como origen público del permiso de red local; versiones posteriores a la 156]
 - [PENDIENTE: QR con cámara real; Firefox Android]
 - [PENDIENTE: latencia real de audio con sonido]
-- [PENDIENTE: Wake Lock frente al apagado de pantalla; salida accidental con gestos laterales; Firefox Android a pantalla completa]
+- [PENDIENTE: Wake Lock frente al apagado de pantalla; salida accidental con gestos laterales en Chrome]
+- [PENDIENTE: Firefox Android: instalar como PWA, gesto de salida con el dedo de verdad, entrada a pantalla completa sin toque previo]
 - [PENDIENTE: sincronía física con cámara]
 - [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]
 - [PENDIENTE: decidir si H.265 se descarta; WebCodecs no lo codifica en el Chrome probado y ffmpeg.wasm no termina]
-- [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en móvil y tableta]
+- [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en tableta]
 - [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo de ffmpeg.wasm]

@@ -1,0 +1,254 @@
+{
+  "runs": [
+    {
+      "run": "300-l0-v0",
+      "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36",
+      "dpr": 2.950000047683716,
+      "w": 366,
+      "h": 675,
+      "N": 300,
+      "LOD": false,
+      "MINI": true,
+      "VIS": false,
+      "zoomStart": 0.11048627191531592,
+      "domNodes": 300,
+      "farStart": 0,
+      "idle": {
+        "n": 118,
+        "mean": 17.2,
+        "median": 16.6,
+        "p95": 16.7,
+        "max": 33.3,
+        "fps": 58.2
+      },
+      "zoomIn": {
+        "n": 10,
+        "mean": 167.6,
+        "median": 182.8,
+        "p95": 465.6,
+        "max": 465.6,
+        "fps": 6
+      },
+      "zoomAfterIn": 1.3861251116921645,
+      "farAfterIn": 0,
+      "pan": {
+        "n": 18,
+        "mean": 115.3,
+        "median": 116.4,
+        "p95": 216.1,
+        "max": 216.1,
+        "fps": 8.7
+      },
+      "zoomOut": {
+        "n": 14,
+        "mean": 154.1,
+        "median": 133.1,
+        "p95": 498.8,
+        "max": 498.8,
+        "fps": 6.5
+      },
+      "zoomAfterOut": 0.041242206182345004,
+      "farAfterOut": 0
+    },
+    {
+      "run": "300-l1-v1",
+      "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36",
+      "dpr": 2.950000047683716,
+      "w": 366,
+      "h": 675,
+      "N": 300,
+      "LOD": true,
+      "MINI": true,
+      "VIS": true,
+      "zoomStart": 0.11048627191531592,
+      "domNodes": 300,
+      "farStart": 300,
+      "idle": {
+        "n": 123,
+        "mean": 16.4,
+        "median": 16.6,
+        "p95": 16.7,
+        "max": 17.2,
+        "fps": 61.1
+      },
+      "zoomIn": {
+        "n": 53,
+        "mean": 29.7,
+        "median": 16.6,
+        "p95": 116.5,
+        "max": 149.7,
+        "fps": 33.7
+      },
+      "zoomAfterIn": 1.8364078065250138,
+      "farAfterIn": 0,
+      "pan": {
+        "n": 52,
+        "mean": 39.3,
+        "median": 46.3,
+        "p95": 66.5,
+        "max": 83.1,
+        "fps": 25.5
+      },
+      "zoomOut": {
+        "n": 67,
+        "mean": 29.9,
+        "median": 16.7,
+        "p95": 83.1,
+        "max": 116.5,
+        "fps": 33.4
+      },
+      "zoomAfterOut": 0.02061026334273875,
+      "farAfterOut": 300
+    },
+    {
+      "run": "1000-l0-v0",
+      "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36",
+      "dpr": 2.950000047683716,
+      "w": 366,
+      "h": 675,
+      "N": 1000,
+      "LOD": false,
+      "MINI": true,
+      "VIS": false,
+      "zoomStart": 0.06181750879141218,
+      "domNodes": 1000,
+      "farStart": 0,
+      "idle": {
+        "n": 46,
+        "mean": 44.7,
+        "median": 33.3,
+        "p95": 66.6,
+        "max": 83.1,
+        "fps": 22.4
+      },
+      "zoomIn": {
+        "n": 5,
+        "mean": 518.2,
+        "median": 182.8,
+        "p95": 1812.3,
+        "max": 1812.3,
+        "fps": 1.9
+      },
+      "zoomAfterIn": 0.3758032411257683,
+      "farAfterIn": 0,
+      "pan": {
+        "n": 1,
+        "mean": 2045.7,
+        "median": 2045.7,
+        "p95": 2045.7,
+        "max": 2045.7,
+        "fps": 0.5
+      },
+      "zoomOut": {
+        "n": 3,
+        "mean": 877.8,
+        "median": 1113.9,
+        "p95": 1496.4,
+        "max": 1496.4,
+        "fps": 1.1
+      },
+      "zoomAfterOut": 0.04047207777602189,
+      "farAfterOut": 0
+    },
+    {
+      "run": "1000-l1-v1",
+      "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36",
+      "dpr": 2.950000047683716,
+      "w": 366,
+      "h": 675,
+      "N": 1000,
+      "LOD": true,
+      "MINI": true,
+      "VIS": true,
+      "zoomStart": 0.06181750879141218,
+      "domNodes": 1000,
+      "farStart": 1000,
+      "idle": {
+        "n": 118,
+        "mean": 17.1,
+        "median": 16.3,
+        "p95": 20.4,
+        "max": 30.2,
+        "fps": 58.5
+      },
+      "zoomIn": {
+        "n": 42,
+        "mean": 36.7,
+        "median": 33.2,
+        "p95": 99.7,
+        "max": 133,
+        "fps": 27.3
+      },
+      "zoomAfterIn": 1.81069927071624,
+      "farAfterIn": 0,
+      "pan": {
+        "n": 72,
+        "mean": 27.8,
+        "median": 16.7,
+        "p95": 49.9,
+        "max": 89.5,
+        "fps": 36
+      },
+      "zoomOut": {
+        "n": 26,
+        "mean": 77.3,
+        "median": 49.9,
+        "p95": 232.8,
+        "max": 249.4,
+        "fps": 12.9
+      },
+      "zoomAfterOut": 0.02108737822015646,
+      "farAfterOut": 1000
+    },
+    {
+      "run": "2000-l1-v1",
+      "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36",
+      "dpr": 2.950000047683716,
+      "w": 366,
+      "h": 675,
+      "N": 2000,
+      "LOD": true,
+      "MINI": true,
+      "VIS": true,
+      "zoomStart": 0.04394158663333772,
+      "domNodes": 2000,
+      "farStart": 2000,
+      "idle": {
+        "n": 123,
+        "mean": 16.3,
+        "median": 16.4,
+        "p95": 16.5,
+        "max": 16.5,
+        "fps": 61.5
+      },
+      "zoomIn": {
+        "n": 34,
+        "mean": 47.3,
+        "median": 33.2,
+        "p95": 133,
+        "max": 166.3,
+        "fps": 21.1
+      },
+      "zoomAfterIn": 1.8747869284686522,
+      "farAfterIn": 0,
+      "pan": {
+        "n": 63,
+        "mean": 32.2,
+        "median": 16.7,
+        "p95": 66.5,
+        "max": 99.7,
+        "fps": 31.1
+      },
+      "zoomOut": {
+        "n": 19,
+        "mean": 126.3,
+        "median": 83.1,
+        "p95": 698.3,
+        "max": 698.3,
+        "fps": 7.9
+      },
+      "zoomAfterOut": 0.039448411068202335,
+      "farAfterOut": 2000
+    }
+  ]
+}

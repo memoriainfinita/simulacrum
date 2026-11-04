@@ -65,6 +65,56 @@ window.__gpu = () => {
   return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'sin info';
 };
 
+// Automatic run for devices where scripted wheel/drag is not available (phone): drives the viewport from code
+const AUTO = q.get('auto') === '1';
+const RUN = q.get('run') || 'x';
+const stats = (iv) => {
+  const s = iv.slice().sort((a, b) => a - b);
+  const m = iv.reduce((a, b) => a + b, 0) / iv.length;
+  return { n: iv.length, mean: +m.toFixed(1), median: +s[Math.floor(s.length / 2)].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1), fps: +(1000 / m).toFixed(1) };
+};
+function phase(ms, step) {
+  return new Promise((resolve) => {
+    const iv = [];
+    let last = null;
+    let t0 = null;
+    (function f(ts) {
+      if (t0 === null) t0 = ts;
+      if (last !== null) iv.push(ts - last);
+      last = ts;
+      const p = (ts - t0) / ms;
+      if (p >= 1) { resolve(stats(iv)); return; }
+      if (step) step(p);
+      requestAnimationFrame(f);
+    })(performance.now());
+    requestAnimationFrame(() => {});
+  });
+}
+async function runAuto(rf) {
+  const r = { run: RUN, ua: navigator.userAgent, dpr: devicePixelRatio, w: innerWidth, h: innerHeight, N, LOD, MINI, VIS };
+  try {
+    const cx = innerWidth / 2, cy = innerHeight / 2;
+    const vp0 = rf.getViewport();
+    r.zoomStart = vp0.zoom;
+    r.domNodes = document.querySelectorAll('.react-flow__node').length;
+    r.farStart = document.querySelectorAll('.far').length;
+    r.idle = await phase(2000, null);
+    const zoomAbout = (v, z) => ({ zoom: z, x: cx - (cx - v.x) * (z / v.zoom), y: cy - (cy - v.y) * (z / v.zoom) });
+    const lerpLog = (a, b, p) => a * Math.pow(b / a, p);
+    r.zoomIn = await phase(1500, (p) => rf.setViewport(zoomAbout(vp0, lerpLog(vp0.zoom, 2, p))));
+    const vp1 = rf.getViewport();
+    r.zoomAfterIn = vp1.zoom;
+    r.farAfterIn = document.querySelectorAll('.far').length;
+    r.pan = await phase(2000, (p) => rf.setViewport({ zoom: vp1.zoom, x: vp1.x - 1500 * p, y: vp1.y - 750 * p }));
+    const vp2 = rf.getViewport();
+    r.zoomOut = await phase(2000, (p) => rf.setViewport(zoomAbout(vp2, lerpLog(vp2.zoom, 0.02, p))));
+    r.zoomAfterOut = rf.getViewport().zoom;
+    r.farAfterOut = document.querySelectorAll('.far').length;
+  } catch (e) { r.error = String(e).slice(0, 200); }
+  try { await fetch('/result?name=phone-flow4-' + RUN, { method: 'POST', body: JSON.stringify(r) }); } catch {}
+  document.title = 'done ' + RUN;
+}
+
 function App() {
   const [nodes, setNodes] = useState(initialNodes);
   const [edges, setEdges] = useState(initialEdges);
@@ -72,6 +122,7 @@ function App() {
   return h('div', { style: { width: '100vw', height: '100vh' } },
     h(ReactFlow, {
       nodes, edges, nodeTypes, fitView: true, minZoom: 0.02, onlyRenderVisibleElements: VIS,
+      onInit: (inst) => { window.__rf = inst; if (AUTO) setTimeout(() => runAuto(inst), 2500); },
       onNodesChange: (c) => setNodes((ns) => applyNodeChanges(c, ns)),
       onEdgesChange: (c) => setEdges((es) => applyEdgeChanges(c, es)),
     }, h(Background), MINI ? h(MiniMap, { pannable: true, zoomable: true }) : null),

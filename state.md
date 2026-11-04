@@ -79,6 +79,11 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
     - 2000 nodos con ambos: 61 / 21 / 31 / 8
     - La primera tanda salió sin `<meta name="viewport">`: Chrome maquetó la página a 980×1807 px CSS y dio cifras peores (guardada en `results/phone-flow4-sin-viewport.json`); se corrigió la página y se repitió
   - Firefox 158 de Android, pantalla completa en pestaña (`pages/ff-fs.html`, `tests/phone-ff.mjs`, `results/phone-ff-fs-firefox.json`; capturas en `results/phone-ff/`, ignoradas por git): tras un toque en la página, `requestFullscreen` entra (`document.fullscreenElement` activo, `innerHeight` 640 igual que `screen.height`, `display-mode: fullscreen` verdadero) y en la captura no se ve ninguna barra del sistema, pero Firefox muestra su propio aviso "Drag from top & press back to exit". Los deslizamientos inyectados por adb desde el borde superior, el inferior y el lateral no la cierran y no muestran barras; la tecla Volver la cierra (`innerHeight` vuelve a 525). El viewport de Firefox en este móvil es de 288×640 px CSS, frente a 366×814 de Chrome. No probado: instalar como PWA en Firefox, gesto con el dedo de verdad, entrar sin toque previo
+  - Permiso de red local con Chrome 156.0.8078.79 de Android como origen público (`tests/lna-phone.mjs`, `results/lna-phone.json`, capturas en `results/lna-phone/`; el Chrome del móvil abre `https://example.com` y mi código se inyecta por CDP con `adb forward` a `chrome_devtools_remote` y Playwright `connectOverCDP`; el PC hace de compañero con Chrome headless en `localhost:5180`; no se publicó nada):
+    - Control: desde una pestaña `http://localhost:5180` del móvil, `fetch` `no-cors` a `192.168.1.34:5180` funciona en 29 ms, así que el servidor del PC se alcanza por wifi
+    - WebRTC desde el origen público del móvil hacia el PC, sin ningún permiso: canal abierto (44 ms, el PC ya esperaba), camino directo UDP host a host, candidato del móvil `192.168.1.36` (IP, no mDNS), RTT mínimo 4,2 ms y mediana 5,4 ms en 30 pings. Los textos de la pantalla tras la prueba no muestran ningún aviso
+    - `fetch` `no-cors` desde el origen público a `192.168.1.34:5180` y a `localhost:5180`: Chrome muestra el aviso "example.com wants to access other devices on your local network" con Block y Allow, y mientras no se decide las peticiones quedan pendientes (las aborté a los 15 s). La consola avisa de contenido mixto (HTTPS pide HTTP). No pulsé Block ni Allow para no guardar un ajuste de sitio en el Chrome de mykl; la pestaña de example.com y otras de pruebas siguen abiertas (22 pestañas en total)
+    - No probado: WebSocket a la LAN desde origen público, qué hace Allow en Android, versiones de Chrome posteriores a la 156
   - No probado aún: latencia real de audio con sonido; cómo evitar que las barras del sistema aparezcan tras un gesto de borde en Chrome
 
 ## Preferences
@@ -94,7 +99,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
 - [ ] Decidir si H.265 se descarta: WebCodecs no lo codifica en este Chrome y ffmpeg.wasm no termina
 - [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor
-- [ ] Repetir la prueba del permiso de red local con Chrome de Android como origen público y cada vez que salga una versión nueva de Chrome (WebRTC está anunciado para el permiso)
+- [ ] Repetir la prueba del permiso de red local (`tests/lna.mjs` en el PC, `tests/lna-phone.mjs` en el móvil) cada vez que salga una versión nueva de Chrome: WebRTC y WebSocket están anunciados para el permiso y hoy WebRTC no lo pide; probar también WebSocket
 - [ ] Medir la latencia real de salida de audio del Xiaomi (bucle con micrófono) y con altavoz externo
 - [ ] Probar cómo ocultar las barras que aparecen tras un gesto de borde y qué hace volver con navegación por gestos; decidir cómo se evita la salida accidental del actor (la trampa de historial no basta)
 - [ ] Probar que el Wake Lock evita el apagado con un tiempo de pantalla corto (lo cambia mykl en el móvil)

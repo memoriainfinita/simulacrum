@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spike wake lock</title>
+<style>html, body { margin: 0; height: 100%; background: #101828; color: #fff; font: 20px system-ui, sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; }</style>
+<div id="t">wake lock</div>
+<script>
+const P = new URLSearchParams(location.search);
+const NAME = P.get('name') || 'phone-wake';
+const WL = P.get('wl') === '1';
+const events = [];
+const t0 = Date.now();
+let beats = 0, lastBeat = 0;
+let sentinel = null;
+const post = () => fetch('/result?name=' + NAME, { method: 'POST', body: JSON.stringify({ wl: WL, ua: navigator.userAgent, startedAt: t0, now: Date.now(), beats, lastBeat, vis: document.visibilityState, held: !!sentinel && !sentinel.released, events }) }).catch(() => {});
+const ev = (tag) => { events.push({ t: Date.now() - t0, tag, vis: document.visibilityState }); post(); };
+async function acquire() {
+  try {
+    sentinel = await navigator.wakeLock.request('screen');
+    sentinel.addEventListener('release', () => ev('released'));
+    ev('granted');
+  } catch (e) { ev('denied ' + String(e).slice(0, 80)); }
+}
+document.addEventListener('visibilitychange', () => { ev('visibility ' + document.visibilityState); if (WL && document.visibilityState === 'visible' && (!sentinel || sentinel.released)) acquire(); });
+if (WL) acquire(); else ev('sin-wakelock');
+setInterval(() => { beats++; lastBeat = Date.now() - t0; document.getElementById('t').textContent = (WL ? 'con' : 'sin') + ' wake lock\n' + Math.round(lastBeat / 1000) + ' s'; post(); }, 2000);
+ev('ready');
+</script>

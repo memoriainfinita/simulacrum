@@ -71,6 +71,7 @@ Resultados de pruebas:
 | Estimación por ping-pong de 4 marcas | sd 0,23 ms, deriva 0,3 ms |
 | Disparo programado sincronizado | sd 0,27 ms, máximo 1,47 ms, solo en el temporizador de JavaScript |
 | Permiso de red local, Chrome 156 de escritorio | No afecta a WebRTC; bloquea `fetch` a LAN y localhost sin permiso |
+| Permiso de red local, Chrome 156 de Android, origen público | WebRTC al PC se abre sin permiso en 44 ms, UDP directo, RTT mediana 5,4 ms; `fetch` a LAN y localhost muestra el aviso con Block y Allow y queda pendiente |
 
 - El disparo supone ruta simétrica y no incluye el barrido de pantalla (hasta 16,7 ms por dispositivo)
 - Chrome anuncia WebRTC y WebSocket para el permiso de red local
@@ -233,7 +234,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 
 ## Pendientes
 
-- [PENDIENTE: Chrome de Android como origen público del permiso de red local; versiones posteriores a la 156]
+- [PENDIENTE: permiso de red local en versiones de Chrome posteriores a la 156 y con WebSocket; no se probó Allow en Android]
 - [PENDIENTE: QR con cámara real; Firefox Android]
 - [PENDIENTE: latencia real de audio con sonido]
 - [PENDIENTE: Wake Lock frente al apagado de pantalla; salida accidental con gestos laterales en Chrome]

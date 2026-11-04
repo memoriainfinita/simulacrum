@@ -1,0 +1,96 @@
+{
+  "steps": [
+    {
+      "name": "A-control-lan-desde-origen-local",
+      "lan": {
+        "ok": true,
+        "type": "opaque",
+        "ms": 29
+      }
+    },
+    {
+      "name": "B-origen",
+      "origin": "https://example.com",
+      "secure": true
+    },
+    {
+      "name": "B-webrtc-sin-permiso",
+      "ok": true,
+      "openMs": 44,
+      "pair": {
+        "local": {
+          "type": "host",
+          "protocol": "udp",
+          "address": "",
+          "network": "unknown",
+          "port": 56506
+        },
+        "remote": {
+          "type": "host",
+          "protocol": "udp",
+          "address": "192.168.1.36",
+          "port": 39063
+        },
+        "currentRoundTripTime": 0.009,
+        "bytesSent": 2180,
+        "bytesReceived": 2330
+      },
+      "phoneCandidates": [
+        "candidate:3278012592 1 udp 2113937151 192.168.1.36 39063 typ host generation 0 ufrag jTMz network-cost 999"
+      ],
+      "rttMinMs": 4.2,
+      "rttMedianMs": 5.4
+    },
+    {
+      "name": "B-pantalla",
+      "textos": [
+        "This domain is for use in documentation examples without needing permission. This is not a service; avoid relying on it for testing and monitoring purposes.",
+        "هذا النطاق مُخصص للاستخدام في أمثلة التوثيق دون الحاجة إلى إذن. هذه ليست خدمة، يُرجى تجنب الاعتماد عليها لأغراض الاختبار والمراقبة.",
+        "该域名仅用于文档示例，无需获得许可。这并非一项服务，请勿将其用于测试和监控目的。",
+        "L’usage de ce domaine est réservé à des exemples de documentation, sans autorisation préalable. Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.",
+        "Данный домен предназначен для использования в примерах документации без необходимости получения предварительного разрешения. Это не сервис; не рекомендуется его использование для тестирования и мониторинга.",
+        "Este dominio está destinado al uso en ejemplos de documentación sin necesidad de permiso. Esto no es un servicio; evitar utilizarlo para realizar pruebas o monitoreos.",
+        "Learn more",
+        "Learn more",
+        "Open the homepage",
+        "example.com/?r=1793807812947",
+        "See 22 tabs",
+        "Customise and control Google Chrome"
+      ]
+    },
+    {
+      "name": "C-pantalla-durante-fetch",
+      "textos": [
+        "Web View",
+        "Open the homepage",
+        "example.com/?r=1793807812947",
+        "See 22 tabs",
+        "Customise and control Google Chrome",
+        "example.com wants to access other devices on your local network",
+        "example.com wants to access other devices on your local network",
+        "Block",
+        "Allow"
+      ]
+    },
+    {
+      "name": "C-fetch-sin-permiso",
+      "lan": {
+        "ok": false,
+        "error": "AbortError: signal is aborted without reason",
+        "ms": 15006
+      },
+      "loopback": {
+        "ok": false,
+        "error": "AbortError: signal is aborted without reason",
+        "ms": 15005
+      }
+    },
+    {
+      "name": "C-consola",
+      "mensajes": [
+        "warning: Mixed Content: The page at 'https://example.com/?r=1793807812947' was loaded over HTTPS, but requested an insecure resource 'http://192.168.1.34:5180/pwa/sw.js'. This content should also be served ove"
+      ]
+    }
+  ],
+  "phoneVersion": "156.0.8078.79"
+}

@@ -145,6 +145,76 @@ Prueba de dockview-core 8.6.1 (MIT, sin dependencias), fijada en 8.6.1; la 8.8.3
 - El paquete ESM no incluye el CSS; se usó la build UMD. La página completa pesa 542 KB (104 KB comprimido)
 - Xiaomi (Chrome 156, toques inyectados por CDP): tocar una pestaña la activa y arrastrarla al otro grupo funciona sin recargar. Tocar una pestaña inactiva cerró su panel en una ejecución (hipótesis: el botón de cierre aparece bajo el dedo). El tirador entre grupos recibió los eventos y no cambió de tamaño
 - Sin probar: teclado y accesibilidad, ventana emergente con vídeo y contador, tableta, gestos reales de dedo
+- Dock: dockview-core 8.6.1 con capa propia (pestaña sin cierre accidental, tirador táctil si hace falta, interruptor de preview por dispositivo, guardado del layout por usuario con `reuseExistingPanels`)
+
+## Modo simulación, operador y emparejamiento
+
+Pantalla del actor:
+
+- Pantalla completa de PWA con Wake Lock, solo el SO emulado, sin controles propios visibles
+- Salida oculta: pulsación larga de 2 s en una esquina configurable, y también desde el panel del operador
+- Sin botón de reinicio en la pantalla del actor: el reinicio de toma va en el operador y en el gesto oculto
+- Un toque en una zona sin definir da una respuesta mínima configurable: ninguna, destello discreto o vibración
+- Teclado emulado con `inputmode="none"` en el campo: cualquier tecla escribe el texto del guion
+- El botón Volver puede sacar la PWA y no se puede impedir de forma fiable
+
+Operador:
+
+- Panel más del dock, no una vista aparte
+- Lista de dispositivos con estado de conexión, pantalla actual y latencia
+- Por dispositivo: activar o salir de la simulación, reiniciar toma, disparar un evento del flujo, temperatura de color y modo tracking
+- Reloj de escena (iniciar, parar, reiniciar) y variables compartidas
+- Supervisar replicando el estado (pantalla y variables) y dibujando el mismo runtime, no con vídeo; sin probar
+
+Emparejamiento:
+
+- Oferta del dispositivo central en QR y código copiable; el dispositivo que se une muestra su respuesta, que el central lee con cámara o recibe pegada; la cámara real sin probar
+- Lienzo de diseño: tableros D, E y F, aprobados por mykl el 2026-11-04
+
+## Editor, sistema, tiempo y proyecto
+
+Vistas: Mapa, Pantalla, Línea de tiempo y Sistema, como paneles del dock, sobre los mismos datos.
+
+Editor de pantalla:
+
+- Dos modos: Construir y Sobre imagen
+- Construir: lista de pantallas y capas, paleta (Imagen, Texto, Botón, Campo, Lista, Vídeo, Forma, Zona táctil) e inspector con posición, color por rol y eventos
+- Sobre imagen: se importa una captura y se dibujan zonas táctiles encima, cada una con evento, destino y respuesta visual
+
+Eventos y acciones:
+
+- Eventos: toque, doble toque, pulsación larga, deslizar en cuatro direcciones, texto enviado, botón físico (volver o inicio), tiempo, orden remota, variable cambia, mensaje recibido, pantalla mostrada, fin de vídeo o audio
+- Acciones: ir a pantalla, volver, abrir o cerrar popup, escribir o incrementar variable, condicional por variable, enviar mensaje, lanzar llamada, notificación, bloquear o desbloquear, reproducir sonido o vídeo, vibrar, tema claro u oscuro y brillo
+
+Paquete de sistema:
+
+- Tokens por rol: color (fondo, superficie, texto, acento, peligro, éxito), tipografía, forma y movimiento
+- Componentes por rol: barra de estado, navegación, icono de app, notificación, diálogo, teclado, llamada y pantalla de bloqueo
+- Modo libre fuera de los roles
+- Paquetes iniciales: consola angular, móvil oscuro y móvil claro; no se reproduce ningún diseño propietario
+- Que un único juego de componentes cubra de la consola angular al móvil: sin probar
+
+Línea de tiempo:
+
+- Solo se editan las señales de tiempo: son las mismas conexiones del mapa cuyo evento es "tiempo"
+- Las pantallas mostradas se derivan y son de solo lectura; las que dependen de un toque del actor acaban en "hasta toque"
+- Pista de variables y una pista por dispositivo
+- Saltar a un instante reaplica las señales en orden e ignora las de toque; sin probar
+
+Modo tracking:
+
+- Imagen, ajuste (cubrir, contener, estirar, mosaico), escala, margen, brillo y fondo
+- Perfil por dispositivo, aplicable a varios dispositivos
+- La misma imagen se adapta a móvil vertical, tableta y televisión
+
+Proyecto y envío:
+
+- Archivo .simulacrum: un ZIP con project.json (texto, legible en git), assets/ y systems/
+- Guardado automático en el navegador; exportar e importar como archivo; sin servidor
+- El dispositivo central envía a cada dispositivo solo lo suyo (sus pantallas, medios y paquete de sistema) por el canal WebRTC; el dispositivo lo guarda y funciona sin conexión
+- Opción "solo lo que cambió" al enviar
+- Caudal del canal con vídeos grandes: sin probar
+- Lienzo de diseño: tableros G a L, confirmados por mykl el 2026-11-04
 
 ## Imagen en cámara
 

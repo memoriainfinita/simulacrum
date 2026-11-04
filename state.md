@@ -7,7 +7,7 @@ last_updated: 2026-11-04
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: terminar el lienzo de interfaz (modo simulación y panel del operador sobre la disposición C), decidir el dock y revisar `docs/spec.md`.
+Siguiente paso: empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
 
 ## Project
 
@@ -90,6 +90,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - No probado aún: latencia real de audio con sonido; cómo evitar que las barras del sistema aparezcan tras un gesto de borde en Chrome
 - 2026-11-04: captura `docs/captura-2026-11-04-c.md` (modelo de datos, eventos y editor) confirmada por mykl. Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK, con tres disposiciones; mykl eligió C y pidió layout personalizable por el usuario
 - Dock (`pages/dock.html`, `src/dock.mjs`, `tests/dock.mjs`, `tests/phone-dock.mjs`; resultados en `results/dock*.json` y `results/phone-dock.json`): dockview-core 8.6.1 exacta (MIT, sin dependencias). Con `renderer: 'always'` no recarga paneles al cambiar, mover, arrastrar, flotar ni con `fromJSON` y `reuseExistingPanels`; la ventana emergente recarga el iframe. En el Xiaomi el arrastre táctil de pestañas funciona; el tirador no respondió y tocar una pestaña inactiva cerró el panel. Detalle en `docs/spec.md`
+- 2026-11-04: mykl confirmó dockview-core 8.6.1 con capa propia como dock, y revisó y aprobó el diseño de modo simulación, operador y emparejamiento (tableros D, E y F del lienzo). Detalle en `docs/captura-2026-11-04-c.md`
+- 2026-11-04: mykl confirmó el diseño de editor de pantalla (construir y sobre imagen), paquete de sistema, línea de tiempo, modo tracking y proyecto y envío (tableros G a L del lienzo), y las listas cerradas de eventos y acciones. Detalle en `docs/captura-2026-11-04-c.md` y `docs/spec.md`
 
 ## Preferences
 
@@ -113,7 +115,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] React Flow: probar arrastrar y conectar desde los manejadores de los nodos de evento, y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps)
 - [ ] Revisar el resto de `docs/spec.md` (modo simulación y "vista previa" confirmados el 2026-11-04)
 - [ ] Licencias (GPL-3.0 decidida el 2026-11-04): leídas las de preact, React Flow y sus dependencias, @ffmpeg/ffmpeg, @ffmpeg/util (MIT), mediabunny (MPL-2.0, sin aviso de incompatibilidad) y el núcleo (GPL-2.0-or-later, `--enable-gpl`). Leídas también las bibliotecas del núcleo (segunda tanda del PC); sin leer: zlib y la versión de la LGPL de libmp3lame. Falta decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo y confirmar el aviso de licencias
-- [ ] Decidir el dock: dockview-core 8.6.1 o dock propio (partiendo del de Spectra-visio)
 - [ ] Pestañas propias sin botón de cierre accidental; investigar el redimensionado táctil
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
-- [ ] Interfaz sin diseñar: modo simulación, panel del operador, emparejamiento, modo tracking y color, formato de proyecto, paquete de sistema
+- [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
+- [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

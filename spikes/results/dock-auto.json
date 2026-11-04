@@ -1,0 +1,788 @@
+[
+  {
+    "browser": "chrome",
+    "renderer": "always",
+    "steps": [
+      {
+        "step": "tab-click",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1",
+            "v1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "moveTo-api",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1",
+            "v1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "drag-mouse",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2",
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "float",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "toJSON",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-reuse",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-plain",
+        "rebuilt": [
+          "inits.c1 1->2",
+          "inits.v1 1->2",
+          "inits.f1 1->2",
+          "inits.c2 1->2",
+          "disposes.c1 0->1",
+          "disposes.f1 0->1",
+          "disposes.c2 0->1",
+          "disposes.v1 0->1",
+          "mounts.c1 1->2",
+          "mounts.c2 1->2",
+          "videoLoads 1->2",
+          "frameLoads 1->2",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "popout",
+        "rebuilt": [
+          "frameLoads 2->3",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ],
+          [
+            "f1"
+          ]
+        ]
+      }
+    ],
+    "popoutInfo": {
+      "iframes": 1,
+      "url": "/pages/popout.html"
+    },
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "jsonBytes": 791
+  },
+  {
+    "browser": "chrome",
+    "renderer": "onlyWhenVisible",
+    "steps": [
+      {
+        "step": "tab-click",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1",
+            "v1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "moveTo-api",
+        "rebuilt": [
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1",
+            "v1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "drag-mouse",
+        "rebuilt": [
+          "frameLoads 1->2",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2",
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "float",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "toJSON",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-reuse",
+        "rebuilt": [
+          "frameLoads 2->3",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-plain",
+        "rebuilt": [
+          "inits.c1 1->2",
+          "inits.v1 1->2",
+          "inits.f1 1->2",
+          "inits.c2 1->2",
+          "disposes.c1 0->1",
+          "disposes.f1 0->1",
+          "disposes.c2 0->1",
+          "disposes.v1 0->1",
+          "mounts.c1 1->2",
+          "mounts.c2 1->2",
+          "videoLoads 1->2",
+          "frameLoads 3->4",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "popout",
+        "rebuilt": [
+          "frameLoads 4->5",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ],
+          [
+            "f1"
+          ]
+        ]
+      }
+    ],
+    "popoutInfo": {
+      "iframes": 1,
+      "url": "/pages/popout.html"
+    },
+    "errors": [],
+    "jsonBytes": 791
+  },
+  {
+    "browser": "firefox",
+    "renderer": "always",
+    "steps": [
+      {
+        "step": "tab-click",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1",
+            "v1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "moveTo-api",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1",
+            "v1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "drag-mouse",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2",
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "float",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "toJSON",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-reuse",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-plain",
+        "rebuilt": [
+          "inits.c1 1->2",
+          "inits.v1 1->2",
+          "inits.f1 1->2",
+          "inits.c2 1->2",
+          "disposes.c1 0->1",
+          "disposes.f1 0->1",
+          "disposes.c2 0->1",
+          "disposes.v1 0->1",
+          "mounts.c1 1->2",
+          "mounts.c2 1->2",
+          "videoLoads 1->2",
+          "frameLoads 1->2",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "popout",
+        "rebuilt": [
+          "frameLoads 2->3",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ],
+          [
+            "f1"
+          ]
+        ]
+      }
+    ],
+    "popoutInfo": {
+      "iframes": 1,
+      "url": "/pages/popout.html"
+    },
+    "errors": [],
+    "jsonBytes": 791
+  },
+  {
+    "browser": "firefox",
+    "renderer": "onlyWhenVisible",
+    "steps": [
+      {
+        "step": "tab-click",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1",
+            "v1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "moveTo-api",
+        "rebuilt": [
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1",
+            "v1"
+          ],
+          [
+            "c2"
+          ]
+        ]
+      },
+      {
+        "step": "drag-mouse",
+        "rebuilt": [
+          "frameLoads 1->2",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2",
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "float",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "toJSON",
+        "rebuilt": [],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-reuse",
+        "rebuilt": [
+          "frameLoads 2->3",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": false,
+        "videoPaused": true,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "fromJSON-plain",
+        "rebuilt": [
+          "inits.c1 1->2",
+          "inits.v1 1->2",
+          "inits.f1 1->2",
+          "inits.c2 1->2",
+          "disposes.c1 0->1",
+          "disposes.f1 0->1",
+          "disposes.c2 0->1",
+          "disposes.v1 0->1",
+          "mounts.c1 1->2",
+          "mounts.c2 1->2",
+          "videoLoads 1->2",
+          "frameLoads 3->4",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [
+            "f1"
+          ],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ]
+        ]
+      },
+      {
+        "step": "popout",
+        "rebuilt": [
+          "frameLoads 4->5",
+          "frameT0 changed"
+        ],
+        "error": null,
+        "videoAdvanced": true,
+        "videoPaused": false,
+        "groups": [
+          [
+            "c1"
+          ],
+          [],
+          [
+            "c2"
+          ],
+          [
+            "v1"
+          ],
+          [
+            "f1"
+          ]
+        ]
+      }
+    ],
+    "popoutInfo": {
+      "iframes": 1,
+      "url": "/pages/popout.html"
+    },
+    "errors": [],
+    "jsonBytes": 791
+  }
+]

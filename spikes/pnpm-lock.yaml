@@ -20,6 +20,9 @@ importers:
       '@xyflow/react':
         specifier: 12.12.1
         version: 12.12.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dockview-core:
+        specifier: 8.6.1
+        version: 8.6.1
       mediabunny:
         specifier: 1.65.1
         version: 1.65.1
@@ -238,6 +241,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  dockview-core@8.6.1:
+    resolution: {integrity: sha512-DayOT2iM66kwlhxUYgP490UE1moxL8yZD6DVIXcX+LPowE7x537S6gwF/K8iWog+XR+aRvgwI3FJhLn90FJHTQ==}
 
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
@@ -596,6 +602,8 @@ snapshots:
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
   detect-libc@2.1.2: {}
+
+  dockview-core@8.6.1: {}
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:

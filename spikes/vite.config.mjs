@@ -18,6 +18,6 @@ export default defineConfig({
   build: {
     outDir: 'dist-flow',
     emptyOutDir: true,
-    rollupOptions: { input: { flow: r('pages/flow.html'), flow2: r('pages/flow2.html'), flow3: r('pages/flow3.html') } },
+    rollupOptions: { input: { flow: r('pages/flow.html'), flow2: r('pages/flow2.html'), flow3: r('pages/flow3.html'), dock: r('pages/dock.html') } },
   },
 });

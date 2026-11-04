@@ -1,0 +1,159 @@
+{
+  "dnd": "auto",
+  "steps": [
+    {
+      "name": "estado inicial",
+      "groups": [
+        [
+          "c1",
+          "v1"
+        ],
+        [
+          "f1"
+        ],
+        [
+          "c2"
+        ]
+      ],
+      "rects": [
+        {
+          "id": "c1+v1",
+          "x": 0,
+          "y": 0,
+          "w": 182.9978790283203,
+          "h": 675
+        },
+        {
+          "id": "f1",
+          "x": 182.9978790283203,
+          "y": 0,
+          "w": 182.9978790283203,
+          "h": 336.996826171875
+        },
+        {
+          "id": "c2",
+          "x": 182.9978790283203,
+          "y": 336.996826171875,
+          "w": 182.9978790283203,
+          "h": 337.9978942871094
+        }
+      ]
+    },
+    {
+      "name": "tab-html",
+      "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"-1\" draggable=\"false\" id=\"dv-tab-1\" role=\"tab\" aria-selected=\"false\" aria-label=\"Video\" data-tab-panel-id=\"v1\" aria-controls=\"dv-tabpanel-0\"><div class=\"dv-default-tab\"><div class=\"dv-default-tab-content\">Video</div><div class=\"dv-default-tab-action\" role=\"button\" tabindex=\"-1\" aria-label=\"Close Video\"><svg height=\"11\" width=\"11\" viewBox=\"0 0 28 28\" aria-hidden=\"true\" focusable=\"false\" class=\"dv-svg\"><path d=\"M2.1 27.3L0 25.2L11.55 13.65L0 2.1L2.1 0L13.65 11.55L25.2 0L27.3 2.1L15.75 13.65L27.3 25.2L25.2 27.3L13.65 15.75L2.1 27.3Z\"></path></svg></div></div></div>"
+    },
+    {
+      "name": "close-hidden",
+      "rects": [
+        {
+          "id": "c1+v1",
+          "x": 0,
+          "y": 0,
+          "w": 182.9978790283203,
+          "h": 675
+        },
+        {
+          "id": "f1",
+          "x": 182.9978790283203,
+          "y": 0,
+          "w": 182.9978790283203,
+          "h": 336.996826171875
+        },
+        {
+          "id": "c2",
+          "x": 182.9978790283203,
+          "y": 336.996826171875,
+          "w": 182.9978790283203,
+          "h": 337.9978942871094
+        }
+      ]
+    },
+    {
+      "name": "tab-video-rect",
+      "x": 111.35275268554688,
+      "y": 17.5,
+      "w": 71.3559341430664
+    },
+    {
+      "name": "tap-pestaña",
+      "activePanel": "v1",
+      "rebuilt": [],
+      "videoPaused": false,
+      "events": [
+        "pointerdown@111,18:dv-default-tab-content",
+        "touchstart@111,-1:dv-default-tab-content",
+        "pointerup@111,18:dv-default-tab-content",
+        "touchend@-1,-1:dv-default-tab-content",
+        "mousemove@111,17:dv-default-tab-content",
+        "mousedown@111,17:dv-default-tab-content",
+        "mouseup@111,17:dv-default-tab-content",
+        "click@111,17:dv-default-tab-content"
+      ]
+    },
+    {
+      "name": "arrastre-sin-pulsacion",
+      "moved": true,
+      "groups": [
+        [
+          "c1"
+        ],
+        [
+          "f1"
+        ],
+        [
+          "c2",
+          "v1"
+        ]
+      ],
+      "rebuilt": []
+    },
+    {
+      "name": "tirador-vertical",
+      "sash": {
+        "x": 182.9952436685562,
+        "y": 337.5,
+        "w": 3.9989407062530518,
+        "h": 675
+      },
+      "widthBefore": [
+        183,
+        183,
+        183
+      ],
+      "widthAfter": [
+        183,
+        183,
+        183
+      ],
+      "eventCounts": {
+        "pointerdown": 1,
+        "touchstart": 1,
+        "pointermove": 12,
+        "touchmove": 11,
+        "pointerup": 1,
+        "touchend": 1
+      },
+      "firstEvents": [
+        "pointerdown@183,338:dv-sash dv-enabled",
+        "touchstart@183,-1:dv-sash dv-enabled",
+        "pointermove@188,338:dv-sash dv-enabled"
+      ],
+      "rebuilt": []
+    },
+    {
+      "name": "video-final",
+      "videoTime": 1.73,
+      "videoPaused": false,
+      "videoLoads": 1
+    }
+  ],
+  "phoneVersion": "156.0.8078.79",
+  "viewport": {
+    "w": 366,
+    "h": 675,
+    "dpr": 2.950000047683716,
+    "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome",
+    "touch": 5
+  }
+}

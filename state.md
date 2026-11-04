@@ -1,6 +1,6 @@
 ---
 created: 2026-11-04
-last_updated: 2026-11-04
+last_updated: 2026-11-05
 ---
 
 # simulacrum — state
@@ -94,6 +94,10 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - 2026-11-04: mykl confirmó el diseño de editor de pantalla (construir y sobre imagen), paquete de sistema, línea de tiempo, modo tracking y proyecto y envío (tableros G a L del lienzo), y las listas cerradas de eventos y acciones. Detalle en `docs/captura-2026-11-04-c.md` y `docs/spec.md`
 - 2026-11-04: mykl confirmó otras diez pantallas del lienzo (tableros N a W: inicio, preparar el dispositivo, ajustes, medios, variables y mensajes, editor de componente, menú de paneles, operador en móvil y tableta, avisos y exportar vídeo). El inventario (tablero M) marca 21 pantallas diseñadas, ninguna que falte y dos propuestas sin diseñar: calibración del dispositivo y editor en tableta
 - 2026-11-04: mykl eligió la marca: logo 6 (visor) y acento orquídea #b183f0 (texto sobre acento #100d1a), que sustituye al naranja; los tableros A a W del lienzo ya lo usan (salvo el ámbar de avisos y del inventario) y la página "Archivo" guarda las rondas descartadas en la página "Archivo". Esquema de arquitectura en el tablero Y, sin confirmar. Detalle en `docs/captura-2026-11-04-c.md` y `docs/spec.md`
+- 2026-11-05: mykl confirmó las decisiones del núcleo: @preact/signals, IndexedDB para el modelo y OPFS para medios grandes, Vitest, monorepo pnpm con `packages/core/` (editor y runtime como paquetes aparte). mykl revisó `docs/spec.md` completo y lo dio por bueno. Decidió también descartar H.265 (VP9 y AV1 van por WebCodecs) y cumplir la GPL-3.0 §6 por la vía d, sirviendo el código fuente del núcleo de ffmpeg.wasm junto al `.wasm`. mykl decidió que la calibración del dispositivo es muy útil y se diseña, y que el editor es responsive y adaptado a escritorio, móvil y tableta (la app entera lo es)
+- 2026-11-05: mykl aceptó el registro de entradas de la toma (AE), el acento claro #8e5fd8 (AJ) y los atajos por defecto (AL). Sobre tele y PC dijo que las teles y los monitores, p. ej. en una escena de oficina, se controlan en remoto y se mandan por HDMI, VGA u otra salida: son pantallas de salida sin interacción del actor. Decidió llamarlos "monitor" (tele es demasiado específico) y que la app no elige monitor: cada dispositivo es una ventana aparte que se arrastra al monitor extendido y se pone en pantalla completa
+- 2026-11-05: mykl confirmó que la app será en español e inglés (textos fuera del código, idioma del navegador por defecto, el contenido del proyecto no se traduce) y que solo edita el dispositivo central; los demás dispositivos operan. Ajustes (W) rehecho con accesibilidad, permisos, copias de seguridad, valores de exportación, restablecer, ayuda y versión; Inicio (O) y M6 con una escena de ejemplo ("Llamada de Marta") que se abre como copia
+- 2026-11-05: auditoría del spec contra el lienzo y 15 tableros nuevos en el lienzo (sin confirmar por mykl): página Diseño, AD selector de eventos y acciones, AE tomas y registro de entradas, AF añadir dispositivo, AG importar y exportar paquetes, AH ajustes de simulación del dispositivo, AI pantallas de salida (monitores), AJ tema claro, AK calibración, AL atajos, historial y accesibilidad; página "Móvil y tableta", M1 a M6 (una pareja móvil-tableta por familia de vistas, elegida por mykl). El inventario (tablero M) lista todo; quedan como propuesta AI, AJ y AL. Detalle en `docs/spec.md`
 
 ## Preferences
 
@@ -106,7 +110,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 ## TODO
 
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
-- [ ] Decidir si H.265 se descarta: WebCodecs no lo codifica en este Chrome y ffmpeg.wasm no termina
 - [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor
 - [ ] Repetir la prueba del permiso de red local (`tests/lna.mjs` en el PC, `tests/lna-phone.mjs` en el móvil) cada vez que salga una versión nueva de Chrome: WebRTC y WebSocket están anunciados para el permiso y hoy WebRTC no lo pide; probar también WebSocket
 - [ ] Medir la latencia real de salida de audio del Xiaomi (bucle con micrófono) y con altavoz externo
@@ -115,13 +118,13 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Firefox Android: probar instalar como PWA, el gesto de salida con el dedo de verdad y la entrada a pantalla completa sin toque previo
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
 - [ ] React Flow: probar arrastrar y conectar desde los manejadores de los nodos de evento, y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps)
-- [ ] Revisar el resto de `docs/spec.md` (modo simulación y "vista previa" confirmados el 2026-11-04)
-- [ ] Licencias (GPL-3.0 decidida el 2026-11-04): leídas las de preact, React Flow y sus dependencias, @ffmpeg/ffmpeg, @ffmpeg/util (MIT), mediabunny (MPL-2.0, sin aviso de incompatibilidad) y el núcleo (GPL-2.0-or-later, `--enable-gpl`). Leídas también las bibliotecas del núcleo (segunda tanda del PC); sin leer: zlib y la versión de la LGPL de libmp3lame. Falta decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo y confirmar el aviso de licencias
+- [ ] Licencias (GPL-3.0 decidida el 2026-11-04): leídas las de preact, React Flow y sus dependencias, @ffmpeg/ffmpeg, @ffmpeg/util (MIT), mediabunny (MPL-2.0, sin aviso de incompatibilidad) y el núcleo (GPL-2.0-or-later, `--enable-gpl`). Leídas también las bibliotecas del núcleo (segunda tanda del PC); sin leer: zlib y la versión de la LGPL de libmp3lame. Decidido el 2026-11-05: GPL-3.0 §6 por la vía d. Falta servir el fuente junto al `.wasm` y confirmar el aviso de licencias
 - [ ] Pestañas propias sin botón de cierre accidental; investigar el redimensionado táctil
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar el mecanismo para que otro dispositivo tome el control cuando falla el central
-- [ ] Decidir si se diseñan la calibración del dispositivo (parpadeo, fps reales, color) y el editor en tableta, que siguen como propuestas
-- [ ] Revisar el esquema de arquitectura (tablero Y) y decidir señales, almacenamiento (IndexedDB y OPFS) y marco de pruebas del núcleo
+- [ ] Revisar los tableros nuevos del 2026-11-05 (AD a AL y M1 a M6) tras abrir el lienzo
+- [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa, y que el Wake Lock siga activo
+- [ ] Revisar el esquema de arquitectura (tablero Y) frente a las decisiones del núcleo del 2026-11-05
 - [ ] Decidir el acento del tema claro y el tono del logo sobre fondo claro
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

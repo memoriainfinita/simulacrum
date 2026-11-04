@@ -222,7 +222,11 @@ Entrada y preparación:
 
 - Inicio: proyectos recientes, nueva escena, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
 - Preparar el dispositivo (actor): nombre y tipo (móvil, tableta, tele, PC); comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión); termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
-- Ajustes: idioma, tema, nombre del dispositivo, conexión (central o en estrella), reconectar automáticamente, previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con vaciar caché, licencia GPL-3.0 con código fuente y licencias de terceros
+- Ajustes (ampliado el 2026-11-05, tablero W): idioma (español, inglés o el del navegador), tema, accesibilidad (tamaño de texto, reducir movimiento, alto contraste, foco visible, atajos), nombre del dispositivo, conexión (central o en estrella), reconectar automáticamente, permisos (cámara, pantalla completa, mantener encendida, red local), previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con guardado automático, exportar todos los proyectos, recuperar el último guardado y vaciar caché, valores por defecto de exportar vídeo, restablecer ajustes y disposiciones, guía de uso, informar de un problema con archivo de diagnóstico, versión con buscar actualización, licencia GPL-3.0 con código fuente y licencias de terceros
+- [dicho] Idiomas de la interfaz: español e inglés, textos separados del código; el contenido del proyecto no se traduce (confirmado 2026-11-05)
+- [dicho] Edición: solo edita el dispositivo central; los demás dispositivos operan (confirmado 2026-11-05)
+- Inicio incluye una escena de ejemplo ("Llamada de Marta") que se abre como copia
+- [PENDIENTE: decidir cómo se numera la versión del formato .simulacrum dentro de project.json para abrir proyectos viejos]
 
 Datos y recursos:
 
@@ -241,7 +245,22 @@ Exportación:
 - Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus), vista previa, progreso, tiempo estimado y descarga
 - Solo en Chrome de escritorio
 - Lienzo de diseño: tableros N a W, confirmados por mykl el 2026-11-04; el tablero M es el inventario de pantallas
-- Calibración del dispositivo y editor en tableta: propuestas sin diseñar
+- Calibración del dispositivo y editor en móvil y tableta: diseñados el 2026-11-05 (ver la sección siguiente)
+
+## Diseño añadido el 2026-11-05 (propuesta, pendiente de revisión de mykl)
+
+Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la calibración se diseña, que el editor y la app son responsive (escritorio, móvil y tableta) y que basta una pareja móvil-tableta por familia de vistas.
+
+- AD: selector de eventos y acciones con las listas cerradas, parámetros de deslizar y condicional por variable
+- AE: tomas (nombre, estado inicial, duración) y registro de entradas del actor con descarga y reproducción; el registro es la hipótesis de "Captura y exportación", aceptada por mykl el 2026-11-05
+- AF: añadir dispositivo (nombre, tipo, resolución, paquete de sistema, empezar vacío o copiando)
+- AG: importar y exportar paquetes de sistema como ZIP, con aviso de roles que faltan
+- AH: ajustes de simulación por dispositivo: esquina y duración del gesto de salida, respuesta a un toque sin definir, escritura guionizada y teclado emulado
+- AI: pantallas de salida (tipo "Monitor"): sin interacción del actor, controladas en remoto, un PC puede llevar varias; solo reciben los eventos orden remota, tiempo, mensaje recibido, variable cambia, pantalla mostrada y fin de vídeo o audio. Dicho por mykl el 2026-11-05: monitores y teles se controlan en remoto y se mandan por HDMI, VGA u otra salida; el tipo se llama "Monitor"; la app no elige monitor, cada dispositivo es una ventana aparte que se arrastra al monitor extendido y se pone en pantalla completa. El diseño es propuesta; ventana por monitor sin probar
+- AJ: tema claro del editor con el acento #8e5fd8, aceptado por mykl el 2026-11-05
+- AK: calibración del dispositivo: fotogramas reales, parpadeo con cámara, color y brillo, y perfil por dispositivo
+- AL: atajos de teclado, historial de cambios y accesibilidad del editor; el spec no los mencionaba; atajos por defecto aceptados por mykl el 2026-11-05
+- M1 a M6: móvil 390 × 844 y tableta 1024 × 768 para editor (mapa y pantalla), línea de tiempo, sistema, medios y variables, tracking y envío, e inicio y ajustes
 
 ## Marca
 

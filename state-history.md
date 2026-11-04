@@ -18,3 +18,13 @@ Más reciente arriba.
 
 **Qué cambió:** el método `canEncodeVideo('hevc')` de Mediabunny devolvía true, y el spec debía decidir si H.265 entraba como códec de exportación.
 **Por qué:** `VideoEncoder.isConfigSupported` da false para HEVC en el Chrome probado y la codificación lanza "configuración no soportada"; en ffmpeg.wasm H.265 tampoco termina. No se fía de `canEncodeVideo` para HEVC. La decisión de descartarlo sigue en el TODO.
+
+### 2026-11-05 — H.265 descartado como códec de exportación
+
+**Qué cambió:** mykl aceptó descartar H.265; VP9 y AV1 se codifican por WebCodecs.
+**Por qué:** WebCodecs no lo codifica en el Chrome probado y ffmpeg.wasm no termina.
+
+### 2026-11-05 — "Actor en tele y PC" sustituido por "Pantallas de salida"
+
+**Qué cambió:** el tablero AI del lienzo diseñaba la entrada de un actor en tele y PC con mando y ratón, y elegir monitor desde la app. Pasó a ser pantallas de salida de tipo "Monitor", sin interacción.
+**Por qué:** mykl indicó que monitores y teles (p. ej. una oficina) se controlan en remoto y se mandan por HDMI, VGA u otra salida, y que el navegador no elige monitor: cada dispositivo es una ventana que se arrastra al monitor extendido y se pone a pantalla completa. "Tele" era demasiado específico.

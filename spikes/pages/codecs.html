@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike WebCodecs encoders</title>
+<canvas id="cv" width="720" height="1560"></canvas>
+<script type="module">
+import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH, canEncodeVideo }
+  from '/node_modules/mediabunny/dist/bundles/mediabunny.mjs';
+
+const cv = document.getElementById('cv');
+const g = cv.getContext('2d');
+function draw(t) {
+  g.reset();
+  g.scale(2, 2);
+  const gr = g.createLinearGradient(0, 0, 0, 780);
+  gr.addColorStop(0, '#1b2a49'); gr.addColorStop(1, '#0f1626');
+  g.fillStyle = gr; g.fillRect(0, 0, 360, 780);
+  g.fillStyle = '#e0a458'; g.beginPath(); g.roundRect(40 + 200 * (t / 2), 300, 80, 80, 16); g.fill();
+  g.fillStyle = '#2e7d6b'; g.beginPath(); g.roundRect(16, 110, 200, 40, 18); g.fill();
+  g.fillStyle = '#fff'; g.font = "15px 'Segoe UI',system-ui,sans-serif"; g.fillText('Llegando, 5 minutos', 30, 135);
+  g.save(); g.translate(180, 600); g.rotate((t / 2) * Math.PI * 2); g.fillStyle = '#e0a458'; g.fillRect(-20, -20, 40, 40); g.restore();
+}
+const CODECS = { avc: 'mp4', hevc: 'mp4', vp8: 'webm', vp9: 'webm', av1: 'webm' };
+const WC = { avc: 'avc1.640034', hevc: 'hvc1.1.6.L123.B0', vp8: 'vp8', vp9: 'vp09.00.51.08', av1: 'av01.0.12M.08' };
+
+window.api = {
+  info() { return { ua: navigator.userAgent, hasVideoEncoder: typeof VideoEncoder !== 'undefined' }; },
+  async support() {
+    const out = {};
+    for (const c of Object.keys(CODECS)) {
+      out[c] = { mediabunny: await canEncodeVideo(c) };
+      try {
+        const r = await VideoEncoder.isConfigSupported({ codec: WC[c], width: 720, height: 1560, bitrate: 4e6, framerate: 60 });
+        out[c].webcodecs = r.supported;
+      } catch (e) { out[c].webcodecs = 'error ' + String(e).slice(0, 80); }
+    }
+    return out;
+  },
+  async snap(t) { draw(t); return cv.toDataURL('image/png'); },
+  async encode(codec, frames, fps) {
+    const res = { codec, frames, fps };
+    const format = CODECS[codec] === 'mp4' ? new Mp4OutputFormat() : new WebMOutputFormat();
+    const output = new Output({ format, target: new BufferTarget() });
+    const source = new CanvasSource(cv, { codec, bitrate: QUALITY_HIGH });
+    output.addVideoTrack(source, { frameRate: fps });
+    try {
+      await output.start();
+      const t0 = performance.now();
+      for (let i = 0; i < frames; i++) { draw((i / fps) % 2); await source.add(i / fps, 1 / fps); }
+      await output.finalize();
+      res.totalMs = performance.now() - t0;
+      res.ext = CODECS[codec];
+      const buf = new Uint8Array(output.target.buffer);
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      res.bytes = buf.length;
+      res.b64 = btoa(bin);
+    } catch (e) { res.error = String(e).slice(0, 300); }
+    return res;
+  },
+};
+window.__ready = true;
+</script>

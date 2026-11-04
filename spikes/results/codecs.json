@@ -1,0 +1,101 @@
+{
+  "jobs": [
+    {
+      "codec": "avc",
+      "frames": 120,
+      "fps": 60,
+      "totalMs": 1589,
+      "ext": "mp4",
+      "bytes": 95195,
+      "probe": {
+        "codec": "h264",
+        "profile": "High",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560,
+        "frames": "120"
+      },
+      "ssimFrame30": 0.995383
+    },
+    {
+      "codec": "vp8",
+      "frames": 120,
+      "fps": 60,
+      "totalMs": 1465.800000011921,
+      "ext": "webm",
+      "bytes": 630246,
+      "probe": {
+        "codec": "vp8",
+        "profile": "0",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560
+      },
+      "ssimFrame30": 0.994092
+    },
+    {
+      "codec": "vp9",
+      "frames": 120,
+      "fps": 60,
+      "totalMs": 1019.4000000357628,
+      "ext": "webm",
+      "bytes": 72523,
+      "probe": {
+        "codec": "vp9",
+        "profile": "Profile 0",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560
+      },
+      "ssimFrame30": 0.992996
+    },
+    {
+      "codec": "av1",
+      "frames": 120,
+      "fps": 60,
+      "totalMs": 939,
+      "ext": "webm",
+      "bytes": 83670,
+      "probe": {
+        "codec": "av1",
+        "profile": "Main",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560
+      },
+      "ssimFrame30": 0.993996
+    },
+    {
+      "codec": "hevc",
+      "frames": 120,
+      "fps": 60,
+      "error": "Error: This specific encoder configuration (hev1.1.6.L120.B0, quantizer 22 / 2048000 bps, 720x1560, hardware acceleration: no-preference) is not supported in this environment. Consider using another codec or changing your video parameters."
+    }
+  ],
+  "info": {
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "hasVideoEncoder": true
+  },
+  "support": {
+    "avc": {
+      "mediabunny": true,
+      "webcodecs": true
+    },
+    "hevc": {
+      "mediabunny": true,
+      "webcodecs": false
+    },
+    "vp8": {
+      "mediabunny": true,
+      "webcodecs": true
+    },
+    "vp9": {
+      "mediabunny": true,
+      "webcodecs": true
+    },
+    "av1": {
+      "mediabunny": true,
+      "webcodecs": true
+    }
+  }
+}

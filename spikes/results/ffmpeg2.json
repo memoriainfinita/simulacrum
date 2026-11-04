@@ -1,0 +1,158 @@
+{
+  "source": {
+    "streams": [
+      {
+        "type": "video",
+        "codec": "h264",
+        "profile": "High",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560,
+        "frames": "120",
+        "rate": "60/1"
+      }
+    ],
+    "duration": 2
+  },
+  "jobs": [
+    {
+      "id": "h264",
+      "out": "out_h264.mp4",
+      "exitCode": 0,
+      "err": null,
+      "ms": 7717,
+      "size": 45628,
+      "speed": "frame=  120 fps= 16 q=28.0 Lsize=      45kB time=00:00:01.95 bitrate= 187.2kbits/s speed=0.256x",
+      "lastLogs": [
+        "[libx264 @ 0xdf4ca0] i8c dc,h,v,p: 62% 33%  5%  0%",
+        "[libx264 @ 0xdf4ca0] Weighted P-Frames: Y:0.0% UV:0.0%",
+        "[libx264 @ 0xdf4ca0] kb/s:170.55",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "video",
+            "codec": "h264",
+            "profile": "High",
+            "pix": "yuv420p",
+            "w": 720,
+            "h": 1560,
+            "frames": "120",
+            "rate": "60/1"
+          }
+        ],
+        "duration": 2
+      },
+      "ssimVsSource": 0.999376
+    },
+    {
+      "id": "prores",
+      "out": "out_prores.mov",
+      "exitCode": 0,
+      "err": null,
+      "ms": 23500,
+      "size": 12523366,
+      "speed": "frame=  120 fps=5.1 q=-0.0 Lsize=   12230kB time=00:00:01.98 bitrate=50512.8kbits/s speed=0.0845x",
+      "lastLogs": [
+        "frame=  120 fps=5.1 q=-0.0 size=   12032kB time=00:00:01.98 bitrate=49695.7kbits/s speed=0.0845x    ",
+        "frame=  120 fps=5.1 q=-0.0 Lsize=   12230kB time=00:00:01.98 bitrate=50512.8kbits/s speed=0.0845x    ",
+        "video:12229kB audio:0kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 0.010653%",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "video",
+            "codec": "prores",
+            "profile": "HQ",
+            "pix": "yuv422p10le",
+            "w": 720,
+            "h": 1560,
+            "frames": "120",
+            "rate": "60/1"
+          }
+        ],
+        "duration": 2
+      },
+      "ssimVsSource": 0.998034
+    },
+    {
+      "id": "mux_aac",
+      "out": "out_mux_aac.mp4",
+      "exitCode": 0,
+      "err": null,
+      "ms": 525,
+      "size": 112622,
+      "speed": "frame=  120 fps=0.0 q=-1.0 Lsize=     110kB time=00:00:02.00 bitrate= 449.3kbits/s speed=4.23x",
+      "lastLogs": [
+        "frame=  120 fps=0.0 q=-1.0 Lsize=     110kB time=00:00:02.00 bitrate= 449.3kbits/s speed=4.23x    ",
+        "video:70kB audio:36kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 3.375098%",
+        "[aac @ 0xeb9430] Qavg: 60617.254",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "video",
+            "codec": "h264",
+            "profile": "High",
+            "pix": "yuv420p",
+            "w": 720,
+            "h": 1560,
+            "frames": "120",
+            "rate": "60/1"
+          },
+          {
+            "type": "audio",
+            "codec": "aac",
+            "profile": "LC",
+            "frames": "95",
+            "rate": "0/0",
+            "sr": "48000",
+            "ch": 1
+          }
+        ],
+        "duration": 2
+      }
+    },
+    {
+      "id": "vp9",
+      "out": "out_vp9.webm",
+      "exitCode": null,
+      "err": "RuntimeError: memory access out of bounds",
+      "ms": 539,
+      "size": 0,
+      "speed": "frame=    1 fps=0.0 q=0.0 size=       1kB time=00:00:00.00 bitrate=N/A speed=N/A",
+      "lastLogs": [
+        "      encoder         : Lavc59.37.100 libvpx-vp9",
+        "    Side data:",
+        "      cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A",
+        "frame=    1 fps=0.0 q=0.0 size=       1kB time=00:00:00.00 bitrate=N/A speed=N/A    "
+      ]
+    },
+    {
+      "id": "mux_opus",
+      "out": "out_mux_opus.webm",
+      "exitCode": null,
+      "err": "RuntimeError: memory access out of bounds",
+      "ms": 1,
+      "size": null,
+      "speed": "",
+      "lastLogs": []
+    },
+    {
+      "id": "h265_30f",
+      "out": "out_h265.mp4",
+      "exitCode": null,
+      "err": "RuntimeError: memory access out of bounds",
+      "ms": 0,
+      "size": null,
+      "speed": "",
+      "lastLogs": []
+    }
+  ],
+  "done": {
+    "ok": true
+  }
+}

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1626">
+<link rel="manifest" href="manifest.webmanifest">
+<title>sim-lab</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2e7d6b; color: #fff; font: 12px monospace; overflow: hidden; }
+  #edge { position: fixed; inset: 0; border: 6px solid #e0a458; box-sizing: border-box; pointer-events: none; }
+  .btn { position: absolute; left: 20px; width: 327px; height: 52px; box-sizing: border-box; font: 16px sans-serif; border: 2px solid #fff; background: #1b2a49; color: #fff; border-radius: 10px; text-align: center; padding: 0; }
+  #log { position: absolute; left: 12px; right: 12px; top: 480px; bottom: 12px; white-space: pre-wrap; overflow: auto; font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="edge"></div>
+<input id="kn" class="btn" style="top:40px" inputmode="none" placeholder="inputmode=none" autocomplete="off">
+<input id="kt" class="btn" style="top:102px" type="text" placeholder="teclado normal" autocomplete="off">
+<button id="dl" class="btn" style="top:164px">descargar</button>
+<button id="au" class="btn" style="top:226px">audio mudo</button>
+<button id="fp" class="btn" style="top:288px">fps 3 s</button>
+<button id="wk" class="btn" style="top:350px">wake lock 60 s</button>
+<button id="rp" class="btn" style="top:412px">enviar informe</button>
+<div id="log"></div>
+<script>
+const L = [];
+const logEl = document.getElementById('log');
+let postTimer = null;
+const t0 = performance.now();
+function post() {
+  clearTimeout(postTimer);
+  postTimer = setTimeout(() => {
+    fetch('/result?name=pwa-lab', { method: 'POST', body: JSON.stringify({ lines: L }), keepalive: true }).catch(() => {});
+  }, 150);
+}
+function log(...a) {
+  const line = `${((performance.now() - t0) / 1000).toFixed(1)}s ` + a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ');
+  L.push(line);
+  logEl.textContent = L.slice(-30).join('\n');
+  post();
+}
+const stats = (a) => { const s = a.slice().sort((x, y) => x - y); const m = a.reduce((x, y) => x + y, 0) / a.length; return { n: a.length, mean: +m.toFixed(2), median: +s[Math.floor(s.length / 2)].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), max: +s[s.length - 1].toFixed(2) }; };
+
+log('load', { search: location.search, inner: [innerWidth, innerHeight], vv: visualViewport && [visualViewport.width, visualViewport.height], vis: document.visibilityState });
+log('modes', Object.fromEntries(['fullscreen', 'standalone', 'minimal-ui', 'browser'].map((m) => [m, matchMedia(`(display-mode: ${m})`).matches])));
+log('color', { gamutP3: matchMedia('(color-gamut: p3)').matches, gamutSrgb: matchMedia('(color-gamut: srgb)').matches, hdr: matchMedia('(dynamic-range: high)').matches, dark: matchMedia('(prefers-color-scheme: dark)').matches });
+
+// events
+addEventListener('resize', () => log('resize', [innerWidth, innerHeight]));
+visualViewport && visualViewport.addEventListener('resize', () => log('vv resize', [Math.round(visualViewport.width), Math.round(visualViewport.height)]));
+document.addEventListener('visibilitychange', () => log('visibility', document.visibilityState));
+addEventListener('blur', () => log('blur'));
+addEventListener('focus', () => log('focus'));
+addEventListener('pagehide', () => log('pagehide'));
+document.addEventListener('fullscreenchange', () => log('fullscreenchange', !!document.fullscreenElement));
+screen.orientation && screen.orientation.addEventListener('change', () => log('orientation', screen.orientation.type));
+document.addEventListener('freeze', () => log('freeze'));
+document.addEventListener('resume', () => log('resume'));
+
+// back trap: needs a user gesture before pushState or Chrome skips the entries
+let trapped = false;
+let backCount = 0;
+addEventListener('pointerdown', () => {
+  if (trapped) return;
+  trapped = true;
+  for (let i = 0; i < 3; i++) history.pushState({ n: i }, '', location.href);
+  log('trap armed', { length: history.length });
+});
+addEventListener('popstate', () => {
+  backCount++;
+  history.pushState({ n: 100 + backCount }, '', location.href);
+  log('popstate', { backCount, length: history.length });
+});
+
+document.getElementById('kn').addEventListener('focus', () => log('focus input none'));
+document.getElementById('kt').addEventListener('focus', () => log('focus input normal'));
+
+document.getElementById('dl').onclick = () => {
+  const blob = new Blob([JSON.stringify({ take: 1, events: Array.from({ length: 3000 }, (_, i) => ({ t: i, e: 'x' })) })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'simulacrum-lab-take.json';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  log('download clicked', { bytes: blob.size });
+};
+
+document.getElementById('au').onclick = () => {
+  const ac = new AudioContext();
+  const g = ac.createGain();
+  g.gain.value = 0;
+  const o = ac.createOscillator();
+  o.connect(g).connect(ac.destination);
+  o.start();
+  log('audio ctx', { state: ac.state, base: +(ac.baseLatency * 1000).toFixed(2), out: +((ac.outputLatency || 0) * 1000).toFixed(2) });
+  setTimeout(async () => {
+    log('audio +5s', { state: ac.state, time: +ac.currentTime.toFixed(2), out: +((ac.outputLatency || 0) * 1000).toFixed(2) });
+    const ac2 = new AudioContext();
+    log('audio ctx2 sin gesto', { state: ac2.state });
+    try { await ac2.resume(); log('audio ctx2 resume', { state: ac2.state }); } catch (e) { log('audio ctx2 resume error', String(e)); }
+    ac2.close();
+  }, 5000);
+};
+
+document.getElementById('fp').onclick = () => {
+  const iv = [];
+  let last = null;
+  const s = performance.now();
+  (function f(ts) {
+    if (last !== null) iv.push(ts - last);
+    last = ts;
+    if (performance.now() - s < 3000) requestAnimationFrame(f); else log('fps 3s', stats(iv));
+  })(performance.now());
+  requestAnimationFrame((ts) => { last = ts; });
+};
+
+document.getElementById('wk').onclick = async () => {
+  try {
+    const wl = await navigator.wakeLock.request('screen');
+    log('wake granted');
+    wl.addEventListener('release', () => log('wake released'));
+    setTimeout(() => log('wake +60s', { released: wl.released, vis: document.visibilityState }), 60000);
+  } catch (e) { log('wake error', String(e)); }
+};
+
+document.getElementById('rp').onclick = () => { log('report'); };
+
+navigator.serviceWorker.register('sw.js').then(() => log('sw ok')).catch((e) => log('sw error', String(e)));
+</script>
+</body>
+</html>

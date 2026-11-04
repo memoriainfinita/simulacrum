@@ -1,0 +1,50 @@
+[
+  {
+    "run": 0,
+    "order": [
+      0.3,
+      0.9,
+      1.6
+    ],
+    "pngs": {
+      "0.3": "331dbedc872b8d9f",
+      "0.9": "5df84ef9da4f0c0b",
+      "1.6": "55a8f459c4cc14cb"
+    },
+    "decodedHash": "SHA256=ed7557eab88fdf3eacd27eb17748960944b729fe100178ca7fe27c67945296e8",
+    "fileHash": "bca941c40832fa89",
+    "totalMs": 2269
+  },
+  {
+    "run": 1,
+    "order": [
+      1.6,
+      0.3,
+      0.9
+    ],
+    "pngs": {
+      "1.6": "55a8f459c4cc14cb",
+      "0.3": "331dbedc872b8d9f",
+      "0.9": "5df84ef9da4f0c0b"
+    },
+    "decodedHash": "SHA256=ed7557eab88fdf3eacd27eb17748960944b729fe100178ca7fe27c67945296e8",
+    "fileHash": "c5939f7662df0593",
+    "totalMs": 2263
+  },
+  {
+    "run": 2,
+    "order": [
+      0.3,
+      0.9,
+      1.6
+    ],
+    "pngs": {
+      "0.3": "331dbedc872b8d9f",
+      "0.9": "5df84ef9da4f0c0b",
+      "1.6": "55a8f459c4cc14cb"
+    },
+    "decodedHash": "SHA256=ed7557eab88fdf3eacd27eb17748960944b729fe100178ca7fe27c67945296e8",
+    "fileHash": "aab3b1c6d5083307",
+    "totalMs": 2256
+  }
+]

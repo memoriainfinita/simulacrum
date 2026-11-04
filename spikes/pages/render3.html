@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike render A cases 3</title>
+<style>
+  body { margin: 0; background: #777; }
+  #refwrap { width: 360px; height: 780px; position: relative; }
+  #cvA { width: 360px; height: 780px; }
+  .scene { position: relative; width: 360px; height: 780px; overflow: hidden; background: linear-gradient(135deg, #ff6b6b, #4ecdc4 55%, #556270); font: 15px 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  .scene > .bx { position: absolute; width: 160px; height: 160px; border-radius: 12px; overflow: hidden; box-sizing: border-box; background: #222; }
+  .scene iframe { border: 0; width: 160px; height: 160px; display: block; }
+</style>
+<div id="refwrap"></div>
+<canvas id="cvA" width="720" height="1560" content="drawable"></canvas>
+<script>
+const SRCDOC = '<style>body{margin:0;width:160px;height:160px;background:linear-gradient(200deg,#fab1a0,#e84393);font:700 16px sans-serif;color:#fff}div{position:absolute;left:20px;top:20px;width:100px;height:100px;border-radius:50%;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}</style><div>srcdoc</div>';
+const SCENE = `
+<div class="bx" id="b1" style="left:15px;top:20px"></div>
+<div class="bx" id="b2" style="left:185px;top:20px"></div>
+<div class="bx" id="b3" style="left:15px;top:210px"><iframe id="f1" src="/pages/assets/frame.html"></iframe></div>
+<div class="bx" id="b4" style="left:185px;top:210px"><iframe id="f2"></iframe></div>
+<div class="bx" id="b5" style="left:15px;top:400px"><video id="v0" src="/results/render/chrome-A.mp4" muted playsinline preload="auto" style="width:160px;height:160px;object-fit:cover"></video></div>
+<div class="bx" id="b6" style="left:185px;top:400px"><video id="v1" src="/results/render/chrome-A.mp4" muted playsinline preload="auto" style="width:160px;height:160px;object-fit:cover"></video></div>
+<div class="bx" id="b7" style="left:15px;top:590px"><div id="mv" style="position:absolute;left:10px;top:10px;width:60px;height:60px;border-radius:14px;background:#fdcb6e;transition:transform 1s linear, background-color 1s linear"></div></div>
+<div class="bx" id="b8" style="left:185px;top:590px"><div id="kf" style="position:absolute;left:50px;top:50px;width:60px;height:60px;background:#00b894"></div></div>
+`;
+function build(parent, withCanvasImg) {
+  const el = document.createElement('div');
+  el.className = 'scene';
+  el.innerHTML = SCENE;
+  parent.appendChild(el);
+  el.querySelector('#f2').srcdoc = SRCDOC;
+  // b1/b2: canvas content. In the reference the canvas stays a canvas; in the A copy it is exported as an <img>
+  for (const [id, clip] of [['b1', ''], ['b2', 'clip-path:circle(60px at 80px 80px)']]) {
+    const c = document.createElement('canvas');
+    c.width = 160; c.height = 160;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 160, 160); grad.addColorStop(0, '#74b9ff'); grad.addColorStop(1, '#a29bfe');
+    g.fillStyle = grad; g.fillRect(0, 0, 160, 160);
+    g.fillStyle = '#d63031'; g.beginPath(); g.arc(80, 70, 40, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 18px sans-serif'; g.fillText('canvas', 46, 76);
+    g.strokeStyle = '#2d3436'; g.lineWidth = 3; g.strokeRect(6, 6, 148, 148);
+    const host = el.querySelector('#' + id);
+    if (withCanvasImg) {
+      const img = new Image();
+      img.src = c.toDataURL('image/png');
+      img.style.cssText = 'position:absolute;left:0;top:0;width:160px;height:160px;' + clip;
+      img._ready = img.decode();
+      host.appendChild(img);
+    } else {
+      c.style.cssText = 'position:absolute;left:0;top:0;width:160px;height:160px;' + clip;
+      host.appendChild(c);
+    }
+  }
+  return { el, v0: el.querySelector('#v0'), v1: el.querySelector('#v1'), mv: el.querySelector('#mv'), kf: el.querySelector('#kf'), imgs: [...el.querySelectorAll('img')], frames: [...el.querySelectorAll('iframe')] };
+}
+const ref = build(document.getElementById('refwrap'), false);
+const cvA = document.getElementById('cvA');
+const hasA = (() => { const c = document.createElement('canvas'); c.setAttribute('content', 'drawable'); return c.content === 'drawable' && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function'; })();
+let A = null;
+if (hasA) { A = build(cvA, true); A.el.setAttribute('drawable', ''); }
+const ctxA = hasA ? cvA.getContext('2d') : null;
+
+const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const both = () => (A ? [ref, A] : [ref]);
+
+window.api = {
+  info() { return { hasA, ua: navigator.userAgent, dpr: devicePixelRatio }; },
+  async ready() {
+    for (const s of both()) {
+      await Promise.all(s.imgs.map((i) => i._ready));
+      await Promise.all(s.frames.map((f) => new Promise((r) => { try { if (f.contentDocument && f.contentDocument.readyState === 'complete') r(); else f.addEventListener('load', r, { once: true }); } catch { r(); } })));
+      for (const v of [s.v0, s.v1]) if (v.readyState < 2) await new Promise((r) => v.addEventListener('loadeddata', r, { once: true }));
+    }
+    return { v0: ref.v0.readyState, currentTime0: ref.v0.currentTime };
+  },
+  async prepare() {
+    // v0: first frame, never played, never seeked. v1: played then paused (no seek)
+    for (const s of both()) s.v1.play();
+    await sleep(700);
+    for (const s of both()) s.v1.pause();
+    // CSS transition mid-flight, frozen with the Web Animations API
+    for (const s of both()) {
+      s.mv.style.transform = 'translate(80px,60px) rotate(45deg)';
+      s.mv.style.backgroundColor = '#e84393';
+    }
+    await frame();
+    const info = { transitions: [] };
+    for (const s of both()) {
+      const anims = s.mv.getAnimations();
+      info.transitions.push(anims.map((a) => a.constructor.name + ':' + (a.transitionProperty || a.animationName)));
+      for (const a of anims) { a.pause(); a.currentTime = 400; }
+      const k = s.kf.animate([{ transform: 'rotate(0) scale(1)', background: '#00b894' }, { transform: 'rotate(180deg) scale(1.6)', background: '#d63031' }], { duration: 1000, fill: 'both' });
+      k.pause(); k.currentTime = 600;
+    }
+    await frame();
+    info.v1 = [ref.v1.currentTime, A ? A.v1.currentTime : null];
+    info.v0 = [ref.v0.currentTime, A ? A.v0.currentTime : null];
+    return info;
+  },
+  async snapA() {
+    if (!hasA) return { error: 'no hasA' };
+    try {
+      await new Promise((resolve, reject) => {
+        const to = setTimeout(() => reject(new Error('paint timeout')), 5000);
+        cvA.onpaint = () => {
+          clearTimeout(to);
+          cvA.onpaint = null;
+          try { ctxA.reset(); ctxA.drawElementImage(A.el, 0, 0, 720, 1560); resolve(); } catch (e) { reject(e); }
+        };
+        cvA.requestPaint();
+      });
+      return { png: cvA.toDataURL('image/png') };
+    } catch (e) { return { error: String(e) }; }
+  },
+};
+window.__ready = true;
+</script>

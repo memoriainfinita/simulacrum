@@ -1,0 +1,44 @@
+{
+  "info": {
+    "hasA": true,
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "dpr": 2
+  },
+  "ready": {
+    "v0": 4,
+    "currentTime0": 0
+  },
+  "prepare": {
+    "transitions": [
+      [
+        "CSSTransition:background-color",
+        "CSSTransition:transform"
+      ],
+      [
+        "CSSTransition:background-color",
+        "CSSTransition:transform"
+      ]
+    ],
+    "v1": [
+      0.7021,
+      0.7016
+    ],
+    "v0": [
+      0,
+      0
+    ]
+  },
+  "boxes": {
+    "b1_canvas_a_imagen": 1,
+    "b2_canvas_a_imagen_con_clip_path": 0.999999,
+    "b3_iframe_src_mismo_origen": 0.998026,
+    "b4_iframe_srcdoc": 0.99757,
+    "b5_video_primer_fotograma_sin_seek": 0.999956,
+    "b6_video_reproducido_y_pausado": 0.999898,
+    "b7_transicion_css_congelada": 0.999356,
+    "b8_animacion_waapi_congelada": 1
+  },
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

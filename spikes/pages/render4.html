@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike render A cases 4</title>
+<style>
+  body { margin: 0; background: #777; }
+  #refwrap { width: 360px; height: 780px; position: relative; }
+  #cvA { width: 360px; height: 780px; }
+  .scene { position: relative; width: 360px; height: 780px; overflow: hidden; background: linear-gradient(135deg, #ff6b6b, #4ecdc4 55%, #556270); font: 15px 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  .scene > .bx { position: absolute; width: 160px; height: 160px; border-radius: 12px; overflow: hidden; box-sizing: border-box; background: #222; }
+  .scene iframe { border: 0; width: 160px; height: 160px; display: block; }
+</style>
+<div id="refwrap"></div>
+<canvas id="cvA" width="720" height="1560" content="drawable"></canvas>
+<script>
+const P = new URLSearchParams(location.search);
+const O_NOCORS = P.get('nocors') || 'http://localhost:5182';
+const O_CORS = P.get('cors') || 'http://localhost:5181';
+const SCENE = `
+<div class="bx" id="b1" style="left:15px;top:20px"><iframe id="f1" src="${O_NOCORS}/pages/assets/frame.html"></iframe></div>
+<div class="bx" id="b2" style="left:185px;top:20px"><iframe id="f2" src="/pages/assets/frame2.html"></iframe></div>
+<div class="bx" id="b3" style="left:15px;top:210px"><video id="v0" src="/results/render/chrome-A.mp4" muted playsinline loop preload="auto" style="width:160px;height:160px;object-fit:cover"></video></div>
+<div class="bx" id="b4" style="left:185px;top:210px"><img id="i1" src="${O_NOCORS}/pwa/icon-192.png" style="width:160px;height:160px"></div>
+<div class="bx" id="b5" style="left:15px;top:400px"><img id="i2" crossorigin="anonymous" src="${O_CORS}/pwa/icon-192.png" style="width:160px;height:160px"></div>
+<div class="bx" id="b6" style="left:185px;top:400px"><video id="v1" src="${O_NOCORS}/results/render/chrome-A.mp4" muted playsinline preload="auto" style="width:160px;height:160px;object-fit:cover"></video></div>
+`;
+function build(parent) {
+  const el = document.createElement('div');
+  el.className = 'scene';
+  el.innerHTML = SCENE;
+  parent.appendChild(el);
+  return { el, v0: el.querySelector('#v0'), v1: el.querySelector('#v1'), imgs: [...el.querySelectorAll('img')], frames: [...el.querySelectorAll('iframe')] };
+}
+const ref = build(document.getElementById('refwrap'));
+const cvA = document.getElementById('cvA');
+const hasA = (() => { const c = document.createElement('canvas'); c.setAttribute('content', 'drawable'); return c.content === 'drawable' && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function'; })();
+let A = null;
+if (hasA) { A = build(cvA); A.el.setAttribute('drawable', ''); }
+const ctxA = hasA ? cvA.getContext('2d') : null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const both = () => (A ? [ref, A] : [ref]);
+
+window.api = {
+  info() { return { hasA, ua: navigator.userAgent, dpr: devicePixelRatio, origin: location.origin }; },
+  async ready() {
+    const res = {};
+    for (const s of both()) {
+      await Promise.all(s.imgs.map((i) => i.decode().catch(() => {})));
+      await Promise.all(s.frames.map((f) => new Promise((r) => { f.addEventListener('load', r, { once: true }); setTimeout(r, 4000); })));
+      for (const v of [s.v0, s.v1]) if (v.readyState < 2) await Promise.race([new Promise((r) => v.addEventListener('loadeddata', r, { once: true })), sleep(4000)]);
+    }
+    res.v0 = ref.v0.readyState; res.v1 = ref.v1.readyState;
+    res.imgs = ref.imgs.map((i) => i.naturalWidth);
+    return res;
+  },
+  async play() { for (const s of both()) s.v0.play(); await sleep(800); return [ref.v0.currentTime, A ? A.v0.currentTime : null, ref.v0.paused]; },
+  async snapA() {
+    if (!hasA) return { error: 'no hasA' };
+    try {
+      const t = [ref.v0.currentTime, A.v0.currentTime];
+      await new Promise((resolve, reject) => {
+        const to = setTimeout(() => reject(new Error('paint timeout')), 5000);
+        cvA.onpaint = () => {
+          clearTimeout(to);
+          cvA.onpaint = null;
+          try { ctxA.reset(); ctxA.drawElementImage(A.el, 0, 0, 720, 1560); resolve(); } catch (e) { reject(e); }
+        };
+        cvA.requestPaint();
+      });
+      return { png: cvA.toDataURL('image/png'), t };
+    } catch (e) { return { error: String(e) }; }
+  },
+};
+window.__ready = true;
+</script>

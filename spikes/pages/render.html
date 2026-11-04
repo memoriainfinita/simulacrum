@@ -1,0 +1,178 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike render A/B</title>
+<style>
+  body { margin: 0; background: #777; }
+  .scene { position: relative; width: 360px; height: 780px; overflow: hidden;
+    background: linear-gradient(180deg, #1b2a49, #0f1626); color: #fff;
+    font: 15px "Segoe UI", system-ui, sans-serif; }
+  .scene > * { position: absolute; box-sizing: border-box; margin: 0; white-space: pre; }
+  .scene .t { line-height: 18px; }
+  #refwrap { width: 360px; height: 780px; position: relative; }
+  #cvA { width: 360px; height: 780px; }
+</style>
+<div id="refwrap"></div>
+<canvas id="cvA" width="720" height="1560" content="drawable"></canvas>
+<canvas id="cvB" width="720" height="1560" style="width:360px;height:780px"></canvas>
+<script type="module">
+import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH, canEncodeVideo }
+  from '/node_modules/mediabunny/dist/bundles/mediabunny.mjs';
+
+const SCENE = `
+<div class="t" style="left:20px;top:12px;font:700 14px 'Segoe UI',system-ui,sans-serif">09:41</div>
+<div style="left:310px;top:16px;width:28px;height:12px;border:1.5px solid #fff;border-radius:3px"></div>
+<div style="left:314px;top:18px;width:20px;height:8px;background:#fff;border-radius:1px"></div>
+<div style="left:18px;top:52px;width:36px;height:36px;border-radius:50%;background:#e0a458"></div>
+<div class="t" style="left:66px;top:50px;line-height:20px;font:700 17px 'Segoe UI',system-ui,sans-serif">Marta</div>
+<div class="t" style="left:66px;top:72px;font:12px 'Segoe UI',system-ui,sans-serif;color:#9fb0d0">en línea</div>
+<div style="left:16px;top:110px;width:200px;height:40px;border-radius:18px;background:#2b3550"><div class="t" style="left:14px;top:11px">¿Ya estás en el set?</div></div>
+<div style="left:144px;top:160px;width:200px;height:40px;border-radius:18px;background:#2e7d6b"><div class="t" style="left:14px;top:11px">Llegando, 5 minutos</div></div>
+<div style="left:16px;top:210px;width:230px;height:62px;border-radius:18px;background:#2b3550"><div class="t" style="left:14px;top:11px;line-height:20px">Perfecto. La escena 24
+es en el pasillo</div></div>
+<div class="anim-msg" style="left:144px;top:290px;width:200px;height:40px;border-radius:18px;background:#2e7d6b"><div class="t" style="left:14px;top:11px">Voy con el móvil</div></div>
+<div style="left:80px;top:700px;width:200px;height:6px;border-radius:3px;background:#2b3550"></div>
+<div class="anim-bar" style="left:80px;top:700px;width:200px;height:6px;border-radius:3px;background:#e0a458;transform-origin:0 50%"></div>
+<div class="anim-spin" style="left:170px;top:730px;width:20px;height:20px;background:#e0a458"></div>
+`;
+
+const DUR = 2000;
+function mkScene(parent) {
+  const el = document.createElement('div');
+  el.className = 'scene';
+  el.innerHTML = SCENE;
+  parent.appendChild(el);
+  const anims = [];
+  const opt = { duration: DUR, fill: 'both', easing: 'linear' };
+  anims.push(el.querySelector('.anim-msg').animate([
+    { opacity: 0, transform: 'translateY(40px)', offset: 0 },
+    { opacity: 0, transform: 'translateY(40px)', offset: 0.25 },
+    { opacity: 1, transform: 'translateY(0px)', offset: 0.5 },
+    { opacity: 1, transform: 'translateY(0px)', offset: 1 },
+  ], opt));
+  anims.push(el.querySelector('.anim-bar').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], opt));
+  anims.push(el.querySelector('.anim-spin').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], opt));
+  anims.forEach((a) => a.pause());
+  return { el, anims };
+}
+function seek(s, t) { for (const a of s.anims) a.currentTime = t * 1000; }
+
+const ref = mkScene(document.getElementById('refwrap'));
+const cvA = document.getElementById('cvA');
+const cvB = document.getElementById('cvB');
+const hasA = (() => {
+  const c = document.createElement('canvas');
+  c.setAttribute('content', 'drawable');
+  return c.content === 'drawable' && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function';
+})();
+let sceneA = null;
+if (hasA) sceneA = mkScene(cvA);
+if (hasA) sceneA.el.setAttribute('drawable', '');
+
+const ctxA = hasA ? cvA.getContext('2d') : null;
+const ctxB = cvB.getContext('2d');
+
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function T(c, s, x, y, font, color = '#fff') { c.font = font; c.fillStyle = color; c.fillText(s, x, y); }
+function rr(c, x, y, w, h, r, fill) { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); }
+
+function drawB(t) {
+  const c = ctxB;
+  c.reset();
+  c.scale(2, 2);
+  const g = c.createLinearGradient(0, 0, 0, 780);
+  g.addColorStop(0, '#1b2a49'); g.addColorStop(1, '#0f1626');
+  c.fillStyle = g; c.fillRect(0, 0, 360, 780);
+  c.textBaseline = 'middle';
+  T(c, '09:41', 20, 12 + 9, "700 14px 'Segoe UI',system-ui,sans-serif");
+  c.beginPath(); c.roundRect(310.75, 16.75, 26.5, 10.5, 2.5); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+  rr(c, 314, 18, 20, 8, 1, '#fff');
+  c.beginPath(); c.arc(36, 70, 18, 0, Math.PI * 2); c.fillStyle = '#e0a458'; c.fill();
+  T(c, 'Marta', 66, 50 + 10, "700 17px 'Segoe UI',system-ui,sans-serif");
+  T(c, 'en línea', 66, 72 + 9, "12px 'Segoe UI',system-ui,sans-serif", '#9fb0d0');
+  const F = "15px 'Segoe UI',system-ui,sans-serif";
+  rr(c, 16, 110, 200, 40, 18, '#2b3550'); T(c, '¿Ya estás en el set?', 30, 110 + 11 + 9, F);
+  rr(c, 144, 160, 200, 40, 18, '#2e7d6b'); T(c, 'Llegando, 5 minutos', 158, 160 + 11 + 9, F);
+  rr(c, 16, 210, 230, 62, 18, '#2b3550');
+  T(c, 'Perfecto. La escena 24', 30, 210 + 11 + 10, F);
+  T(c, 'es en el pasillo', 30, 210 + 11 + 30, F);
+  const p = clamp01((t - 0.5) / 0.5);
+  c.save(); c.globalAlpha = p; c.translate(0, (1 - p) * 40);
+  rr(c, 144, 290, 200, 40, 18, '#2e7d6b'); T(c, 'Voy con el móvil', 158, 290 + 11 + 9, F);
+  c.restore();
+  rr(c, 80, 700, 200, 6, 3, '#2b3550');
+  const w = 200 * clamp01(t / 2);
+  c.save(); c.beginPath(); c.roundRect(80, 700, 200, 6, 3); c.clip(); c.fillStyle = '#e0a458'; c.fillRect(80, 700, w, 6); c.restore();
+  c.save(); c.translate(180, 740); c.rotate((t / 2) * Math.PI * 2); c.fillStyle = '#e0a458'; c.fillRect(-10, -10, 20, 20); c.restore();
+}
+
+function nextPaint() {
+  return new Promise((resolve) => {
+    cvA.onpaint = () => { cvA.onpaint = null; resolve(); };
+    cvA.requestPaint();
+  });
+}
+let lastPaintAt = 0;
+async function drawA(t) {
+  seek(sceneA, t);
+  await new Promise((resolve) => {
+    cvA.onpaint = () => {
+      cvA.onpaint = null;
+      ctxA.reset();
+      ctxA.drawElementImage(sceneA.el, 0, 0, 720, 1560);
+      resolve();
+    };
+    cvA.requestPaint();
+  });
+}
+
+async function draw(mode, t) {
+  if (mode === 'A') await drawA(t); else drawB(t);
+}
+
+window.api = {
+  info() {
+    return { hasA, ua: navigator.userAgent, dpr: devicePixelRatio, hasContent: 'content' in document.createElement('canvas') };
+  },
+  seekRef(t) { seek(ref, t); },
+  async snap(mode, t) {
+    await draw(mode, t);
+    return (mode === 'A' ? cvA : cvB).toDataURL('image/png');
+  },
+  async encode(mode, frames, fps) {
+    const canvas = mode === 'A' ? cvA : cvB;
+    const res = { mode, frames, fps };
+    let codec = null;
+    for (const c of ['avc', 'vp9', 'vp8']) { if (await canEncodeVideo(c)) { codec = c; break; } }
+    res.codec = codec;
+    if (!codec) { res.error = 'no video codec'; return res; }
+    const format = codec === 'avc' ? new Mp4OutputFormat() : new WebMOutputFormat();
+    const output = new Output({ format, target: new BufferTarget() });
+    const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH });
+    output.addVideoTrack(source, { frameRate: fps });
+    await output.start();
+    let drawMs = 0, addMs = 0;
+    const t0 = performance.now();
+    for (let i = 0; i < frames; i++) {
+      const t = (i / fps) % 2;
+      const a = performance.now();
+      await draw(mode, t);
+      const b = performance.now();
+      await source.add(i / fps, 1 / fps);
+      const c2 = performance.now();
+      drawMs += b - a; addMs += c2 - b;
+    }
+    await output.finalize();
+    res.totalMs = performance.now() - t0;
+    res.drawMsPerFrame = drawMs / frames;
+    res.addMsPerFrame = addMs / frames;
+    res.ext = codec === 'avc' ? 'mp4' : 'webm';
+    const buf = new Uint8Array(output.target.buffer);
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    res.bytes = buf.length;
+    res.b64 = btoa(bin);
+    return res;
+  },
+};
+window.__ready = true;
+</script>

@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike waapi seek</title>
+<body style="margin:0">
+<div id="box" style="position:absolute;left:0;top:0;width:40px;height:40px;background:#c33"></div>
+<script>
+window.__result = null;
+(function run() {
+  const box = document.getElementById('box');
+  const anim = box.animate(
+    [{ transform: 'translateX(0px)', opacity: 1 }, { transform: 'translateX(1000px)', opacity: 0 }],
+    { duration: 1000, fill: 'both', easing: 'linear' }
+  );
+  anim.pause();
+  const tx = () => new DOMMatrix(getComputedStyle(box).transform).m41;
+  const op = () => Number(getComputedStyle(box).opacity);
+  const rows = [];
+  // forward, backward and random order seeks must give the same values for the same t
+  const times = [0, 100, 250, 500, 750, 999, 1000];
+  const order = [...times, ...times.slice().reverse(), 500, 100, 900, 100, 500];
+  let maxErr = 0;
+  for (const t of order) {
+    anim.currentTime = t;
+    const x = tx();
+    const o = op();
+    const err = Math.max(Math.abs(x - t), Math.abs(o - (1 - t / 1000)) * 1000);
+    maxErr = Math.max(maxErr, err);
+    rows.push({ t, x, o });
+  }
+  // same t reached by different paths gives identical numbers
+  const byT = new Map();
+  let consistent = true;
+  for (const r of rows) {
+    const k = r.t;
+    const sig = r.x + '|' + r.o;
+    if (byT.has(k) && byT.get(k) !== sig) consistent = false;
+    byT.set(k, sig);
+  }
+  // time resolution
+  const deltas = [];
+  let last = performance.now();
+  for (let i = 0; i < 200000 && deltas.length < 50; i++) {
+    const n = performance.now();
+    if (n !== last) { deltas.push(n - last); last = n; }
+  }
+  window.__result = {
+    maxErr,
+    consistent,
+    nowResolutionMs: deltas.length ? Math.min(...deltas) : null,
+    ua: navigator.userAgent,
+  };
+})();
+</script>

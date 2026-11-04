@@ -1,0 +1,213 @@
+{
+  "steps": [
+    {
+      "name": "arranque",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2330}",
+      "inPwa": true,
+      "log": [
+        "0.2s load {\"search\":\"?pwa=1&run=1793760746588_1\",\"inner\":[0,0],\"vv\":[0,0],\"vis\":\"visible\"}",
+        "0.2s modes {\"fullscreen\":true,\"standalone\":false,\"minimal-ui\":false,\"browser\":false}",
+        "0.2s color {\"gamutP3\":false,\"gamutSrgb\":true,\"hdr\":false,\"dark\":true}",
+        "0.2s focus",
+        "0.2s focus",
+        "0.2s vv resize [0,0]",
+        "0.2s vv resize [366,814]",
+        "0.2s resize [366,757]",
+        "0.2s sw ok",
+        "0.2s vv resize [366,814]",
+        "0.2s resize [366,813]"
+      ]
+    },
+    {
+      "name": "teclado inputmode=none",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2330}",
+      "inPwa": true,
+      "keyboardShown": false,
+      "log": [
+        "4.3s trap armed {\"length\":4}",
+        "4.3s focus input none"
+      ]
+    },
+    {
+      "name": "teclado normal",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2330}",
+      "inPwa": true,
+      "keyboardShown": true,
+      "log": [
+        "8.0s focus input normal",
+        "8.5s vv resize [366,512]",
+        "8.5s resize [366,813]",
+        "8.5s vv resize [366,559]",
+        "8.5s resize [366,813]",
+        "8.6s vv resize [366,495]",
+        "8.6s resize [366,813]"
+      ]
+    },
+    {
+      "name": "teclado cerrado",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2330}",
+      "inPwa": true,
+      "keyboardShown": true,
+      "log": []
+    },
+    {
+      "name": "volver x1",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2330}",
+      "inPwa": true,
+      "log": [
+        "12.0s vv resize [366,766]",
+        "12.1s resize [366,766]",
+        "12.1s resize [366,813]",
+        "12.1s vv resize [366,814]"
+      ]
+    },
+    {
+      "name": "volver x2",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2330}",
+      "inPwa": true,
+      "log": [
+        "13.7s popstate {\"backCount\":1,\"length\":4}"
+      ]
+    },
+    {
+      "name": "volver x3",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity t2327}",
+      "inPwa": false,
+      "log": [
+        "15.4s blur"
+      ]
+    },
+    {
+      "name": "relanzada tras volver",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": []
+    },
+    {
+      "name": "deslizar desde borde superior",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "2.9s trap armed {\"length\":4}",
+        "3.0s resize [366,731]",
+        "3.0s vv resize [366,731]"
+      ]
+    },
+    {
+      "name": "tras cerrar la sombra",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "6.0s resize [366,813]",
+        "6.0s vv resize [366,814]"
+      ]
+    },
+    {
+      "name": "deslizar desde borde inferior",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "7.5s resize [366,731]",
+        "7.5s vv resize [366,731]"
+      ]
+    },
+    {
+      "name": "deslizar desde borde izquierdo",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "10.5s resize [366,813]",
+        "10.5s vv resize [366,814]"
+      ]
+    },
+    {
+      "name": "inicio",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": false,
+      "log": [
+        "11.9s blur",
+        "12.6s visibility hidden",
+        "13.5s visibility visible"
+      ]
+    },
+    {
+      "name": "vuelta desde inicio",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": []
+    },
+    {
+      "name": "descarga",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "fileOnPhone": "-rwxrwx--- 1 u0_a274 media_rw     55911 2026-11-04 03:53 simulacrum-lab-take.json",
+      "log": [
+        "2.6s trap armed {\"length\":4}",
+        "2.7s download clicked {\"bytes\":55911}"
+      ]
+    },
+    {
+      "name": "audio mudo",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "6.9s audio ctx {\"state\":\"running\",\"base\":5.33,\"out\":0}",
+        "11.9s audio +5s {\"state\":\"running\",\"time\":4.77,\"out\":32}",
+        "11.9s audio ctx2 sin gesto {\"state\":\"running\"}",
+        "11.9s audio ctx2 resume {\"state\":\"running\"}"
+      ]
+    },
+    {
+      "name": "fps",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "18.4s fps 3s {\"n\":182,\"mean\":16.56,\"median\":16.6,\"p95\":16.7,\"max\":16.7}"
+      ]
+    },
+    {
+      "name": "wake lock pedido",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "19.9s wake granted"
+      ]
+    },
+    {
+      "name": "wake lock +60 s",
+      "fg": "com.android.chrome/org.chromium.chrome.browser.webapps.SameTaskWebApkActivity t2332}",
+      "inPwa": true,
+      "log": [
+        "79.9s wake +60s {\"released\":false,\"vis\":\"visible\"}"
+      ]
+    }
+  ],
+  "screenOffTimeoutMs": "600000",
+  "model": "24094RAD4G",
+  "wake": [
+    {
+      "afterSec": 15,
+      "wakefulness": "Awake",
+      "webapkLock": false,
+      "fg": true
+    },
+    {
+      "afterSec": 30,
+      "wakefulness": "Awake",
+      "webapkLock": false,
+      "fg": true
+    },
+    {
+      "afterSec": 45,
+      "wakefulness": "Awake",
+      "webapkLock": false,
+      "fg": true
+    },
+    {
+      "afterSec": 60,
+      "wakefulness": "Awake",
+      "webapkLock": false,
+      "fg": true
+    }
+  ]
+}

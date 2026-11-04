@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike ffmpeg encode</title>
+<body><pre id="out">loading</pre>
+<script type="module">
+import { FFmpeg } from '/node_modules/@ffmpeg/ffmpeg/dist/esm/index.js';
+
+const JOBS = [
+  { id: 'vp9_small', out: 'out_vp9s.webm', args: ['-i', 'in.mp4', '-vf', 'scale=360:780', '-threads', '1', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '32', '-deadline', 'realtime', '-cpu-used', '8', '-pix_fmt', 'yuv420p', '-an'] },
+  { id: 'opus_audio', out: 'out_opus.ogg', args: ['-i', 'tone.wav', '-c:a', 'libopus', '-b:a', '128k'] },
+  { id: 'mp3_audio', out: 'out_mp3.mp3', args: ['-i', 'tone.wav', '-c:a', 'libmp3lame', '-b:a', '192k'] },
+  { id: 'flac_audio', out: 'out_flac.flac', args: ['-i', 'tone.wav', '-c:a', 'flac'] },
+  { id: 'aac_audio', out: 'out_aac.m4a', args: ['-i', 'tone.wav', '-c:a', 'aac', '-b:a', '192k'] },
+];
+
+function b64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const send = (name, obj) => fetch('/result?name=pc-ffmpeg-' + name, { method: 'POST', body: JSON.stringify(obj) });
+
+(async () => {
+  try {
+    const inMp4 = new Uint8Array(await (await fetch('/results/render/chrome-A.mp4')).arrayBuffer());
+    const tone = new Uint8Array(await (await fetch('/pages/assets/tone.wav')).arrayBuffer());
+    await send('loaded', { ok: true });
+    for (const j of JOBS) {
+      // a failed exec leaves the instance broken, so every job gets a fresh one
+      const ff = new FFmpeg();
+      const logs = [];
+      ff.on('log', ({ message }) => logs.push(message));
+      await ff.load({ coreURL: '/node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js', wasmURL: '/node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.wasm' });
+      await ff.writeFile('in.mp4', inMp4.slice());
+      await ff.writeFile('tone.wav', tone.slice());
+      const t0 = performance.now();
+      let code = null, err = null;
+      try { code = await ff.exec([...j.args, j.out], 420000); } catch (e) { err = String(e).slice(0, 200); }
+      const ms = Math.round(performance.now() - t0);
+      let size = null, data = null;
+      try { const u8 = await ff.readFile(j.out); size = u8.length; data = b64(u8); } catch (e) { err = err || 'no output: ' + String(e).slice(0, 120); }
+      const speed = (logs.slice().reverse().find((l) => /speed=/.test(l)) || '').trim().slice(0, 160);
+      await send(j.id, { id: j.id, out: j.out, exitCode: code, err, ms, size, speed, lastLogs: logs.slice(-4).map((l) => l.slice(0, 160)), data });
+      try { ff.terminate(); } catch {}
+    }
+    await send('done', { ok: true });
+  } catch (e) { await send('done', { ok: false, error: String(e && e.stack || e).slice(0, 400) }); }
+})();
+</script>

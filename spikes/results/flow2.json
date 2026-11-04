@@ -1,0 +1,284 @@
+{
+  "runs": [
+    {
+      "n": 100,
+      "live": "css",
+      "vis": 0,
+      "firstRenderMs": 307,
+      "domNodes": 100,
+      "idle": {
+        "n": 120,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 16.8,
+        "over33": 0,
+        "fps": 60.2
+      },
+      "zoom": {
+        "n": 132,
+        "mean": 17.2,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 50,
+        "over33": 2,
+        "fps": 58.3
+      },
+      "pan": {
+        "n": 134,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 16.9,
+        "over33": 0,
+        "fps": 60.3
+      },
+      "errors": []
+    },
+    {
+      "n": 100,
+      "live": "css",
+      "vis": 1,
+      "firstRenderMs": 274,
+      "domNodes": 100,
+      "idle": {
+        "n": 121,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 16.8,
+        "over33": 0,
+        "fps": 60.3
+      },
+      "zoom": {
+        "n": 137,
+        "mean": 17.1,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 33.4,
+        "over33": 2,
+        "fps": 58.4
+      },
+      "pan": {
+        "n": 160,
+        "mean": 16.7,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 33.2,
+        "over33": 0,
+        "fps": 59.9
+      },
+      "errors": []
+    },
+    {
+      "n": 300,
+      "live": "css",
+      "vis": 0,
+      "firstRenderMs": 506,
+      "domNodes": 300,
+      "idle": {
+        "n": 116,
+        "mean": 17.2,
+        "median": 16.7,
+        "p95": 16.9,
+        "max": 33.4,
+        "over33": 2,
+        "fps": 58
+      },
+      "zoom": {
+        "n": 121,
+        "mean": 22.9,
+        "median": 16.7,
+        "p95": 50,
+        "max": 150.1,
+        "over33": 15,
+        "fps": 43.6
+      },
+      "pan": {
+        "n": 164,
+        "mean": 17.6,
+        "median": 16.7,
+        "p95": 17,
+        "max": 50.2,
+        "over33": 4,
+        "fps": 56.9
+      },
+      "errors": []
+    },
+    {
+      "n": 300,
+      "live": "css",
+      "vis": 1,
+      "firstRenderMs": 481,
+      "domNodes": 300,
+      "idle": {
+        "n": 120,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 16.8,
+        "over33": 0,
+        "fps": 60.3
+      },
+      "zoom": {
+        "n": 131,
+        "mean": 22.3,
+        "median": 16.7,
+        "p95": 50.1,
+        "max": 116.8,
+        "over33": 14,
+        "fps": 44.9
+      },
+      "pan": {
+        "n": 158,
+        "mean": 19.2,
+        "median": 16.7,
+        "p95": 33.4,
+        "max": 66.7,
+        "over33": 7,
+        "fps": 52
+      },
+      "errors": []
+    },
+    {
+      "n": 1000,
+      "live": "css",
+      "vis": 0,
+      "firstRenderMs": 1645,
+      "domNodes": 1000,
+      "idle": {
+        "n": 47,
+        "mean": 42.2,
+        "median": 33.5,
+        "p95": 66.6,
+        "max": 66.8,
+        "over33": 34,
+        "fps": 23.7
+      },
+      "zoom": {
+        "n": 290,
+        "mean": 51.2,
+        "median": 33.5,
+        "p95": 133.5,
+        "max": 200.1,
+        "over33": 175,
+        "fps": 19.5
+      },
+      "pan": {
+        "n": 108,
+        "mean": 83.1,
+        "median": 50.1,
+        "p95": 166.8,
+        "max": 517.4,
+        "over33": 88,
+        "fps": 12
+      },
+      "errors": []
+    },
+    {
+      "n": 1000,
+      "live": "css",
+      "vis": 1,
+      "firstRenderMs": 1605,
+      "domNodes": 1000,
+      "idle": {
+        "n": 47,
+        "mean": 42.6,
+        "median": 33.5,
+        "p95": 66.7,
+        "max": 66.8,
+        "over33": 33,
+        "fps": 23.5
+      },
+      "zoom": {
+        "n": 181,
+        "mean": 48.3,
+        "median": 16.8,
+        "p95": 150.1,
+        "max": 900.7,
+        "over33": 64,
+        "fps": 20.7
+      },
+      "pan": {
+        "n": 102,
+        "mean": 92.8,
+        "median": 66.6,
+        "p95": 166.9,
+        "max": 934.3,
+        "over33": 86,
+        "fps": 10.8
+      },
+      "errors": []
+    },
+    {
+      "n": 100,
+      "live": "js",
+      "vis": 1,
+      "firstRenderMs": 257,
+      "domNodes": 100,
+      "idle": {
+        "n": 120,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.9,
+        "max": 17,
+        "over33": 0,
+        "fps": 60.2
+      },
+      "zoom": {
+        "n": 121,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.9,
+        "max": 17.1,
+        "over33": 0,
+        "fps": 60.3
+      },
+      "pan": {
+        "n": 130,
+        "mean": 16.7,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 16.9,
+        "over33": 0,
+        "fps": 60
+      },
+      "errors": []
+    },
+    {
+      "n": 300,
+      "live": "js",
+      "vis": 1,
+      "firstRenderMs": 434,
+      "domNodes": 300,
+      "idle": {
+        "n": 120,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 17,
+        "over33": 0,
+        "fps": 60.2
+      },
+      "zoom": {
+        "n": 140,
+        "mean": 17.3,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 66.6,
+        "over33": 1,
+        "fps": 57.7
+      },
+      "pan": {
+        "n": 124,
+        "mean": 16.6,
+        "median": 16.7,
+        "p95": 16.8,
+        "max": 16.9,
+        "over33": 0,
+        "fps": 60.2
+      },
+      "errors": []
+    }
+  ]
+}

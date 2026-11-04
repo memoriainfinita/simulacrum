@@ -1,0 +1,57 @@
+{
+  "base": "http://localhost:5180",
+  "offerCandidates": [
+    "<uuid>.local 59933 typ host"
+  ],
+  "opened": true,
+  "pairMs": 1687,
+  "selectedPair": {
+    "local": {
+      "type": "host",
+      "protocol": "udp",
+      "address": "",
+      "network": "unknown",
+      "port": 59933
+    },
+    "remote": {
+      "type": "host",
+      "protocol": "udp",
+      "address": "192.168.1.36",
+      "port": 51915
+    },
+    "currentRoundTripTime": 0.019,
+    "bytesSent": 2181,
+    "bytesReceived": 2329
+  },
+  "rttMs": {
+    "min": 5.6,
+    "median": 8.6,
+    "p95": 13.4,
+    "p99": 42.5,
+    "max": 45.4
+  },
+  "thetaMs": {
+    "fromBest30": -338.735,
+    "sdBest30": 0.231,
+    "allMean": -338.537,
+    "allSd": 2.831,
+    "min": -353.9,
+    "max": -320.6
+  },
+  "thetaDriftMs": [
+    -338.6,
+    -338.9,
+    -338.65
+  ],
+  "fireSkewMs": {
+    "mean": -0.002,
+    "sd": 0.265,
+    "absP95": 0.565,
+    "absMax": 1.465
+  },
+  "remoteFireErrMs": {
+    "mean": 0.055,
+    "max": 0.335
+  },
+  "ok": true
+}

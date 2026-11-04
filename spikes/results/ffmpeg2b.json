@@ -1,0 +1,68 @@
+{
+  "source": {
+    "streams": [
+      {
+        "type": "video",
+        "codec": "h264",
+        "profile": "High",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560,
+        "frames": "120",
+        "rate": "60/1"
+      }
+    ],
+    "duration": 2
+  },
+  "jobs": [
+    {
+      "id": "vp9_threads1",
+      "out": "out_vp9a.webm",
+      "exitCode": null,
+      "err": "RuntimeError: memory access out of bounds",
+      "ms": 296,
+      "size": 0,
+      "speed": "",
+      "lastLogs": [
+        "      vendor_id       : [0][0][0][0]",
+        "      encoder         : Lavc59.37.100 libvpx-vp9",
+        "    Side data:",
+        "      cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A"
+      ]
+    },
+    {
+      "id": "vp8",
+      "out": "out_vp8.webm",
+      "exitCode": 0,
+      "err": null,
+      "ms": 3461,
+      "size": 191690,
+      "speed": "frame=  120 fps= 36 q=10.0 Lsize=     187kB time=00:00:01.98 bitrate= 772.9kbits/s speed=0.589x",
+      "lastLogs": [
+        "frame=  109 fps= 35 q=10.0 size=       1kB time=00:00:01.80 bitrate=   2.9kbits/s speed=0.587x    ",
+        "frame=  120 fps= 36 q=10.0 Lsize=     187kB time=00:00:01.98 bitrate= 772.9kbits/s speed=0.589x    ",
+        "video:186kB audio:0kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 0.801405%",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "video",
+            "codec": "vp8",
+            "profile": "0",
+            "pix": "yuv420p",
+            "w": 720,
+            "h": 1560,
+            "rate": "60/1"
+          }
+        ],
+        "duration": 2
+      },
+      "ssimVsSource": 0.997237
+    },
+    {
+      "id": "h265_30f",
+      "timeout": true
+    }
+  ]
+}

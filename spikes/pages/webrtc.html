@@ -1,0 +1,164 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike webrtc</title>
+<body>
+<script>
+const clock = () => performance.timeOrigin + performance.now();
+let pc = null;
+let dc = null;
+const cands = [];
+const pending = new Map();
+let seq = 0;
+let fireWaiters = [];
+
+function setup(channel) {
+  dc = channel;
+  dc.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.k === 'ping') {
+      const t1 = clock();
+      dc.send(JSON.stringify({ k: 'pong', id: m.id, t0: m.t0, t1, t2: clock() }));
+    } else if (m.k === 'pong') {
+      const t3 = clock();
+      const p = pending.get(m.id);
+      if (p) { pending.delete(m.id); p({ t0: m.t0, t1: m.t1, t2: m.t2, t3 }); }
+    } else if (m.k === 'fire') {
+      fireAt(m.target).then((actual) => dc.send(JSON.stringify({ k: 'fired', id: m.id, actual })));
+    } else if (m.k === 'fired') {
+      const p = pending.get('f' + m.id);
+      if (p) { pending.delete('f' + m.id); p(m.actual); }
+    }
+  };
+}
+
+function fireAt(target) {
+  return new Promise((resolve) => {
+    const wait = target - clock() - 15;
+    setTimeout(() => {
+      while (clock() < target) { /* spin */ }
+      resolve(clock());
+    }, Math.max(0, wait));
+  });
+}
+
+function makePc() {
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.onicecandidate = (e) => { if (e.candidate) cands.push(e.candidate.candidate); };
+  return pc;
+}
+
+function gathered() {
+  return new Promise((resolve) => {
+    if (pc.iceGatheringState === 'complete') return resolve();
+    const t = setTimeout(resolve, 6000);
+    pc.addEventListener('icegatheringstatechange', () => {
+      if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); }
+    });
+  });
+}
+
+function opened() {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('datachannel open timeout')), 15000);
+    const check = () => { if (dc && dc.readyState === 'open') { clearTimeout(t); resolve(); } };
+    const iv = setInterval(() => { check(); if (dc && dc.readyState === 'open') clearInterval(iv); }, 20);
+  });
+}
+
+window.api = {
+  info() {
+    return { secure: isSecureContext, hasRTC: typeof RTCPeerConnection !== 'undefined', ua: navigator.userAgent };
+  },
+  async makeOffer() {
+    makePc();
+    setup(pc.createDataChannel('sim'));
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered();
+    return pc.localDescription.sdp;
+  },
+  async acceptOffer(sdp) {
+    makePc();
+    pc.ondatachannel = (e) => setup(e.channel);
+    await pc.setRemoteDescription({ type: 'offer', sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gathered();
+    return pc.localDescription.sdp;
+  },
+  async acceptAnswer(sdp) {
+    await pc.setRemoteDescription({ type: 'answer', sdp });
+  },
+  opened,
+  candidates() { return cands.slice(); },
+  async pingMany(n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const id = ++seq;
+      const r = await new Promise((resolve) => {
+        pending.set(id, resolve);
+        dc.send(JSON.stringify({ k: 'ping', id, t0: clock() }));
+      });
+      out.push(r);
+    }
+    return out;
+  },
+  async scheduleMany(n, theta) {
+    // theta = remote clock minus local clock; both sides fire at the same instant
+    const rows = [];
+    for (let i = 0; i < n; i++) {
+      const id = ++seq;
+      const T = clock() + 150;
+      const remoteWait = new Promise((resolve) => pending.set('f' + id, resolve));
+      dc.send(JSON.stringify({ k: 'fire', id, target: T + theta }));
+      const localActual = await fireAt(T);
+      const remoteActual = await remoteWait;
+      rows.push({ localErr: localActual - T, remoteErr: remoteActual - (T + theta), skew: remoteActual - localActual - theta });
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    return rows;
+  },
+  async stats() {
+    const rep = await pc.getStats();
+    let pair = null;
+    const byId = {};
+    rep.forEach((v) => { byId[v.id] = v; });
+    rep.forEach((v) => { if (v.type === 'transport' && v.selectedCandidatePairId) pair = byId[v.selectedCandidatePairId]; });
+    if (!pair) rep.forEach((v) => { if (v.type === 'candidate-pair' && v.nominated && v.state === 'succeeded') pair = v; });
+    if (!pair) return { error: 'no selected pair' };
+    const l = byId[pair.localCandidateId] || {};
+    const r2 = byId[pair.remoteCandidateId] || {};
+    const strip = (c) => ({ type: c.candidateType, protocol: c.protocol, address: c.address || c.ip, network: c.networkType, port: c.port });
+    return { local: strip(l), remote: strip(r2), currentRoundTripTime: pair.currentRoundTripTime, bytesSent: pair.bytesSent, bytesReceived: pair.bytesReceived };
+  },
+  resolution() {
+    const d = [];
+    let last = performance.now();
+    for (let i = 0; i < 300000 && d.length < 50; i++) {
+      const n = performance.now();
+      if (n !== last) { d.push(n - last); last = n; }
+    }
+    return d.length ? Math.min(...d) : null;
+  },
+};
+
+if (new URLSearchParams(location.search).get('role') === 'answerer') {
+  (async () => {
+    document.body.style.cssText = 'font:14px monospace;white-space:pre-wrap;background:#0f1626;color:#fff;padding:8px';
+    const log = (m) => { document.body.append(m + '\n'); };
+    try { await navigator.wakeLock.request('screen'); log('wakelock ok'); } catch (e) { log('wakelock: ' + e); }
+    let offer = null;
+    for (let i = 0; i < 240 && !offer; i++) {
+      const r = await fetch('/mbox/offer');
+      if (r.status === 200) offer = await r.text(); else await new Promise((res) => setTimeout(res, 500));
+    }
+    if (!offer) { log('no offer'); return; }
+    log('offer received');
+    const answer = await api.acceptOffer(offer);
+    log('candidates: ' + JSON.stringify(api.candidates()));
+    await fetch('/mbox/answer', { method: 'POST', body: answer });
+    log('answer sent');
+    try { await api.opened(); log('datachannel open'); } catch (e) { log('open failed: ' + e); }
+    await new Promise((res) => setTimeout(res, 150000));
+    log('done');
+  })();
+}
+</script>

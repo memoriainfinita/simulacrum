@@ -1,0 +1,53 @@
+{
+  "times": {
+    "0.4": {
+      "seek": {
+        "refTime": 0.4,
+        "aTime": 0.4
+      },
+      "full": 0.968902,
+      "boxes": {
+        "b1_video": 0.999958,
+        "b2_fuente_y_saltos": 0.999567,
+        "b3_svg_filtro": 0.999757,
+        "b4_backdrop_filter": 0.996131,
+        "b5_sombras_y_recorte": 0.998842,
+        "b6_3d": 0.996653,
+        "b7_emoji_y_mezcla": 1,
+        "b8a_canvas_anidado": 0.627629,
+        "b8b_canvas_con_clip_path": 0.674633,
+        "b8c_img_mismo_origen": 0.905895
+      }
+    },
+    "1.3": {
+      "seek": {
+        "refTime": 1.3,
+        "aTime": 1.3
+      },
+      "full": 0.968946,
+      "boxes": {
+        "b1_video": 0.999746,
+        "b2_fuente_y_saltos": 0.999676,
+        "b3_svg_filtro": 0.999555,
+        "b4_backdrop_filter": 0.996131,
+        "b5_sombras_y_recorte": 0.999397,
+        "b6_3d": 0.996909,
+        "b7_emoji_y_mezcla": 1,
+        "b8a_canvas_anidado": 0.627628,
+        "b8b_canvas_con_clip_path": 0.674633,
+        "b8c_img_mismo_origen": 0.905895
+      }
+    }
+  },
+  "info": {
+    "hasA": true,
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "dpr": 2
+  },
+  "ready": {
+    "fontOk": true
+  },
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

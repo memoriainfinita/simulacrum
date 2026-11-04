@@ -1,0 +1,50 @@
+{
+  "chrome": {
+    "errors": [
+      "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "nodes": 3,
+    "edges": 2,
+    "thumbLive": true,
+    "drag": {
+      "before": {
+        "x": 260,
+        "y": 40
+      },
+      "after": {
+        "x": 310.3076923076923,
+        "y": 78.0901098901099
+      },
+      "moved": true
+    },
+    "connect": {
+      "edgesBefore": 2,
+      "edgesAfter": 3,
+      "created": true
+    },
+    "ok": true
+  },
+  "firefox": {
+    "errors": [],
+    "nodes": 3,
+    "edges": 2,
+    "thumbLive": true,
+    "drag": {
+      "before": {
+        "x": 260,
+        "y": 40
+      },
+      "after": {
+        "x": 310.3076923076923,
+        "y": 78.0901098901099
+      },
+      "moved": true
+    },
+    "connect": {
+      "edgesBefore": 2,
+      "edgesAfter": 3,
+      "created": true
+    },
+    "ok": true
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "source": {
+    "streams": [
+      {
+        "type": "video",
+        "codec": "h264",
+        "profile": "High",
+        "pix": "yuv420p",
+        "w": 720,
+        "h": 1560,
+        "frames": "120",
+        "rate": "60/1"
+      }
+    ],
+    "duration": 2
+  },
+  "jobs": [
+    {
+      "id": "vp9_small",
+      "out": "out_vp9s.webm",
+      "exitCode": null,
+      "err": "RuntimeError: memory access out of bounds",
+      "ms": 496,
+      "size": 0,
+      "speed": "frame=    1 fps=0.0 q=0.0 size=       1kB time=00:00:00.00 bitrate=N/A speed=N/A",
+      "lastLogs": [
+        "      encoder         : Lavc59.37.100 libvpx-vp9",
+        "    Side data:",
+        "      cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A",
+        "frame=    1 fps=0.0 q=0.0 size=       1kB time=00:00:00.00 bitrate=N/A speed=N/A    "
+      ]
+    },
+    {
+      "id": "opus_audio",
+      "out": "out_opus.ogg",
+      "exitCode": 0,
+      "err": null,
+      "ms": 99,
+      "size": 38919,
+      "speed": "size=      38kB time=00:00:02.01 bitrate= 154.6kbits/s speed=32.8x",
+      "lastLogs": [
+        "size=       0kB time=00:00:00.03 bitrate=  32.7kbits/s speed=N/A    ",
+        "size=      38kB time=00:00:02.01 bitrate= 154.6kbits/s speed=32.8x    ",
+        "video:0kB audio:38kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 1.096189%",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "audio",
+            "codec": "opus",
+            "rate": "0/0",
+            "sr": "48000",
+            "ch": 1
+          }
+        ],
+        "duration": 2.0065
+      }
+    },
+    {
+      "id": "mp3_audio",
+      "out": "out_mp3.mp3",
+      "exitCode": 0,
+      "err": null,
+      "ms": 180,
+      "size": 49581,
+      "speed": "size=      48kB time=00:00:02.01 bitrate= 196.7kbits/s speed=17.9x",
+      "lastLogs": [
+        "size=       1kB time=00:00:00.00 bitrate=N/A speed=N/A    ",
+        "size=      48kB time=00:00:02.01 bitrate= 196.7kbits/s speed=17.9x    ",
+        "video:0kB audio:48kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 1.268382%",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "audio",
+            "codec": "mp3",
+            "rate": "0/0",
+            "sr": "48000",
+            "ch": 1
+          }
+        ],
+        "duration": 2
+      }
+    },
+    {
+      "id": "flac_audio",
+      "out": "out_flac.flac",
+      "exitCode": 0,
+      "err": null,
+      "ms": 90,
+      "size": 34740,
+      "speed": "size=      34kB time=00:00:02.00 bitrate= 139.0kbits/s speed=53.6x",
+      "lastLogs": [
+        "size=       8kB time=00:00:00.00 bitrate=N/A speed=N/A    ",
+        "size=      34kB time=00:00:02.00 bitrate= 139.0kbits/s speed=53.6x    ",
+        "video:0kB audio:26kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 31.332224%",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "audio",
+            "codec": "flac",
+            "rate": "0/0",
+            "sr": "48000",
+            "ch": 1
+          }
+        ],
+        "duration": 2
+      }
+    },
+    {
+      "id": "aac_audio",
+      "out": "out_aac.m4a",
+      "exitCode": 0,
+      "err": null,
+      "ms": 313,
+      "size": 38099,
+      "speed": "size=      37kB time=00:00:02.00 bitrate= 152.0kbits/s speed=7.54x",
+      "lastLogs": [
+        "size=      37kB time=00:00:02.00 bitrate= 152.0kbits/s speed=7.54x    ",
+        "video:0kB audio:36kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 3.215756%",
+        "[aac @ 0xe2bbc0] Qavg: 60617.254",
+        "Aborted()"
+      ],
+      "probe": {
+        "streams": [
+          {
+            "type": "audio",
+            "codec": "aac",
+            "profile": "LC",
+            "frames": "95",
+            "rate": "0/0",
+            "sr": "48000",
+            "ch": 1
+          }
+        ],
+        "duration": 2
+      }
+    }
+  ],
+  "done": {
+    "ok": true
+  }
+}

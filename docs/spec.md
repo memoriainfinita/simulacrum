@@ -1,0 +1,231 @@
+# simulacrum — spec
+
+Fuente: `captura-2026-11-04-b.md`. Las etiquetas indican el estado de cada afirmación: dicho (mykl), verificado (prueba o lectura en la sesión), propuesta (sin confirmar), hipótesis, pendiente.
+
+## Propósito
+
+- App web y PWA que emula un sistema operativo personalizable en móviles, tablets, televisiones y PCs
+- Sustituye la pantalla verde con marcas de tracking o el móvil apagado: la pantalla se graba encendida, in camera
+- Profesional, útil y gratuita, para la humanidad; sin MVP, sin presupuesto ni intereses económicos
+- Android es el objetivo; el resto va por web con las limitaciones de cada dispositivo; iPhone sin trabajo especial
+- Nombre: simulacrum
+
+## Motor
+
+- Un solo sistema operativo emulado y personalizable
+- Rango: de un LCARS a un iPhone actual
+- Dispositivos: móviles, tablets, televisiones y PCs
+- PWA con pantalla completa en móvil
+- Alojamiento deseado: GitHub Pages
+- [propuesta] Tokens y componentes por rol en el paquete de sistema; modo libre fuera de los roles
+- [dicho] Runtime en dispositivos con DOM (confirmado 2026-11-04)
+
+## Modo simulación
+
+Nombre elegido por mykl el 2026-11-04; antes "modo actor".
+
+- [dicho] La prueba del flujo dentro del editor se llama "vista previa", para no confundirla con la simulación (confirmado 2026-11-04)
+
+- Se activa y el actor lo usa como se necesite; el dispositivo se comporta como uno real
+- Salida con un gesto o algo oculto
+- El actor solo ejecuta lo que define el departamento de arte
+- [propuesta] Escritura guionizada: el actor teclea cualquier cosa y aparece el texto del guion
+- [propuesta] Respuesta mínima a un toque no definido, configurable
+- [propuesta] Estado inicial por toma con botón de reinicio
+
+Resultados de pruebas (Xiaomi, Chrome 156):
+
+- Pantalla completa de PWA instalada: sin barras, Wake Lock concedido, service worker activo
+- Volver puede sacar a la PWA; la trampa de historial no es fiable
+- El deslizamiento desde el borde muestra las barras del sistema sin sacar la PWA
+- `inputmode="none"` evita el teclado del sistema; un campo normal lo abre y reduce `visualViewport`
+- Animaciones por compositor a 60 fps; hilo principal cargado, unos 30 fps; vídeo 720×1560 con 5 fotogramas perdidos de 297
+
+## Control remoto y programación
+
+- Control remoto
+- Cualquiera con la app en la red local puede operar; sin roles
+- La misma app en otro dispositivo controla todos los dispositivos
+- Un operador controla la app del actor o solo supervisa
+- Programación: configurar el flujo que necesita el actor
+- Autodisparo de llamadas, acciones del sistema, popups y mensajes
+- [propuesta] Cada dispositivo sigue su flujo aunque se corte la conexión; la red solo dispara y vigila
+- [propuesta] Otro dispositivo puede tomar el control si falla el central
+- [propuesta] Reloj de escena y variables compartidas entre dispositivos
+
+## Comunicación y reloj
+
+- [dicho] WebRTC con señalización manual, hacia un dispositivo central o en estrella (confirmado 2026-11-04)
+
+Resultados de pruebas:
+
+| Medida | Resultado |
+|---|---|
+| WebRTC con `iceServers: []`, PC a Xiaomi por wifi real | Canal abierto en 1,7 s, camino directo UDP |
+| RTT | Mediana 8,6 ms, p95 13,4 ms, máximo 45,4 ms |
+| Origen no seguro y Chrome-Firefox | Funciona |
+| Reloj del móvil respecto al PC | 338,7 ms por detrás |
+| Estimación por ping-pong de 4 marcas | sd 0,23 ms, deriva 0,3 ms |
+| Disparo programado sincronizado | sd 0,27 ms, máximo 1,47 ms, solo en el temporizador de JavaScript |
+| Permiso de red local, Chrome 156 de escritorio | No afecta a WebRTC; bloquea `fetch` a LAN y localhost sin permiso |
+
+- El disparo supone ruta simétrica y no incluye el barrido de pantalla (hasta 16,7 ms por dispositivo)
+- Chrome anuncia WebRTC y WebSocket para el permiso de red local
+
+## Contenido y editor
+
+- El contenido lo crea el departamento de arte; a veces imágenes o vídeos
+- Editor flexible que permite crear cualquier interfaz, además de enlaces sobre imágenes existentes
+- Canvas de nodos tipo ComfyUI para diseñar y configurar flujos
+- Tres vistas sobre los mismos datos: mapa de flujo, editor de pantalla y línea de tiempo
+- [dicho] Editor: Vite, Preact y React Flow (confirmado 2026-11-04)
+
+Resultados de pruebas:
+
+- React Flow 12.12.1 sobre Preact 11.1.1 con alias en Vite 8: compila (68 KB comprimido), arrastra nodos, crea conexiones, miniatura en vivo, en Chrome y Firefox
+- Escala con la Intel HD Graphics 530 integrada (aceleración por hardware), sin nivel de detalle: 100 nodos a 60 fps, 300 a 44-60, 1000 a 11-24 con todo a la vista
+- Nodos de evento (un 20 % con tres manejadores) y minimapa se pintan sin errores; el minimapa apenas cambia el rendimiento
+
+Fps con nivel de detalle por zoom (`useStore`, umbral 0,45) y `onlyRenderVisibleElements`:
+
+| Nodos | Reposo | Zoom adentro | Desplazar (zoom 2) | Zoom afuera |
+|---|---|---|---|---|
+| 300 | 60 | 52 | 60 | 59 |
+| 1000 | 60 | 45 | 60 | 47 |
+| 2000 | 61 | 42 | 60 | 32 |
+
+- Sin `onlyRenderVisibleElements`, 2000 nodos con nivel de detalle baja a 2 fps al desplazar con zoom 2
+
+## Imagen en cámara
+
+- El parpadeo puede ocurrir y se tiene en cuenta al rodar; enfoque modesto
+- Ajuste de temperatura de color
+- Modo tracking: puede ser una imagen, responsive y configurable por el supervisor de efectos visuales
+- [propuesta] Patrón de prueba de parpadeo, medir fps reales y perfil de calibración por dispositivo
+
+## Captura y exportación
+
+- La captura es importante; puede hacerla el sistema real del dispositivo
+- Tras la toma se puede descargar lo que ha hecho
+- [hipótesis] Registrar las entradas y reproducirlas de forma determinista para exportar vídeo limpio
+- [dicho] Exportación de vídeo limpio con A (DOM + HTML-in-Canvas) en Chrome de escritorio; B (canvas propio) como alternativa (confirmado 2026-11-04)
+- [dicho] Mediabunny para H.264 y VP8/WebCodecs; ffmpeg.wasm para ProRes y audio (confirmado 2026-11-04)
+
+Resultados de pruebas:
+
+| Medida | Resultado |
+|---|---|
+| A, 720×1560, 120 fotogramas | 18,6 ms/fotograma, SSIM 0,998, determinista en 3 ejecuciones |
+| B | 10 ms/fotograma, SSIM 0,95, funciona en Firefox |
+| Titulus con html-to-image | ~220 ms/fotograma |
+| ffmpeg.wasm H.264 | 7,7 s, SSIM 0,9994 |
+| ffmpeg.wasm ProRes HQ | 23,5 s, 12,5 MB para 2 s |
+| ffmpeg.wasm VP8 | 3,5 s |
+| ffmpeg.wasm AAC, Opus, MP3, FLAC | Bien |
+| ffmpeg.wasm VP9 | Se cae; la instancia queda inservible |
+| ffmpeg.wasm H.265 | No termina en 8 min |
+| ffmpeg.wasm AV1 | Sin codificador |
+
+WebCodecs con Mediabunny en Chrome 156 (720×1560, 120 fotogramas a 60 fps, dibujo de canvas sencillo):
+
+| Códec | Tiempo | Tamaño | SSIM fotograma 30 |
+|---|---|---|---|
+| avc (MP4) | 1,6 s | 95 KB | 0,995 |
+| vp8 (WebM) | 1,5 s | 630 KB | 0,994 |
+| vp9 (WebM) | 1,0 s | 72,5 KB | 0,993 |
+| av1 (WebM) | 0,9 s | 83,7 KB | 0,994 |
+| hevc | No se puede codificar | | |
+
+- Para HEVC, `canEncodeVideo` de Mediabunny dice que sí, pero `VideoEncoder.isConfigSupported` da false y la codificación lanza un error de configuración no soportada
+- `chrome://gpu` informa Canvas, composición y rasterización con aceleración por hardware sobre Intel HD Graphics 530 (ANGLE D3D11) con el lanzamiento por defecto de Chrome headless; todas las pruebas del PC se hicieron con él
+
+Contenido exportable con A (SSIM frente al DOM):
+
+| Contenido | SSIM |
+|---|---|
+| Vídeo con seek, fuentes con `@font-face`, SVG, `backdrop-filter`, sombras, 3D, emoji, blend | 0,996 o más |
+| `<canvas>` anidado | 0,63: no se pinta |
+| Canvas convertido a `<img>` antes de exportar | 1,0; 0,999999 con `clip-path` |
+| iframe del mismo origen, `src` y `srcdoc` | 0,998 y 0,9976 |
+| `<video>` sin seek, primer fotograma y pausado tras reproducir | 0,99996 y 0,9999 |
+| Transición CSS congelada con Web Animations API | 0,9994 |
+| Animación WAAPI congelada | 1,0 |
+| iframe del mismo origen con un canvas dentro | 1,0 |
+| `<video>` en reproducción durante la captura | 0,9997 |
+| iframe de otro origen | 0,438: no se pinta, caja negra |
+| Imagen de otro origen sin CORS | 0,832: la caja entera no se pinta |
+| Imagen de otro origen con `crossorigin="anonymous"` y CORS | 1,0 |
+| Vídeo de otro origen sin CORS | 0,882: caja pintada con el vídeo vacío |
+
+Condiciones:
+
+- De los casos de otros orígenes probados (iframe, imagen, vídeo), solo la imagen con CORS se pinta
+- El canvas se convierte a la resolución de la página, no a la de exportación
+- `id` únicos por documento para SVG; servidor con `Range` para el seek de vídeo
+- HTML-in-Canvas solo en Chrome (estable en 157), con posibles diferencias de píxel
+
+## Descarga en dispositivo
+
+- Una descarga con `<a download>` se guarda en `/sdcard/Download/` sin confirmación (Chrome de Android)
+
+## Audio
+
+- `AudioContext` base 5,33 ms; `outputLatency` solo informa con el contexto en marcha (32 ms)
+- Un segundo contexto sin gesto arranca
+
+## Dependencias y licencias
+
+- Mediabunny: MPL-2.0
+- Módulos de Mediabunny 1.65.1: `@mediabunny/aac-encoder` y `@mediabunny/flac-encoder`, MPL-2.0; `@mediabunny/prores`, MPL-2.0 con la dependencia turbores 1.2.4 (MPL-2.0), solo decodifica
+- El AAC de `@mediabunny/aac-encoder` lleva el codificador AAC de FFmpeg (LGPL v2.1 o posterior, sin GPL, versión 3 ni nonfree, según su README); el FLAC lleva libFLAC (BSD de Xiph)
+- Remotion: descartado; licencia propia no OSI, de pago para empresas de más de 3 empleados
+- [dicho] Licencia del proyecto: GPL-3.0 (decidida por mykl el 2026-11-04)
+
+Licencias de las dependencias, leídas en `node_modules` el 2026-11-04:
+
+| Paquete | Licencia declarada |
+|---|---|
+| preact 11.1.1 | MIT |
+| @xyflow/react 12.12.1 y sus dependencias (@xyflow/system 0.0.84, classcat 5.0.5, zustand 4.5.7) | MIT |
+| @ffmpeg/ffmpeg 0.12.15, @ffmpeg/util 0.12.2 | MIT |
+| mediabunny 1.65.1 | MPL-2.0 |
+| @ffmpeg/core 0.12.10 | GPL-2.0-or-later |
+
+- Mediabunny: el LICENSE incluye el Exhibit B solo como texto estándar de la MPL-2.0; ningún archivo de código lo aplica como aviso de incompatibilidad. La sección 3.3 de la MPL-2.0 permite distribuir el código cubierto bajo una Secondary License (GPL 2.0, LGPL 2.1, AGPL 3.0 o posteriores) dentro de una obra mayor
+- Núcleo de ffmpeg.wasm: configuración de compilación con `--enable-gpl`, `--enable-libx264`, `--enable-libx265`, `--enable-libvpx`, `--enable-libmp3lame`, `--enable-libopus`, `--enable-libvorbis`, `--enable-libtheora`, `--enable-libwebp`, `--enable-libass`, `--enable-libzimg`; sin `--enable-nonfree` ni `--enable-version3`
+
+Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas oficiales:
+
+| Biblioteca | Licencia |
+|---|---|
+| x264, x265 | GPL-2.0 o posterior (cabeceras de `x264.h` y `x265.h`) |
+| libvpx, libopus, libvorbis, libtheora, libwebp | BSD de 3 cláusulas |
+| libass | ISC |
+| zimg | WTFPL v2 |
+| libfribidi | LGPL 2.1 |
+| libmp3lame | LGPL; la página no da versión y dice que la decodificación va bajo GPL |
+| FreeType | Doble licencia FTL o GPLv2; freetype.org dice que la FTL es compatible con GPLv3 y no con GPLv2 |
+
+- La configuración del núcleo incluye también `--enable-libfreetype`, `--enable-libfribidi` y `--enable-zlib`
+- GPL-3.0 §6 (gnu.org): quien distribuye código objeto debe dar el código fuente correspondiente por una de las vías a a e; la d es ofrecerlo desde el mismo lugar de descarga
+- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo de ffmpeg.wasm]
+
+## Requisitos técnicos verificados
+
+- Service Worker, Wake Lock, getUserMedia, Web Share, Clipboard y WebCodecs exigen contexto seguro
+- Wake Lock desde Chrome Android 84 y Firefox 126
+- VideoEncoder desde Chrome 94, Firefox 130 (no en Firefox Android) y Safari 16.4
+- `Animation.currentTime` escribible en pausa; Firefox redondea el tiempo a 0,02 ms (16,7 ms con protección contra huellas)
+- compositio demuestra en GitHub Pages: PWA, service worker con COOP/COEP, caché sin conexión y Wake Lock en Firefox 158 de Android
+
+## Pendientes
+
+- [PENDIENTE: Chrome de Android como origen público del permiso de red local; versiones posteriores a la 156]
+- [PENDIENTE: QR con cámara real; Firefox Android]
+- [PENDIENTE: latencia real de audio con sonido]
+- [PENDIENTE: Wake Lock frente al apagado de pantalla; salida accidental con gestos laterales; Firefox Android a pantalla completa]
+- [PENDIENTE: sincronía física con cámara]
+- [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]
+- [PENDIENTE: decidir si H.265 se descarta; WebCodecs no lo codifica en el Chrome probado y ffmpeg.wasm no termina]
+- [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en móvil y tableta]
+- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo de ffmpeg.wasm]

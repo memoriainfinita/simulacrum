@@ -1,0 +1,158 @@
+{
+  "modes": {
+    "default": {
+      "runs": [
+        {
+          "n": 300,
+          "lod": 1,
+          "mini": 1,
+          "vis": 1,
+          "firstRenderMs": 639,
+          "gpu": "ANGLE (Intel, Intel(R) HD Graphics 530 (0x00001912) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "domNodes": 300,
+          "eventNodes": 60,
+          "minimap": 1,
+          "zoomStart": 0.290735,
+          "farNodes": 300,
+          "idle": {
+            "n": 121,
+            "mean": 16.5,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 16.9,
+            "fps": 60.6
+          },
+          "zoomIn": {
+            "n": 106,
+            "mean": 19.1,
+            "median": 16.7,
+            "p95": 16.9,
+            "max": 150.3,
+            "fps": 52.4
+          },
+          "zoomAfterIn": 2,
+          "farAfterIn": 0,
+          "pan": {
+            "n": 141,
+            "mean": 16.6,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 17.3,
+            "fps": 60.3
+          },
+          "zoomOut": {
+            "n": 185,
+            "mean": 17,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 50.1,
+            "fps": 58.9
+          },
+          "zoomAfterOut": 0.02,
+          "farAfterOut": 300,
+          "errors": []
+        },
+        {
+          "n": 1000,
+          "lod": 1,
+          "mini": 1,
+          "vis": 1,
+          "firstRenderMs": 1266,
+          "gpu": "ANGLE (Intel, Intel(R) HD Graphics 530 (0x00001912) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "domNodes": 1000,
+          "eventNodes": 200,
+          "minimap": 1,
+          "zoomStart": 0.153134,
+          "farNodes": 1000,
+          "idle": {
+            "n": 121,
+            "mean": 16.6,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 34.2,
+            "fps": 60.4
+          },
+          "zoomIn": {
+            "n": 107,
+            "mean": 22,
+            "median": 16.7,
+            "p95": 50.1,
+            "max": 150.1,
+            "fps": 45.4
+          },
+          "zoomAfterIn": 2,
+          "farAfterIn": 0,
+          "pan": {
+            "n": 143,
+            "mean": 16.6,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 16.9,
+            "fps": 60.4
+          },
+          "zoomOut": {
+            "n": 175,
+            "mean": 21.5,
+            "median": 16.7,
+            "p95": 50,
+            "max": 100.1,
+            "fps": 46.6
+          },
+          "zoomAfterOut": 0.02,
+          "farAfterOut": 1000,
+          "errors": []
+        },
+        {
+          "n": 2000,
+          "lod": 1,
+          "mini": 1,
+          "vis": 1,
+          "firstRenderMs": 2239,
+          "gpu": "ANGLE (Intel, Intel(R) HD Graphics 530 (0x00001912) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "domNodes": 2000,
+          "eventNodes": 400,
+          "minimap": 1,
+          "zoomStart": 0.108592,
+          "farNodes": 2000,
+          "idle": {
+            "n": 121,
+            "mean": 16.5,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 16.9,
+            "fps": 60.6
+          },
+          "zoomIn": {
+            "n": 103,
+            "mean": 23.7,
+            "median": 16.7,
+            "p95": 66.8,
+            "max": 150.1,
+            "fps": 42.2
+          },
+          "zoomAfterIn": 2,
+          "farAfterIn": 0,
+          "pan": {
+            "n": 176,
+            "mean": 16.8,
+            "median": 16.7,
+            "p95": 16.8,
+            "max": 33.4,
+            "fps": 59.7
+          },
+          "zoomOut": {
+            "n": 159,
+            "mean": 31.7,
+            "median": 16.7,
+            "p95": 116.7,
+            "max": 183.6,
+            "fps": 31.6
+          },
+          "zoomAfterOut": 0.02,
+          "farAfterOut": 2000,
+          "errors": []
+        }
+      ]
+    }
+  }
+}

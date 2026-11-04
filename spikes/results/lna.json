@@ -1,0 +1,178 @@
+{
+  "chromeLabel": "Chrome estable del PC",
+  "variants": [
+    {
+      "name": "sin-permiso",
+      "args": [],
+      "version": "156.0.8078.80",
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 8
+        },
+        "loopback": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 4
+        }
+      },
+      "webrtc": {
+        "ok": true,
+        "openMs": 45,
+        "pair": {
+          "local": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "",
+            "network": "unknown",
+            "port": 64046
+          },
+          "remote": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "192.168.1.36",
+            "port": 47930
+          },
+          "currentRoundTripTime": 0.005,
+          "bytesSent": 2179,
+          "bytesReceived": 2332
+        },
+        "rttMedianMs": 5
+      }
+    },
+    {
+      "name": "permiso-local-network-access",
+      "args": [],
+      "version": "156.0.8078.80",
+      "grantOk": true,
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": true,
+          "type": "opaque",
+          "ms": 5
+        },
+        "loopback": {
+          "ok": true,
+          "type": "opaque",
+          "ms": 5
+        }
+      },
+      "webrtc": {
+        "ok": true,
+        "openMs": 144,
+        "pair": {
+          "local": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "",
+            "network": "unknown",
+            "port": 58242
+          },
+          "remote": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "192.168.1.36",
+            "port": 35730
+          },
+          "currentRoundTripTime": 0.017,
+          "bytesSent": 2181,
+          "bytesReceived": 2328
+        },
+        "rttMedianMs": 7.6
+      }
+    },
+    {
+      "name": "permiso-local-network",
+      "args": [],
+      "version": "156.0.8078.80",
+      "grantOk": false,
+      "grantError": "Error: browserContext.grantPermissions: Unknown permission: local-network",
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 6
+        },
+        "loopback": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 18
+        }
+      },
+      "webrtc": {
+        "ok": true,
+        "openMs": 82,
+        "pair": {
+          "local": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "",
+            "network": "unknown",
+            "port": 64543
+          },
+          "remote": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "192.168.1.36",
+            "port": 49489
+          },
+          "currentRoundTripTime": 0.019,
+          "bytesSent": 2181,
+          "bytesReceived": 2332
+        },
+        "rttMedianMs": 7.7
+      }
+    },
+    {
+      "name": "control-funcion-desactivada",
+      "args": [
+        "--disable-features=LocalNetworkAccessChecks"
+      ],
+      "version": "156.0.8078.80",
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 1
+        },
+        "loopback": {
+          "ok": true,
+          "type": "opaque",
+          "ms": 86
+        }
+      },
+      "webrtc": {
+        "ok": true,
+        "openMs": 162,
+        "pair": {
+          "local": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "",
+            "network": "unknown",
+            "port": 57791
+          },
+          "remote": {
+            "type": "host",
+            "protocol": "udp",
+            "address": "192.168.1.36",
+            "port": 39334
+          },
+          "currentRoundTripTime": 0.006,
+          "bytesSent": 2178,
+          "bytesReceived": 2332
+        },
+        "rttMedianMs": 8.7
+      }
+    }
+  ]
+}

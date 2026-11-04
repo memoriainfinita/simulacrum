@@ -1,0 +1,54 @@
+{
+  "info": {
+    "hasA": true,
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "dpr": 2,
+    "origin": "http://localhost:5180"
+  },
+  "ready": {
+    "v0": 4,
+    "v1": 4,
+    "imgs": [
+      192,
+      192
+    ]
+  },
+  "play": [
+    0.8024,
+    0.801,
+    false
+  ],
+  "times": [
+    1.2103,
+    1.2089
+  ],
+  "boxes": {
+    "b1_iframe_otro_origen": {
+      "antes": 0.438113,
+      "despues": 0.438113
+    },
+    "b2_iframe_con_canvas_dentro": {
+      "antes": 1,
+      "despues": 1
+    },
+    "b3_video_en_reproduccion": {
+      "antes": 0.999725,
+      "despues": 0.999746
+    },
+    "b4_img_otro_origen_sin_cors": {
+      "antes": 0.832372,
+      "despues": 0.832372
+    },
+    "b5_img_otro_origen_con_cors": {
+      "antes": 1,
+      "despues": 1
+    },
+    "b6_video_otro_origen_sin_cors": {
+      "antes": 0.881699,
+      "despues": 0.881699
+    }
+  },
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

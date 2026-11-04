@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body { margin: 0; width: 160px; height: 160px; overflow: hidden; background: #2d3436; }</style>
+<canvas id="c" width="160" height="160"></canvas>
+<script>
+const g = document.getElementById('c').getContext('2d');
+const grad = g.createLinearGradient(0, 0, 160, 160); grad.addColorStop(0, '#fdcb6e'); grad.addColorStop(1, '#e17055');
+g.fillStyle = grad; g.fillRect(0, 0, 160, 160);
+g.fillStyle = '#0984e3'; g.beginPath(); g.arc(80, 70, 40, 0, 7); g.fill();
+g.fillStyle = '#fff'; g.font = '700 16px sans-serif'; g.fillText('canvas en iframe', 20, 140);
+</script>

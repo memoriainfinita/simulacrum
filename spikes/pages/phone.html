@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spike phone</title>
+<style>
+  html, body { margin: 0; background: #0f1626; color: #fff; font: 14px sans-serif; }
+  #stage { position: relative; width: 100vw; height: 60vh; overflow: hidden; }
+  .b { position: absolute; width: 60px; height: 24px; border-radius: 12px; background: #2e7d6b; }
+  video { width: 40vw; }
+  #log { white-space: pre-wrap; padding: 8px; font-size: 12px; }
+</style>
+<div id="stage"></div>
+<video id="v" muted playsinline loop></video>
+<div id="log">starting</div>
+<script>
+const log = (s) => { document.getElementById('log').textContent += '\n' + s; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const stats = (a) => {
+  const s = a.slice().sort((x, y) => x - y);
+  const m = a.reduce((x, y) => x + y, 0) / a.length;
+  return { n: a.length, mean: +m.toFixed(2), median: +s[Math.floor(s.length / 2)].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2), max: +s[s.length - 1].toFixed(2) };
+};
+function frames(ms) {
+  return new Promise((resolve) => {
+    const iv = [];
+    let last = null;
+    const t0 = performance.now();
+    function f(ts) {
+      if (last !== null) iv.push(ts - last);
+      last = ts;
+      if (performance.now() - t0 < ms) requestAnimationFrame(f); else resolve(iv);
+    }
+    requestAnimationFrame(f);
+  });
+}
+function phaseStats(iv, refresh) {
+  const budget = refresh * 1.5;
+  return { ...stats(iv), late: iv.filter((x) => x > budget).length, longer33: iv.filter((x) => x > 33.4).length };
+}
+
+(async () => {
+  const R = { ua: navigator.userAgent, secure: isSecureContext, dpr: devicePixelRatio, screen: [screen.width, screen.height], inner: [innerWidth, innerHeight], visibility: document.visibilityState };
+  R.displayMode = ['fullscreen', 'standalone', 'minimal-ui', 'browser'].find((m) => matchMedia(`(display-mode: ${m})`).matches);
+  try {
+    const wl = await navigator.wakeLock.request('screen');
+    R.wakeLock = { granted: true, type: wl.type, released: wl.released };
+  } catch (e) { R.wakeLock = { granted: false, error: String(e) }; }
+  try {
+    const ac = new AudioContext({ latencyHint: 'interactive' });
+    R.audio = { state: ac.state, sampleRate: ac.sampleRate, baseLatencyMs: +(ac.baseLatency * 1000).toFixed(2), outputLatencyMs: +((ac.outputLatency || 0) * 1000).toFixed(2) };
+    const ac2 = new AudioContext({ latencyHint: 0 });
+    R.audio.hint0 = { baseLatencyMs: +(ac2.baseLatency * 1000).toFixed(2), outputLatencyMs: +((ac2.outputLatency || 0) * 1000).toFixed(2) };
+    ac.close(); ac2.close();
+  } catch (e) { R.audio = { error: String(e) }; }
+
+  // idle refresh estimate
+  const idle = await frames(1500);
+  const refresh = stats(idle).median;
+  R.refreshMs = refresh;
+  R.refreshHz = +(1000 / refresh).toFixed(1);
+
+  // phase 1: compositor-only animations, 80 elements
+  const stage = document.getElementById('stage');
+  const els = [];
+  for (let i = 0; i < 80; i++) {
+    const d = document.createElement('div');
+    d.className = 'b';
+    d.style.left = (i * 7 % 300) + 'px';
+    d.style.top = (i * 13 % 300) + 'px';
+    stage.appendChild(d);
+    els.push(d);
+    d.animate([{ transform: 'translateX(0) rotate(0deg)', opacity: 1 }, { transform: 'translateX(120px) rotate(180deg)', opacity: 0.3 }], { duration: 800 + i * 10, iterations: Infinity, direction: 'alternate', easing: 'linear' });
+  }
+  R.compositor = phaseStats(await frames(4000), refresh);
+
+  // phase 2: main thread heavy (layout each frame) + canvas
+  for (const d of els) d.getAnimations().forEach((a) => a.cancel());
+  const cv = document.createElement('canvas');
+  cv.width = 720; cv.height = 1560; cv.style.width = '120px';
+  document.body.appendChild(cv);
+  const c = cv.getContext('2d');
+  let tick = 0, running = true;
+  (function heavy() {
+    if (!running) return;
+    tick++;
+    for (let i = 0; i < els.length; i++) { els[i].style.width = 40 + ((tick + i) % 60) + 'px'; els[i].style.left = ((tick * 3 + i * 7) % 300) + 'px'; }
+    c.fillStyle = '#1b2a49'; c.fillRect(0, 0, 720, 1560);
+    c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 16;
+    for (let i = 0; i < 30; i++) { c.fillStyle = i % 2 ? '#2b3550' : '#2e7d6b'; c.beginPath(); c.roundRect(40 + (i * 11) % 200, 60 + i * 48, 420, 40, 18); c.fill(); c.fillStyle = '#fff'; c.font = '28px sans-serif'; c.fillText('Mensaje ' + i + ' ' + tick, 70 + (i * 11) % 200, 88 + i * 48); }
+    requestAnimationFrame(heavy);
+  })();
+  R.mainThread = phaseStats(await frames(4000), refresh);
+  running = false;
+
+  // phase 3: video playback
+  try {
+    const v = document.getElementById('v');
+    v.src = '/results/render/chrome-A.mp4';
+    await v.play();
+    const q0 = v.getVideoPlaybackQuality();
+    const iv = await frames(5000);
+    const q1 = v.getVideoPlaybackQuality();
+    R.video = { dropped: q1.droppedVideoFrames - q0.droppedVideoFrames, total: q1.totalVideoFrames - q0.totalVideoFrames, width: v.videoWidth, height: v.videoHeight, rafWhilePlaying: phaseStats(iv, refresh) };
+  } catch (e) { R.video = { error: String(e) }; }
+
+  document.getElementById('log').textContent = JSON.stringify(R, null, 1);
+  try {
+    await fetch('/result?name=phone-perf', { method: 'POST', body: JSON.stringify(R) });
+  } catch (e) { R.postError = String(e); }
+  document.title = 'DONE';
+})();
+</script>

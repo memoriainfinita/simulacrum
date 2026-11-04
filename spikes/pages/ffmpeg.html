@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike ffmpeg</title>
+<body>
+<pre id="out">loading</pre>
+<script type="module">
+import { FFmpeg } from '/node_modules/@ffmpeg/ffmpeg/dist/esm/index.js';
+
+const result = { logs: [] };
+window.__result = null;
+try {
+  const ffmpeg = new FFmpeg();
+  ffmpeg.on('log', ({ message }) => result.logs.push(message));
+  const t0 = performance.now();
+  await ffmpeg.load({
+    coreURL: '/node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js',
+    wasmURL: '/node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.wasm',
+  });
+  result.loadMs = Math.round(performance.now() - t0);
+  result.crossOriginIsolated = crossOriginIsolated;
+  result.isSecureContext = isSecureContext;
+
+  result.logs.length = 0;
+  await ffmpeg.exec(['-hide_banner', '-encoders']);
+  result.encoders = result.logs.slice();
+
+  result.logs.length = 0;
+  await ffmpeg.exec(['-hide_banner', '-version']);
+  result.version = result.logs.slice(0, 3);
+  result.ok = true;
+} catch (e) {
+  result.ok = false;
+  result.error = String(e && e.stack || e);
+}
+delete result.logs;
+window.__result = result;
+document.getElementById('out').textContent = JSON.stringify({ ok: result.ok, error: result.error }, null, 1);
+</script>

@@ -1,0 +1,17 @@
+node_modules/
+spikes/dist-flow/
+
+# Windows system font copy used only by local tests; never publish
+spikes/pages/assets/georgia.ttf
+
+# Bulky generated test outputs; the summary JSON files in spikes/results/ are kept
+spikes/results/pc/
+spikes/results/**/*.png
+spikes/results/**/*.mp4
+spikes/results/**/*.webm
+spikes/results/**/*.mov
+spikes/results/**/*.ogg
+spikes/results/**/*.mp3
+spikes/results/**/*.flac
+spikes/results/**/*.m4a
+spikes/results/**/*.wav

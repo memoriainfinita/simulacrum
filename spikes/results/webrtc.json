@@ -1,0 +1,228 @@
+[
+  {
+    "a": "chrome",
+    "b": "chrome",
+    "base": "http://localhost:5180",
+    "infoA": {
+      "secure": true,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    "infoB": {
+      "secure": true,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    "pairMs": 1189,
+    "sdpBytes": {
+      "offer": 586,
+      "answer": 586
+    },
+    "candidatesA": [
+      "<uuid>.local 53411 typ host"
+    ],
+    "candidatesB": [
+      "<uuid>.local 52862 typ host"
+    ],
+    "resolutionMs": {
+      "a": 0.1,
+      "b": 0.1
+    },
+    "rttMs": {
+      "min": 0.3,
+      "median": 0.5,
+      "p95": 0.8,
+      "max": 1.3
+    },
+    "thetaMs": {
+      "fromBest20": 0.007,
+      "sd": 0.045,
+      "all": {
+        "mean": 0.001,
+        "sd": 0.063
+      }
+    },
+    "fireSkewMs": {
+      "mean": 0.086,
+      "sd": 0.14,
+      "absP95": 0.108,
+      "absMax": 0.793
+    },
+    "localFireErrMs": {
+      "mean": 0.02,
+      "max": 0.8
+    },
+    "ok": true
+  },
+  {
+    "a": "firefox",
+    "b": "firefox",
+    "base": "http://localhost:5180",
+    "infoA": {
+      "secure": true,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0"
+    },
+    "infoB": {
+      "secure": true,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0"
+    },
+    "pairMs": 342,
+    "sdpBytes": {
+      "offer": 716,
+      "answer": 715
+    },
+    "candidatesA": [
+      "<uuid>.local 61776 typ host",
+      "<uuid>.local 9 typ host",
+      ""
+    ],
+    "candidatesB": [
+      "<uuid>.local 61778 typ host",
+      "<uuid>.local 9 typ host",
+      ""
+    ],
+    "resolutionMs": {
+      "a": 1,
+      "b": 1
+    },
+    "rttMs": {
+      "min": 0,
+      "median": 1,
+      "p95": 3,
+      "max": 91
+    },
+    "thetaMs": {
+      "fromBest20": -0.4,
+      "sd": 0.49,
+      "all": {
+        "mean": -0.377,
+        "sd": 1.931
+      }
+    },
+    "fireSkewMs": {
+      "mean": -0.683,
+      "sd": 6.669,
+      "absP95": 3.4,
+      "absMax": 50.6
+    },
+    "localFireErrMs": {
+      "mean": 2.533,
+      "max": 54
+    },
+    "ok": true
+  },
+  {
+    "a": "chrome",
+    "b": "firefox",
+    "base": "http://localhost:5180",
+    "infoA": {
+      "secure": true,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    "infoB": {
+      "secure": true,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0"
+    },
+    "pairMs": 3386,
+    "sdpBytes": {
+      "offer": 585,
+      "answer": 758
+    },
+    "candidatesA": [
+      "<uuid>.local 51653 typ host"
+    ],
+    "candidatesB": [
+      "<uuid>.local 53357 typ host",
+      "<uuid>.local 9 typ host",
+      ""
+    ],
+    "resolutionMs": {
+      "a": 0.1,
+      "b": 1
+    },
+    "rttMs": {
+      "min": 0.6,
+      "median": 0.9,
+      "p95": 3.4,
+      "max": 31.7
+    },
+    "thetaMs": {
+      "fromBest20": -1.85,
+      "sd": 0.31,
+      "all": {
+        "mean": -1.702,
+        "sd": 1.516
+      }
+    },
+    "fireSkewMs": {
+      "mean": 1.26,
+      "sd": 2.058,
+      "absP95": 8.05,
+      "absMax": 11.35
+    },
+    "localFireErrMs": {
+      "mean": 0.088,
+      "max": 1.9
+    },
+    "ok": true
+  },
+  {
+    "a": "chrome",
+    "b": "chrome",
+    "base": "http://192.168.1.34:5180",
+    "infoA": {
+      "secure": false,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    "infoB": {
+      "secure": false,
+      "hasRTC": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+    },
+    "pairMs": 1204,
+    "sdpBytes": {
+      "offer": 585,
+      "answer": 585
+    },
+    "candidatesA": [
+      "<uuid>.local 55614 typ host"
+    ],
+    "candidatesB": [
+      "<uuid>.local 54104 typ host"
+    ],
+    "resolutionMs": {
+      "a": 0.1,
+      "b": 0.1
+    },
+    "rttMs": {
+      "min": 0.3,
+      "median": 0.5,
+      "p95": 0.7,
+      "max": 1.6
+    },
+    "thetaMs": {
+      "fromBest20": -0.007,
+      "sd": 0.029,
+      "all": {
+        "mean": 0,
+        "sd": 0.052
+      }
+    },
+    "fireSkewMs": {
+      "mean": -0.029,
+      "sd": 0.256,
+      "absP95": 0.093,
+      "absMax": 1.993
+    },
+    "localFireErrMs": {
+      "mean": 0.042,
+      "max": 2.1
+    },
+    "ok": true
+  }
+]

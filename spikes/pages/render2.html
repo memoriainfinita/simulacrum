@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>spike render A robustness</title>
+<style>
+  @font-face { font-family: 'SimFont'; src: url('/pages/assets/georgia.ttf'); font-weight: 400 700; }
+  body { margin: 0; background: #777; }
+  #refwrap { width: 360px; height: 780px; position: relative; }
+  #cvA { width: 360px; height: 780px; }
+  .scene { position: relative; width: 360px; height: 780px; overflow: hidden; background: linear-gradient(135deg, #ff6b6b, #4ecdc4 55%, #556270); font: 15px 'Segoe UI', system-ui, sans-serif; color: #fff; }
+  .scene > .bx { position: absolute; width: 160px; height: 160px; border-radius: 12px; overflow: hidden; box-sizing: border-box; }
+  .scene .stripes { background: repeating-linear-gradient(45deg, #f7b731, #f7b731 12px, #eb3b5a 12px, #eb3b5a 24px); }
+</style>
+<div id="refwrap"></div>
+<canvas id="cvA" width="720" height="1560" content="drawable"></canvas>
+<script>
+const SCENE = `
+<div class="bx" id="b1" style="left:15px;top:20px;background:#000"><video src="/results/render/chrome-A.mp4" muted playsinline preload="auto" style="width:160px;height:160px;object-fit:cover"></video></div>
+<div class="bx" id="b2" style="left:185px;top:20px;background:rgba(0,0,0,.35)"><div style="font:700 16px 'SimFont',serif;padding:8px;line-height:1.25">Texto largo que debe saltar de línea automáticamente dentro de la caja con una fuente web cargada por @font-face. Ñandú, acción, ¿qué?</div></div>
+<div class="bx" id="b3" style="left:15px;top:210px;background:#1b2a49"><svg width="160" height="160" viewBox="0 0 160 160"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7b731"/><stop offset="1" stop-color="#eb3b5a"/></linearGradient><filter id="f1"><feGaussianBlur stdDeviation="4"/></filter></defs><rect x="14" y="14" width="80" height="80" rx="14" fill="url(#g1)"/><circle cx="104" cy="96" r="34" fill="#4ecdc4" filter="url(#f1)"/><path d="M20 140 Q80 90 140 140" stroke="#fff" stroke-width="4" fill="none"/><text x="20" y="152" font-size="16" fill="#fff" stroke="#000" stroke-width=".6">SVG filtro</text></svg></div>
+<div class="bx stripes" id="b4" style="left:185px;top:210px"><div style="position:absolute;left:20px;top:20px;width:120px;height:120px;border-radius:16px;background:rgba(255,255,255,.2);backdrop-filter:blur(6px) saturate(1.5);border:1px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-weight:600">cristal</div></div>
+<div class="bx" id="b5" style="left:15px;top:400px;overflow:visible"><div style="position:absolute;left:20px;top:20px;width:80px;height:80px;border-radius:24px;background:linear-gradient(#fff,#a29bfe);box-shadow:0 8px 16px rgba(0,0,0,.5)"></div><div style="position:absolute;left:96px;top:30px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))"><div style="width:56px;height:56px;background:#ffeaa7;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"></div></div></div>
+<div class="bx" id="b6" style="left:185px;top:400px;perspective:400px;background:rgba(0,0,0,.25)"><div style="position:absolute;left:25px;top:30px;width:110px;height:100px;background:linear-gradient(135deg,#00b894,#0984e3);border-radius:10px;transform:rotateY(35deg) rotateX(10deg);display:flex;align-items:center;justify-content:center;font-weight:700">3D</div></div>
+<div class="bx" id="b7" style="left:15px;top:590px;background:#2d3436"><div style="font-size:36px;text-shadow:0 0 8px #ff0;padding:10px">🙂🎬📱</div><div style="position:absolute;left:60px;top:50px;width:90px;height:90px;background:#4ecdc4;mix-blend-mode:multiply;border-radius:50%"></div></div>
+<div class="bx" id="b8" style="left:185px;top:590px;background:#fff"><canvas width="160" height="160" style="clip-path:circle(70px at 80px 80px)"></canvas></div>
+`;
+const DUR = 2;
+function build(parent, sfx) {
+  const el = document.createElement('div');
+  el.className = 'scene';
+  // unique ids per copy: the document has two scenes and url(#id) would otherwise resolve to the first one
+  el.innerHTML = SCENE.replace(/id="g1"/g, `id="g1${sfx}"`).replace(/url\(#g1\)/g, `url(#g1${sfx})`)
+    .replace(/id="f1"/g, `id="f1${sfx}"`).replace(/url\(#f1\)/g, `url(#f1${sfx})`);
+  parent.appendChild(el);
+  const b8 = el.querySelector('#b8');
+  b8.innerHTML = '<canvas width="80" height="160" style="position:absolute;left:0;top:0;width:80px;height:160px"></canvas>' +
+    '<canvas width="80" height="160" style="position:absolute;left:80px;top:0;width:80px;height:160px;clip-path:circle(40px at 40px 80px)"></canvas>' +
+    '<img src="/pwa/icon-192.png" style="position:absolute;left:60px;top:110px;width:40px;height:40px">';
+  for (const c0 of b8.querySelectorAll('canvas')) {
+    const c = c0.getContext('2d');
+    c.fillStyle = '#e17055'; c.fillRect(0, 0, 80, 160);
+    c.fillStyle = '#0984e3'; c.beginPath(); c.arc(40, 80, 30, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.fillText('canvas', 14, 85);
+  }
+  return { el, video: el.querySelector('video') };
+}
+const ref = build(document.getElementById('refwrap'), 'r');
+const cvA = document.getElementById('cvA');
+const hasA = (() => { const c = document.createElement('canvas'); c.setAttribute('content', 'drawable'); return c.content === 'drawable' && typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function'; })();
+let A = null;
+if (hasA) { A = build(cvA, 'a'); A.el.setAttribute('drawable', ''); }
+const ctxA = hasA ? cvA.getContext('2d') : null;
+
+const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+async function seekVideo(v, t) {
+  if (v.readyState < 2) await new Promise((r) => v.addEventListener('loadeddata', r, { once: true }));
+  await new Promise((r) => { v.addEventListener('seeked', r, { once: true }); v.currentTime = t; });
+  await new Promise((r) => (v.requestVideoFrameCallback ? setTimeout(r, 150) : setTimeout(r, 150)));
+}
+
+window.api = {
+  info() { return { hasA, ua: navigator.userAgent, dpr: devicePixelRatio }; },
+  async ready() {
+    const f = new FontFace('SimFont', "url('/pages/assets/georgia.ttf')");
+    await document.fonts.load("700 16px 'SimFont'");
+    await document.fonts.ready;
+    return { fontOk: document.fonts.check("700 16px 'SimFont'") };
+  },
+  async seek(t) {
+    await seekVideo(ref.video, t);
+    if (A) await seekVideo(A.video, t);
+    await frame();
+    return { refTime: ref.video.currentTime, aTime: A ? A.video.currentTime : null };
+  },
+  async snapA() {
+    if (!hasA) return { error: 'no hasA' };
+    try {
+      await new Promise((resolve, reject) => {
+        const to = setTimeout(() => reject(new Error('paint timeout')), 5000);
+        cvA.onpaint = () => {
+          clearTimeout(to);
+          cvA.onpaint = null;
+          try { ctxA.reset(); ctxA.drawElementImage(A.el, 0, 0, 720, 1560); resolve(); } catch (e) { reject(e); }
+        };
+        cvA.requestPaint();
+      });
+      return { png: cvA.toDataURL('image/png') };
+    } catch (e) { return { error: String(e) }; }
+  },
+};
+window.__ready = true;
+</script>

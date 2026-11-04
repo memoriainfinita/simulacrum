@@ -1,0 +1,97 @@
+{
+  "chrome": {
+    "name": "chrome",
+    "info": {
+      "hasA": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "dpr": 2,
+      "hasContent": true
+    },
+    "ssim": {
+      "B@0.3": null,
+      "A@0.3": null,
+      "B@0.9": null,
+      "A@0.9": null,
+      "B@1.6": null,
+      "A@1.6": null
+    },
+    "encode": {
+      "B": {
+        "mode": "B",
+        "frames": 120,
+        "fps": 60,
+        "codec": "avc",
+        "totalMs": 1196.300000011921,
+        "drawMsPerFrame": 0.26416666358709334,
+        "addMsPerFrame": 9.160833336412907,
+        "ext": "mp4",
+        "bytes": 72115
+      },
+      "A": {
+        "mode": "A",
+        "frames": 120,
+        "fps": 60,
+        "codec": "avc",
+        "totalMs": 2237.199999988079,
+        "drawMsPerFrame": 15.527499996622403,
+        "addMsPerFrame": 2.75833333581686,
+        "ext": "mp4",
+        "bytes": 73251
+      }
+    }
+  },
+  "chrome-noflag": {
+    "name": "chrome-noflag",
+    "info": {
+      "hasA": false,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "dpr": 2,
+      "hasContent": false
+    },
+    "ssim": {
+      "B@0.3": null,
+      "B@0.9": null,
+      "B@1.6": null
+    },
+    "encode": {
+      "B": {
+        "mode": "B",
+        "frames": 120,
+        "fps": 60,
+        "codec": "avc",
+        "totalMs": 1316.199999988079,
+        "drawMsPerFrame": 0.4925000001986822,
+        "addMsPerFrame": 9.94999999900659,
+        "ext": "mp4",
+        "bytes": 72115
+      }
+    }
+  },
+  "firefox": {
+    "name": "firefox",
+    "info": {
+      "hasA": false,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0",
+      "dpr": 2,
+      "hasContent": false
+    },
+    "ssim": {
+      "B@0.3": null,
+      "B@0.9": null,
+      "B@1.6": null
+    },
+    "encode": {
+      "B": {
+        "mode": "B",
+        "frames": 120,
+        "fps": 60,
+        "codec": "avc",
+        "totalMs": 1596,
+        "drawMsPerFrame": 5.616666666666666,
+        "addMsPerFrame": 7.183333333333334,
+        "ext": "mp4",
+        "bytes": 134512
+      }
+    }
+  }
+}

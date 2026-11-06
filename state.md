@@ -124,7 +124,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar el mecanismo para que otro dispositivo tome el control cuando falla el central
 - [ ] Revisar los tableros nuevos del 2026-11-05 (AD a AL y M1 a M6) tras abrir el lienzo
-- [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa, y que el Wake Lock siga activo
+- [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
 - [ ] Revisar el esquema de arquitectura (tablero Y) frente a las decisiones del núcleo del 2026-11-05
 - [ ] Decidir el acento del tema claro y el tono del logo sobre fondo claro
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

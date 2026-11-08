@@ -17,13 +17,13 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 - Draft creado el 2026-11-04. Sin código del proyecto, solo las pruebas desechables de spikes/
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md) y `captura-2026-11-08.md`; `captura-2026-11-04.md` se conserva
-- Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Mejoras aceptadas ese día: hora de la ficción, componente Conversación, reanudar tras un cierre, claqueta visual y escritura RTL y de Asia oriental (entran en el núcleo); hoja de escena, comprobaciones del rodaje y batería real (después). Detalle en `docs/captura-2026-11-08.md`
+- Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Mejoras aceptadas ese día: hora de la ficción, componente Conversación, reanudar tras un cierre, claqueta visual y escritura RTL y de Asia oriental (entran en el núcleo); hoja de escena, comprobaciones del rodaje y batería real (después). Detalle en `docs/captura-2026-11-08.md`, también la tercera revisión (móvil físico y dispositivo del proyecto, encaje en pantalla, texto dinámico, varias escenas enviadas por adelantado)
 - Nombre `simulacrum` elegido por mykl el 2026-11-04 frente a fenestra y tabula; libre en `memoriainfinita`
 - `spikes/` creada el 2026-11-04 con pnpm 11.1.1: mediabunny 1.65.1, @ffmpeg/ffmpeg 0.12.15, @ffmpeg/core 0.12.10, @ffmpeg/util 0.12.2, preact 11.1.1, @xyflow/react 12.12.1, playwright-core 1.64.1. Servidor de pruebas: `PORT=5180 node server.mjs` (el 5173 lo ocupa otro proceso); tests en `spikes/tests/`, resultados en `spikes/results/`
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
-- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL; sin revisar AD, AF, AG, AH, AI (el diseño), AK y M1 a M6. Del 2026-11-08, sin revisar AM a AW: mejoras, escenas, reglas, red y avisos de red. Esquema de arquitectura (Y) sin confirmar. El inventario (M) marca "Sin revisar" lo pendiente
+- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL; sin revisar AD, AF, AG, AH, AI (el diseño), AK y M1 a M6. Del 2026-11-08, sin revisar AM a BB: mejoras, escenas, reglas, red, avisos de red, asignar dispositivo, encaje, texto dinámico, estado de pantalla y escenas en rodaje. Esquema de arquitectura (Y) sin confirmar. El inventario (M) marca "Sin revisar" lo pendiente
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
 - Dock: dockview-core 8.6.1 exacta con capa propia, confirmado por mykl
 - Red sin servidor: tras un reinicio o una recarga no hay reconexión automática; se vuelve con un QR de "Reemparejar", y el central necesita cámara (2026-11-08)
@@ -54,11 +54,14 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar la señalización a través del central (operador con actor sin QR) y la toma de control cuando falla el central (decididas el 2026-11-08)
-- [ ] Revisar los tableros AD, AF, AG, AH, AI, AK, AM a AW y M1 a M6, y el inventario (M)
+- [ ] Revisar los tableros AD, AF, AG, AH, AI, AK, AM a BB y M1 a M6, y el inventario (M)
 - [ ] Probar "Reemparejar", si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador
 - [ ] Probar la exportación de una toma larga (extrapolado: 2 min en ProRes, unos 23 min y 750 MB); si falla, limitar ProRes por duración
 - [ ] Probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
 - [ ] Revisar el esquema de arquitectura (tablero Y), actualizado con las decisiones del núcleo el 2026-11-08
 - [ ] Comprobar la API de batería en Chrome de Android
+- [ ] Probar el bloqueo de orientación y las zonas seguras en Chrome y Firefox de Android
+- [ ] Probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas
+- [ ] Probar el Wake Lock en central y operadores
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

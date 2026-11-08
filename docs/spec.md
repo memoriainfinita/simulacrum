@@ -27,7 +27,7 @@ Nombre elegido por mykl el 2026-11-04; antes "modo actor".
 - [dicho] La prueba del flujo dentro del editor se llama "vista previa", para no confundirla con la simulación (confirmado 2026-11-04)
 
 - Se activa y el actor lo usa como se necesite; el dispositivo se comporta como uno real
-- Salida con un gesto o algo oculto
+- Salida y reinicio con un gesto oculto
 - El actor solo ejecuta lo que define el departamento de arte
 - Escritura guionizada, respuesta a un toque sin definir y reinicio de toma: ver "Modo simulación, operador y emparejamiento"; estado inicial por toma: tablero AE
 
@@ -122,7 +122,7 @@ Proyecto y escenas (2026-11-08):
 - Un proyecto es una producción con varias escenas
 - Compartido en el proyecto: paquetes de sistema, medios y dispositivos (perfil, calibración y tracking)
 - Propio de cada escena: qué dispositivos participan y, por cada uno, sus pantallas y reglas; variables, mensajes, línea de tiempo y tomas
-- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envía solo la escena activa
+- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; con el reloj en marcha no se envía ni se cambia de escena (2026-11-08)
 - Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y, en cada escena, su propio mapa de flujo
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
 - Cada dispositivo sigue su flujo aunque se corte la red
@@ -145,13 +145,25 @@ Pantallas y reglas (2026-11-08):
 - Popup: pantalla superpuesta; se abre con "Ir a pantalla" y la de debajo sigue visible y conserva su estado; se cierra con "Cerrar popup" o con Volver; uno a la vez, uno nuevo sustituye al anterior
 - Llamada: pantalla normal construida con el componente "Llamada" del paquete de sistema; se lanza con "Ir a pantalla" más "Reproducir sonido"
 - Notificación: acción con parámetros (app, título, texto, icono) que dibuja el componente "Notificación" encima de cualquier pantalla y desaparece sola; puede llevar su propia regla "al tocarla"
-- Conversación: componente de chat alimentado por una lista (quién lo envía, texto, cuándo llega, "escribiendo…", leído); cada mensaje encaja como regla de tiempo o de toque y con la escritura guionizada (2026-11-08)
+- Conversación: componente de chat alimentado por una lista (quién lo envía, texto, cuándo llega, "escribiendo…", leído) y compatible con la escritura guionizada; la lista es un dato del elemento y el motor genera sus reglas al cargar, incluidos los tiempos relativos al mensaje anterior (2026-11-08)
+- Volver a una pantalla ya vista durante la toma: conserva campos, desplazamiento y conversación; el vídeo vuelve a empezar y el tiempo en pantalla vuelve a cero; "Reiniciar toma" lo limpia todo (2026-11-08)
+- Lista y Conversación se desplazan por sí mismas; un deslizamiento dentro de ellas desplaza y no dispara "Deslizar", que sirve fuera de ellas (2026-11-08)
+- Texto admite marcadores {hora}, {fecha}, {batería}, {tiempo en pantalla} y {variable}; cualquier elemento puede ser visible según una variable (2026-11-08)
 - Reanudar tras un cierre: si el navegador del actor se cierra o el móvil se reinicia en mitad de la toma, al abrir vuelve a la misma pantalla, variables e instante del reloj, calculado con la hora del propio dispositivo; el estado del runtime se puede guardar entero; volver a la red exige "Reemparejar" (2026-11-08)
 - Eventos y acciones: listas cerradas en "Editor, sistema, tiempo y proyecto"
+
+Dispositivo físico y pantalla real (2026-11-08):
+
+- El proyecto define los dispositivos; cada móvil físico, al unirse, elige cuál es, sin escribir nombre ni tipo
+- Si un móvil se rompe, se asigna otro al mismo dispositivo; recibe del central sus pantallas y reglas, y la calibración se repite en Preparar
+- Las pantallas se diseñan en las coordenadas del perfil; el dispositivo escala para encajar, con bandas negras si la proporción no coincide y aviso en Preparar
+- El perfil define zonas seguras para muescas
+- Orientación fija por dispositivo y bloqueada (sin probar)
 
 Tiempo y reloj (2026-11-08):
 
 - Dos eventos de tiempo: "tiempo de escena" (regla del dispositivo, se dispara en cualquier pantalla, admite condición) y "tiempo en pantalla" (regla de la pantalla, se reinicia al entrar en ella)
+- Sin operador, el reloj arranca solo al entrar en simulación, con un retraso ajustable
 - El reloj de escena lo arranca, para y reinicia el operador y vuelve a cero en cada toma; cada dispositivo lleva su propia copia, puesta en marcha con el desfase medido con el central, y sigue sin red
 - El núcleo no lee la hora ni pone temporizadores por su cuenta: recibe un reloj desde fuera; reloj real en el dispositivo, virtual fotograma a fotograma al exportar (alimentado con el registro de entradas), controlado en los tests
 - Las animaciones del runtime van atadas a ese reloj; sin azar en el motor
@@ -190,8 +202,8 @@ Prueba de dockview-core 8.6.1 (MIT, sin dependencias), fijada en 8.6.1; la 8.8.3
 
 Pantalla del actor:
 
-- Pantalla completa de PWA con Wake Lock, solo el SO emulado, sin controles propios visibles
-- Salida oculta: pulsación larga de 2 s en una esquina configurable, y también desde el panel del operador
+- Pantalla completa de PWA con Wake Lock, solo el SO emulado, sin controles propios visibles; el Wake Lock también se pide en el central y en los operadores, porque si la pantalla se apaga y se corta la conexión hay que reemparejar (2026-11-08)
+- Gesto oculto: pulsación larga de 2 s en una esquina configurable; abre un menú con "Reiniciar toma" y "Salir"; ambas cosas están también en el operador (2026-11-08)
 - Sin botón de reinicio en la pantalla del actor: el reinicio de toma va en el operador y en el gesto oculto
 - Un toque en una zona sin definir da una respuesta mínima configurable: ninguna, destello discreto o vibración
 - Teclado emulado con `inputmode="none"` en el campo: cualquier tecla escribe el texto del guion
@@ -202,6 +214,7 @@ Operador:
 - Panel más del dock, no una vista aparte
 - Lista de dispositivos con estado de conexión, pantalla actual y latencia
 - Por dispositivo: activar o salir de la simulación, reiniciar toma, disparar un evento del flujo, temperatura de color, modo tracking y calibrar (2026-11-08)
+- Selector de escena activa (2026-11-08)
 - Reloj de escena (iniciar, parar, reiniciar) y variables compartidas
 - Batería real de cada dispositivo (2026-11-08; depende de la API de batería de Chrome, sin comprobar; Firefox no la tiene)
 - Supervisar replicando el estado (pantalla y variables) y dibujando el mismo runtime, no con vídeo; sin probar
@@ -209,6 +222,7 @@ Operador:
 Emparejamiento:
 
 - Oferta del dispositivo central en QR y código copiable; el dispositivo que se une muestra su respuesta, que el central lee con cámara o recibe pegada; la cámara real sin probar
+- Si el código se lee y los dispositivos no llegan a verse (wifi con clientes aislados), se avisa al emparejar (2026-11-08; sin probar)
 - Lienzo de diseño: tableros D, E y F, aprobados por mykl el 2026-11-04
 
 ## Editor, sistema, tiempo y proyecto
@@ -218,13 +232,13 @@ Vistas: Mapa, Pantalla, Línea de tiempo, Sistema, Medios y Variables, como pane
 Editor de pantalla:
 
 - Dos modos: Construir y Sobre imagen
-- Construir: lista de pantallas y capas, paleta (Imagen, Texto, Botón, Campo, Lista, Vídeo, Forma, Zona táctil) e inspector con posición, color por rol y eventos
+- Construir: lista de pantallas y capas, paleta (Imagen, Texto, Botón, Campo, Lista, Conversación, Vídeo, Forma, Zona táctil) e inspector con posición, color por rol y reglas
 - Sobre imagen: se importa una captura y se dibujan zonas táctiles encima, cada una con evento, destino y respuesta visual
 
 Eventos y acciones:
 
 - Eventos: toque, doble toque, pulsación larga, deslizar en cuatro direcciones, texto enviado, botón Volver (con aviso: puede sacar la app), tiempo de escena, tiempo en pantalla, orden remota, variable cambia, mensaje recibido, pantalla mostrada, fin de vídeo o audio (revisado 2026-11-08: fuera el botón Inicio, que la página no puede capturar)
-- Acciones: ir a pantalla, volver, cerrar popup, escribir o incrementar variable, condicional por variable, enviar mensaje, notificación, reproducir sonido o vídeo, vibrar, tema claro u oscuro y brillo (revisado 2026-11-08: "abrir o cerrar popup" pasa a "cerrar popup"; salen "lanzar llamada" y "bloquear o desbloquear")
+- Acciones: ir a pantalla (con la transición del paquete de sistema por defecto y opción de cambiarla; 2026-11-08), volver, cerrar popup, escribir o incrementar variable, condicional por variable, enviar mensaje, notificación, reproducir sonido o vídeo, vibrar, tema claro u oscuro y brillo (revisado 2026-11-08: "abrir o cerrar popup" pasa a "cerrar popup"; salen "lanzar llamada" y "bloquear o desbloquear")
 - Brillo: emulado con una capa oscura, como la temperatura de color; el brillo real se ajusta en el propio dispositivo (2026-11-08)
 
 Paquete de sistema:
@@ -255,7 +269,7 @@ Proyecto y envío:
 
 - Archivo .simulacrum: un ZIP con project.json (texto, legible en git), assets/ y systems/
 - Guardado automático en el navegador; exportar e importar como archivo; sin servidor
-- El dispositivo central envía a cada actor solo lo suyo de la escena activa (sus pantallas, medios y paquete de sistema) y a cada operador el proyecto completo, por el canal WebRTC; el dispositivo lo guarda y funciona sin conexión
+- El dispositivo central envía a cada actor solo lo suyo de las escenas elegidas (sus pantallas, medios y paquete de sistema) y a cada operador el proyecto completo, por el canal WebRTC; el dispositivo lo guarda y funciona sin conexión
 - Registro de entradas y perfiles de calibración se guardan dentro del proyecto; el registro, como texto legible en git (AE, AK)
 - El registro guarda todo lo que llega de fuera: toques, teclas, órdenes, mensajes y variables remotas; cada dispositivo lo envía al central al acabar la toma o al reconectar (2026-11-08)
 - Opción "solo lo que cambió" al enviar
@@ -268,7 +282,7 @@ Entrada y preparación:
 
 - Inicio: proyectos recientes, nuevo proyecto, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
 - Tipos de dispositivo: móvil, tableta y monitor (2026-11-08; tele y PC son "Monitor")
-- Preparar el dispositivo (actor): nombre y tipo; comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión), comprobaciones del rodaje marcadas a mano (modo no molestar, notificaciones del sistema real, brillo automático desactivado; 2026-11-08), almacenamiento persistente (2026-11-08; sin probar en Android) y entrada a calibrar; para un monitor, la preparación de AI; termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
+- Preparar el dispositivo (actor): elegir qué dispositivo de la escena es (2026-11-08); comprobaciones (instalada como app, pantalla completa, mantener encendida, encaje de pantalla, orientación fija, sonido, funciona sin conexión), comprobaciones del rodaje marcadas a mano (modo no molestar, notificaciones del sistema real, brillo automático desactivado; 2026-11-08), almacenamiento persistente (2026-11-08; sin probar en Android) y entrada a calibrar; para un monitor, la preparación de AI; termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
 - Ajustes (ampliado el 2026-11-05, tablero W): idioma (español, inglés o el del navegador), tema, accesibilidad (tamaño de texto, reducir movimiento, alto contraste, foco visible, atajos), nombre del dispositivo, recuperar conexión si es posible, retraso máximo de los mensajes, permisos (cámara, pantalla completa, mantener encendida; el de red local, fuera hasta que Chrome lo exija a WebRTC), previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con guardado automático, exportar todos los proyectos, recuperar el último guardado y vaciar caché, valores por defecto de exportar vídeo, restablecer ajustes y disposiciones, guía de uso, informar de un problema con archivo de diagnóstico, versión con buscar actualización, licencia GPL-3.0 con código fuente y licencias de terceros
 - [dicho] Idiomas de la interfaz: español e inglés, textos separados del código; el contenido del proyecto no se traduce (confirmado 2026-11-05)
 - [dicho] Edición: solo edita el dispositivo central; los demás dispositivos operan (confirmado 2026-11-05)
@@ -290,7 +304,7 @@ Operación y estados:
 
 Exportación:
 
-- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus), vista previa, progreso, tiempo estimado y descarga
+- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus), vista previa, progreso, tiempo estimado y descarga; el vídeo no lleva claqueta, modo tracking, temperatura de color ni brillo de calibración, y solo aparecen tomas con registro (2026-11-08)
 - Solo en Chrome de escritorio
 - Lienzo de diseño: tableros N a W, confirmados por mykl el 2026-11-04; el tablero M es el inventario de pantallas
 - Calibración del dispositivo y editor en móvil y tableta: diseñados el 2026-11-05 (ver la sección siguiente)
@@ -305,7 +319,7 @@ Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la ca
 - AE: tomas (nombre, estado inicial, duración) y registro de entradas del actor con descarga y reproducción; el registro es la hipótesis de "Captura y exportación", aceptada por mykl el 2026-11-05
 - AF: añadir dispositivo (nombre, tipo, resolución, paquete de sistema, empezar vacío o copiando)
 - AG: importar y exportar paquetes de sistema como ZIP, con aviso de roles que faltan
-- AH: ajustes de simulación por dispositivo: esquina y duración del gesto de salida, respuesta a un toque sin definir, escritura guionizada (una letra o una palabra por tecla) y teclado emulado; el estado inicial vive solo en la toma (AE)
+- AH: ajustes de simulación por dispositivo: esquina y duración del gesto oculto (revisado 2026-11-08), arranque sin operador, respuesta a un toque sin definir, escritura guionizada (una letra o una palabra por tecla) y teclado emulado; el estado inicial vive solo en la toma (AE)
 - AI: pantallas de salida (tipo "Monitor"): sin interacción del actor, controladas en remoto, un PC puede llevar varias; solo reciben los eventos orden remota, tiempo de escena, tiempo en pantalla, mensaje recibido, variable cambia, pantalla mostrada y fin de vídeo o audio. Dicho por mykl el 2026-11-05: monitores y teles se controlan en remoto y se mandan por HDMI, VGA u otra salida; el tipo se llama "Monitor"; la app no elige monitor, cada dispositivo es una ventana aparte que se arrastra al monitor extendido y se pone en pantalla completa. El diseño es propuesta; ventana por monitor sin probar
 - AJ: tema claro del editor, aceptado por mykl el 2026-11-05; acento ajustado a #8c5dd7 el 2026-11-08 (ver Marca)
 - AK: calibración del dispositivo: fotogramas reales, parpadeo con cámara, color y brillo, y perfil por dispositivo guardado en el proyecto; se abre desde Preparar y desde el operador
@@ -328,6 +342,12 @@ Tableros nuevos del lienzo, sin revisar por mykl: dibujan las decisiones y mejor
 - AV: red con central, conexiones directas operador–actor y entre operadores, orden de sucesión y toma de control
 - AW: avisos de red y versión: central sin cámara, versión de la app distinta, mensaje descartado, reemparejar, toma de control hecha y cambios guardados como copia
 - E: batería real en la lista de dispositivos; U: avisos de proyecto de una versión posterior y de proyecto actualizado al abrir
+- AX: asignar dispositivo al unirse, también sin operador, y sustituir un móvil roto
+- AY: encaje en la pantalla real: coordenadas del perfil, bandas negras, zonas seguras y orientación
+- AZ: marcadores de Texto y visibilidad según variable
+- BA: qué se conserva al volver a una pantalla, desplazamiento y transición de "Ir a pantalla"
+- BB: escena activa y escenas enviadas, envío bloqueado con el reloj en marcha y flujo de un solo móvil sin operador
+- AW: añade los avisos "los dispositivos no se ven" y "esta pantalla puede apagarse"; T: qué lleva el vídeo limpio
 
 ## Marca
 
@@ -494,5 +514,8 @@ Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaro
 - [PENDIENTE: probar "Reemparejar", si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador]
 - [PENDIENTE: probar la exportación de una toma larga; extrapolado de la prueba de 2 s, 2 min en ProRes serían unos 23 min y unos 750 MB; si falla, ProRes queda limitado por duración]
 - [PENDIENTE: probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis]
-- [PENDIENTE: revisión de mykl de los tableros AD, AF, AG, AH, AI, AK, AM a AW y M1 a M6]
+- [PENDIENTE: revisión de mykl de los tableros AD, AF, AG, AH, AI, AK, AM a BB y M1 a M6]
+- [PENDIENTE: probar el bloqueo de orientación y las zonas seguras en Chrome y Firefox de Android]
+- [PENDIENTE: probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas]
+- [PENDIENTE: probar el Wake Lock en central y operadores]
 - [PENDIENTE: comprobar la API de batería en Chrome de Android]

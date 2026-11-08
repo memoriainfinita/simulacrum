@@ -4,6 +4,11 @@ Lo que salió de `state.md`. Se escribe solo si explica por qué las cosas son c
 
 Más reciente arriba.
 
+### 2026-11-08 — Varias escenas enviadas por adelantado
+
+**Qué cambió:** a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; antes se enviaba solo la escena activa.
+**Por qué:** tercera revisión: reenviar los medios en cada cambio de escena es lento durante el rodaje.
+
 ### 2026-11-08 — Registro de pruebas y bitácora de decisiones fuera de state.md
 
 **Qué cambió:** el registro de pruebas de Status pasó tal cual a `docs/pruebas-2026-11-04.md`; las decisiones del 2026-11-05, que solo estaban en state.md, pasaron a `docs/captura-2026-11-05.md`, y el spec las recoge.

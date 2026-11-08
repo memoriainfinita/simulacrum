@@ -122,8 +122,7 @@ Proyecto y escenas (2026-11-08):
 - Un proyecto es una producción con varias escenas
 - Compartido en el proyecto: paquetes de sistema, medios y dispositivos (perfil, calibración y tracking)
 - Propio de cada escena: qué dispositivos participan y, por cada uno, sus pantallas y reglas; variables, mensajes, línea de tiempo y tomas
-- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; con el reloj en marcha no se envían cambios (2026-11-08)
-- [PENDIENTE: si tampoco se cambia de escena activa con el reloj en marcha; el tablero BB lo propone]
+- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; con el reloj en marcha no se envían cambios ni se cambia de escena activa (2026-11-08)
 - Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y, en cada escena, su propio mapa de flujo
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
 - Cada dispositivo sigue su flujo aunque se corte la red
@@ -156,8 +155,7 @@ Pantallas y reglas (2026-11-08):
 Dispositivo físico y pantalla real (2026-11-08):
 
 - El proyecto define los dispositivos; cada móvil físico, al unirse, elige cuál es, sin escribir nombre ni tipo
-- Si un móvil se rompe, se asigna otro al mismo dispositivo
-- [PENDIENTE: qué pasa con la calibración al sustituir un móvil; hoy se guarda por dispositivo del proyecto y pertenece a la pantalla física; el tablero AX propone repetirla en Preparar]
+- Si un móvil se rompe, se asigna otro al mismo dispositivo; la calibración se repite en Preparar (2026-11-08)
 - Las pantallas se diseñan en las coordenadas del perfil; el dispositivo escala para encajar, con bandas negras si la proporción no coincide y aviso en Preparar
 - El perfil define zonas seguras para muescas
 - Orientación fija por dispositivo y bloqueada (sin probar)
@@ -370,7 +368,8 @@ Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo.
 - Pila y alojamiento: Vite, Preact, GitHub Pages, Playwright en Firefox y Chrome, licencia GPL-3.0
 - [dicho] @preact/signals; IndexedDB para el modelo y OPFS para los medios grandes; Vitest; monorepo pnpm con `packages/core/`, y editor y runtime como paquetes aparte (confirmado 2026-11-05)
 - Tablero Y actualizado con esas decisiones el 2026-11-08
-- [PENDIENTE: revisión de mykl del esquema; la agrupación "Audio y vídeo" sin decidir]
+- [dicho] "Audio y vídeo" queda como bloque de los servicios del navegador (2026-11-08)
+- [PENDIENTE: revisión de mykl del esquema]
 
 ## Imagen en cámara
 

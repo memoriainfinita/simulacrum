@@ -4,6 +4,11 @@ Lo que salió de `state.md`. Se escribe solo si explica por qué las cosas son c
 
 Más reciente arriba.
 
+### 2026-11-08 — Registro de pruebas y bitácora de decisiones fuera de state.md
+
+**Qué cambió:** el registro de pruebas de Status pasó tal cual a `docs/pruebas-2026-11-04.md`; las decisiones del 2026-11-05, que solo estaban en state.md, pasaron a `docs/captura-2026-11-05.md`, y el spec las recoge.
+**Por qué:** state.md duplicaba el spec y se contradecía (spec "pendiente de revisión" y revisado a la vez); el spec daba por abiertas decisiones ya tomadas porque no tenían captura que las respaldara.
+
 ### 2026-11-04 — Las pruebas del PC ya iban aceleradas por hardware
 
 **Qué cambió:** state.md decía que las pruebas de React Flow y el determinismo de A se hicieron "por software, sin GPU: el peor caso". `chrome://gpu` (`spikes/tests/gpu.mjs`, `spikes/results/gpu.json`) informa Canvas, composición y rasterización con aceleración por hardware sobre Intel HD Graphics 530 por D3D11 con el lanzamiento por defecto, con o sin banderas de GPU.

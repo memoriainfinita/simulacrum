@@ -1,6 +1,6 @@
 # simulacrum — spec
 
-Fuente: `captura-2026-11-04-b.md`. Las etiquetas indican el estado de cada afirmación: dicho (mykl), verificado (prueba o lectura en la sesión), propuesta (sin confirmar), hipótesis, pendiente.
+Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md` y `captura-2026-11-05.md`. Las etiquetas indican el estado de cada afirmación: dicho (mykl), verificado (prueba o lectura en la sesión), propuesta (sin confirmar), hipótesis, pendiente.
 
 ## Propósito
 
@@ -17,7 +17,7 @@ Fuente: `captura-2026-11-04-b.md`. Las etiquetas indican el estado de cada afirm
 - Dispositivos: móviles, tablets, televisiones y PCs
 - PWA con pantalla completa en móvil
 - Alojamiento deseado: GitHub Pages
-- [propuesta] Tokens y componentes por rol en el paquete de sistema; modo libre fuera de los roles
+- Tokens y componentes por rol en el paquete de sistema; modo libre fuera de los roles
 - [dicho] Runtime en dispositivos con DOM (confirmado 2026-11-04)
 
 ## Modo simulación
@@ -29,9 +29,7 @@ Nombre elegido por mykl el 2026-11-04; antes "modo actor".
 - Se activa y el actor lo usa como se necesite; el dispositivo se comporta como uno real
 - Salida con un gesto o algo oculto
 - El actor solo ejecuta lo que define el departamento de arte
-- [propuesta] Escritura guionizada: el actor teclea cualquier cosa y aparece el texto del guion
-- [propuesta] Respuesta mínima a un toque no definido, configurable
-- [propuesta] Estado inicial por toma con botón de reinicio
+- Escritura guionizada, respuesta a un toque sin definir y reinicio de toma: ver "Modo simulación, operador y emparejamiento"; estado inicial por toma: tablero AE
 
 Resultados de pruebas (Xiaomi, Chrome 156):
 
@@ -53,9 +51,9 @@ Resultados de pruebas (Xiaomi, Chrome 156):
 - Un operador controla la app del actor o solo supervisa
 - Programación: configurar el flujo que necesita el actor
 - Autodisparo de llamadas, acciones del sistema, popups y mensajes
-- [propuesta] Cada dispositivo sigue su flujo aunque se corte la conexión; la red solo dispara y vigila
-- [propuesta] Otro dispositivo puede tomar el control si falla el central
-- [propuesta] Reloj de escena y variables compartidas entre dispositivos
+- Cada dispositivo sigue su flujo aunque se corte la conexión; la red solo dispara y vigila
+- [propuesta] Otro dispositivo puede tomar el control si falla el central; mecanismo sin decidir (ver Pendientes)
+- Reloj de escena y variables compartidas entre dispositivos
 
 ## Comunicación y reloj
 
@@ -82,7 +80,7 @@ Resultados de pruebas:
 - El contenido lo crea el departamento de arte; a veces imágenes o vídeos
 - Editor flexible que permite crear cualquier interfaz, además de enlaces sobre imágenes existentes
 - Canvas de nodos tipo ComfyUI para diseñar y configurar flujos
-- Tres vistas sobre los mismos datos: mapa de flujo, editor de pantalla y línea de tiempo
+- Seis vistas sobre los mismos datos (ver "Editor, sistema, tiempo y proyecto"); las tres primeras, mapa de flujo, editor de pantalla y línea de tiempo, aprobadas al inicio
 - [dicho] Editor: Vite, Preact y React Flow (confirmado 2026-11-04)
 
 Resultados de pruebas:
@@ -120,8 +118,8 @@ En el Xiaomi (Chrome 156, viewport 366×675 px CSS, viewport movido por código;
 - Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y su propio mapa de flujo
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
 - Cada dispositivo sigue su flujo aunque se corte la red
-- Eventos: toque en una zona, tiempo, orden remota, variable
-- Acciones: ir a una pantalla, escribir una variable, enviar un mensaje a otro dispositivo, lanzar una llamada, un popup o un mensaje
+- Eventos y acciones: listas cerradas en "Editor, sistema, tiempo y proyecto"
+- [PENDIENTE: varios huecos del modelo sin decidir; ver Pendientes]
 
 ## Layout del editor
 
@@ -221,12 +219,12 @@ Proyecto y envío:
 Entrada y preparación:
 
 - Inicio: proyectos recientes, nueva escena, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
-- Preparar el dispositivo (actor): nombre y tipo (móvil, tableta, tele, PC); comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión); termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
+- Preparar el dispositivo (actor): nombre y tipo (móvil, tableta; tele y PC pasaron a "Monitor", ver AI); comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión); termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
 - Ajustes (ampliado el 2026-11-05, tablero W): idioma (español, inglés o el del navegador), tema, accesibilidad (tamaño de texto, reducir movimiento, alto contraste, foco visible, atajos), nombre del dispositivo, conexión (central o en estrella), reconectar automáticamente, permisos (cámara, pantalla completa, mantener encendida, red local), previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con guardado automático, exportar todos los proyectos, recuperar el último guardado y vaciar caché, valores por defecto de exportar vídeo, restablecer ajustes y disposiciones, guía de uso, informar de un problema con archivo de diagnóstico, versión con buscar actualización, licencia GPL-3.0 con código fuente y licencias de terceros
 - [dicho] Idiomas de la interfaz: español e inglés, textos separados del código; el contenido del proyecto no se traduce (confirmado 2026-11-05)
 - [dicho] Edición: solo edita el dispositivo central; los demás dispositivos operan (confirmado 2026-11-05)
 - Inicio incluye una escena de ejemplo ("Llamada de Marta") que se abre como copia
-- [PENDIENTE: decidir cómo se numera la versión del formato .simulacrum dentro de project.json para abrir proyectos viejos]
+- [PENDIENTE: decidir cómo se numera la versión del formato .simulacrum dentro de project.json para abrir proyectos viejos; ver Pendientes]
 
 Datos y recursos:
 
@@ -247,7 +245,9 @@ Exportación:
 - Lienzo de diseño: tableros N a W, confirmados por mykl el 2026-11-04; el tablero M es el inventario de pantallas
 - Calibración del dispositivo y editor en móvil y tableta: diseñados el 2026-11-05 (ver la sección siguiente)
 
-## Diseño añadido el 2026-11-05 (propuesta, pendiente de revisión de mykl)
+## Diseño añadido el 2026-11-05
+
+Aceptados por mykl: AE, AJ y AL. Sin revisar: AD, AF, AG, AH, AI (el diseño), AK y M1 a M6.
 
 Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la calibración se diseña, que el editor y la app son responsive (escritorio, móvil y tableta) y que basta una pareja móvil-tableta por familia de vistas.
 
@@ -267,7 +267,8 @@ Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la ca
 - Logo: el visor, con cuatro esquinas de encuadre y un punto central; nombre "simulacrum" en minúsculas
 - Acento: orquídea #b183f0; texto sobre el acento #100d1a
 - Contraste: acento sobre el fondo #101216 6,6:1; texto oscuro sobre el acento 6,7:1
-- Acento del tema claro y tono del logo sobre fondo claro: sin decidir (propuesta #8e5fd8, contraste 3,9:1 sobre #eef1f7)
+- [dicho] Acento del tema claro: #8e5fd8, contraste 3,9:1 sobre #eef1f7 (aceptado 2026-11-05, tablero AJ)
+- [PENDIENTE: tono del logo sobre fondo claro; si #8e5fd8 se usa en texto normal, 3,9:1 no llega al 4,5:1 de WCAG AA]
 
 ## Arquitectura (esquema propuesto, sin confirmar)
 
@@ -278,22 +279,24 @@ Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo.
 - Núcleo sin interfaz: modelo de datos, motor de flujo, reloj de escena, variables y mensajes
 - Servicios del navegador: almacenamiento (archivo .simulacrum), red (WebRTC con señalización manual), PWA (service worker, Wake Lock, pantalla completa) y audio y vídeo
 - Pila y alojamiento: Vite, Preact, GitHub Pages, Playwright en Firefox y Chrome, licencia GPL-3.0
-- Candidatos sin decidir: señales, IndexedDB y OPFS para el almacenamiento, la agrupación "Audio y vídeo" y el marco de pruebas del núcleo
+- [dicho] @preact/signals; IndexedDB para el modelo y OPFS para los medios grandes; Vitest; monorepo pnpm con `packages/core/`, y editor y runtime como paquetes aparte (confirmado 2026-11-05)
+- [PENDIENTE: revisar el esquema frente a esas decisiones; la agrupación "Audio y vídeo" sin decidir]
 
 ## Imagen en cámara
 
 - El parpadeo puede ocurrir y se tiene en cuenta al rodar; enfoque modesto
 - Ajuste de temperatura de color
 - Modo tracking: puede ser una imagen, responsive y configurable por el supervisor de efectos visuales
-- [propuesta] Patrón de prueba de parpadeo, medir fps reales y perfil de calibración por dispositivo
+- [dicho] Calibración del dispositivo: se diseña (2026-11-05); propuesta de diseño en el tablero AK (patrón de parpadeo, fps reales, color y brillo, perfil por dispositivo)
 
 ## Captura y exportación
 
 - La captura es importante; puede hacerla el sistema real del dispositivo
 - Tras la toma se puede descargar lo que ha hecho
-- [hipótesis] Registrar las entradas y reproducirlas de forma determinista para exportar vídeo limpio
+- [dicho] Registrar las entradas y reproducirlas de forma determinista para exportar vídeo limpio (aceptado con el tablero AE, 2026-11-05)
 - [dicho] Exportación de vídeo limpio con A (DOM + HTML-in-Canvas) en Chrome de escritorio; B (canvas propio) como alternativa (confirmado 2026-11-04)
 - [dicho] Mediabunny para H.264 y VP8/WebCodecs; ffmpeg.wasm para ProRes y audio (confirmado 2026-11-04)
+- [dicho] H.265 descartado; VP9 y AV1 por WebCodecs (2026-11-05)
 
 Resultados de pruebas:
 
@@ -392,7 +395,8 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 
 - La configuración del núcleo incluye también `--enable-libfreetype`, `--enable-libfribidi` y `--enable-zlib`
 - GPL-3.0 §6 (gnu.org): quien distribuye código objeto debe dar el código fuente correspondiente por una de las vías a a e; la d es ofrecerlo desde el mismo lugar de descarga
-- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo de ffmpeg.wasm]
+- [dicho] Se cumple por la vía d: el código fuente del núcleo de ffmpeg.wasm se sirve junto al `.wasm` (2026-11-05)
+- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; servir el fuente y confirmar el aviso de licencias]
 
 ## Requisitos técnicos verificados
 
@@ -411,6 +415,25 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: Firefox Android: instalar como PWA, gesto de salida con el dedo de verdad, entrada a pantalla completa sin toque previo]
 - [PENDIENTE: sincronía física con cámara]
 - [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]
-- [PENDIENTE: decidir si H.265 se descarta; WebCodecs no lo codifica en el Chrome probado y ffmpeg.wasm no termina]
 - [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en tableta]
-- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; decidir cómo se cumple la GPL-3.0 §6 al servir el núcleo de ffmpeg.wasm]
+- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; servir el fuente del núcleo de ffmpeg.wasm y confirmar el aviso de licencias]
+
+Huecos del modelo, hallados en la revisión del 2026-11-08; bloquean `packages/core/`:
+
+- [PENDIENTE: las conexiones son eventos, pero hay eventos sin elemento de origen (tiempo, variable cambia, mensaje recibido) y acciones que no navegan (vibrar, escribir variable); falta cómo se representa una regla sin pantalla de destino]
+- [PENDIENTE: el popup es un nodo del mapa (Modelo de datos) y a la vez se abre y cierra con una acción (Eventos y acciones)]
+- [PENDIENTE: el evento "tiempo" cuenta desde la entrada en la pantalla o desde el reloj de escena; la línea de tiempo solo funciona con el reloj de escena]
+- [PENDIENTE: "un proyecto es una escena": decidir si un proyecto tiene una escena o varias que comparten dispositivos y paquetes de sistema]
+- [PENDIENTE: cómo se numera la versión del formato .simulacrum dentro de project.json]
+- [PENDIENTE: la exportación reproduce el registro de entradas; el reloj del núcleo tiene que poder ser virtual o inyectado]
+- [PENDIENTE: cada dispositivo recibe solo lo suyo, pero otro puede tomar el control si falla el central; el que toma el control no tiene el proyecto entero]
+- [PENDIENTE: "central o en estrella": una estrella ya tiene nodo central; falta qué es la segunda opción, y cómo encaja con "sin roles", unirse como actor u operador y "solo edita el central"]
+
+Incoherencias halladas en la revisión del 2026-11-08:
+
+- [PENDIENTE: el menú de paneles no incluye "Sistema", que es una de las seis vistas]
+- [PENDIENTE: evento "botón físico (volver o inicio)": en la prueba del Xiaomi Inicio deja la PWA en segundo plano y Volver no se puede retener de forma fiable]
+- [PENDIENTE: acción "brillo": sin comprobar si hay API web para el brillo real; si no, sería un oscurecimiento emulado]
+- [PENDIENTE: permiso de red local en Ajustes: hoy ninguna función lo usa (WebRTC no lo pide y no hay `fetch` a la LAN)]
+- [PENDIENTE: qué muestra "Preparar el dispositivo" a un Monitor, que no tiene actor pero necesita el gesto para la pantalla completa]
+- [PENDIENTE: el inventario (tablero M) se describió con AI, AJ y AL como propuesta, pero AJ y AL están aceptados; revisar el tablero]

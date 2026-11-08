@@ -17,7 +17,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 - Draft creado el 2026-11-04. Sin código del proyecto, solo las pruebas desechables de spikes/
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md) y `captura-2026-11-08.md`; `captura-2026-11-04.md` se conserva
-- Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Detalle en `docs/captura-2026-11-08.md`
+- Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Mejoras aceptadas ese día: hora de la ficción, componente Conversación, reanudar tras un cierre, claqueta visual y escritura RTL y de Asia oriental (entran en el núcleo); hoja de escena, comprobaciones del rodaje y batería real (después). Detalle en `docs/captura-2026-11-08.md`
 - Nombre `simulacrum` elegido por mykl el 2026-11-04 frente a fenestra y tabula; libre en `memoriainfinita`
 - `spikes/` creada el 2026-11-04 con pnpm 11.1.1: mediabunny 1.65.1, @ffmpeg/ffmpeg 0.12.15, @ffmpeg/core 0.12.10, @ffmpeg/util 0.12.2, preact 11.1.1, @xyflow/react 12.12.1, playwright-core 1.64.1. Servidor de pruebas: `PORT=5180 node server.mjs` (el 5173 lo ocupa otro proceso); tests en `spikes/tests/`, resultados en `spikes/results/`
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
@@ -56,4 +56,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Revisar los tableros AD, AF, AG, AH, AI, AK y M1 a M6, y el inventario (M)
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
 - [ ] Revisar el esquema de arquitectura (tablero Y), actualizado con las decisiones del núcleo el 2026-11-08
+- [ ] Diseñar en el lienzo las mejoras del 2026-11-08: hora de la ficción, Conversación, reanudar, claqueta visual, escritura RTL y de Asia oriental, hoja de escena, comprobaciones del rodaje y batería real
+- [ ] Comprobar la API de batería en Chrome de Android
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

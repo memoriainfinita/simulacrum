@@ -122,6 +122,7 @@ Proyecto y escenas (2026-11-08):
 - Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y, en cada escena, su propio mapa de flujo
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
 - Cada dispositivo sigue su flujo aunque se corte la red
+- Hora de la ficción por escena: la barra de estado muestra la hora de la historia, fija o avanzando desde un valor dado, con batería, cobertura y fecha ficticias (2026-11-08)
 
 Pantallas y reglas (2026-11-08):
 
@@ -133,6 +134,8 @@ Pantallas y reglas (2026-11-08):
 - Popup: pantalla superpuesta; se abre con "Ir a pantalla" y la de debajo sigue visible y conserva su estado; se cierra con "Cerrar popup" o con Volver; uno a la vez, uno nuevo sustituye al anterior
 - Llamada: pantalla normal construida con el componente "Llamada" del paquete de sistema; se lanza con "Ir a pantalla" más "Reproducir sonido"
 - Notificación: acción con parámetros (app, título, texto, icono) que dibuja el componente "Notificación" encima de cualquier pantalla y desaparece sola; puede llevar su propia regla "al tocarla"
+- Conversación: componente de chat alimentado por una lista (quién lo envía, texto, cuándo llega, "escribiendo…", leído); cada mensaje encaja como regla de tiempo o de toque y con la escritura guionizada (2026-11-08)
+- Reanudar tras un cierre: si el navegador del actor se cierra o el móvil se reinicia en mitad de la toma, al abrir vuelve a la misma pantalla, variables e instante del reloj; el estado del runtime se puede guardar entero (2026-11-08)
 - Eventos y acciones: listas cerradas en "Editor, sistema, tiempo y proyecto"
 
 Tiempo y reloj (2026-11-08):
@@ -189,6 +192,7 @@ Operador:
 - Lista de dispositivos con estado de conexión, pantalla actual y latencia
 - Por dispositivo: activar o salir de la simulación, reiniciar toma, disparar un evento del flujo, temperatura de color, modo tracking y calibrar (2026-11-08)
 - Reloj de escena (iniciar, parar, reiniciar) y variables compartidas
+- Batería real de cada dispositivo (2026-11-08; depende de la API de batería de Chrome, sin comprobar; Firefox no la tiene)
 - Supervisar replicando el estado (pantalla y variables) y dibujando el mismo runtime, no con vídeo; sin probar
 
 Emparejamiento:
@@ -218,6 +222,7 @@ Paquete de sistema:
 - Componentes por rol: barra de estado, navegación, icono de app, notificación, diálogo, teclado, llamada y pantalla de bloqueo
 - Modo libre fuera de los roles
 - Paquetes iniciales: consola angular, móvil oscuro y móvil claro; no se reproduce ningún diseño propietario
+- Escritura de derecha a izquierda y de Asia oriental (árabe, hebreo, chino, japonés, coreano) en los paquetes de sistema y el runtime (2026-11-08)
 - Que un único juego de componentes cubra de la consola angular al móvil: sin probar
 
 Línea de tiempo:
@@ -250,7 +255,7 @@ Entrada y preparación:
 
 - Inicio: proyectos recientes, nueva escena, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
 - Tipos de dispositivo: móvil, tableta y monitor (2026-11-08; tele y PC son "Monitor")
-- Preparar el dispositivo (actor): nombre y tipo; comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión) y entrada a calibrar; para un monitor, la preparación de AI; termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
+- Preparar el dispositivo (actor): nombre y tipo; comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión), comprobaciones del rodaje marcadas a mano (modo no molestar, notificaciones del sistema real, brillo automático desactivado; 2026-11-08) y entrada a calibrar; para un monitor, la preparación de AI; termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
 - Ajustes (ampliado el 2026-11-05, tablero W): idioma (español, inglés o el del navegador), tema, accesibilidad (tamaño de texto, reducir movimiento, alto contraste, foco visible, atajos), nombre del dispositivo, reconectar automáticamente, permisos (cámara, pantalla completa, mantener encendida; el de red local, fuera hasta que Chrome lo exija a WebRTC), previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con guardado automático, exportar todos los proyectos, recuperar el último guardado y vaciar caché, valores por defecto de exportar vídeo, restablecer ajustes y disposiciones, guía de uso, informar de un problema con archivo de diagnóstico, versión con buscar actualización, licencia GPL-3.0 con código fuente y licencias de terceros
 - [dicho] Idiomas de la interfaz: español e inglés, textos separados del código; el contenido del proyecto no se traduce (confirmado 2026-11-05)
 - [dicho] Edición: solo edita el dispositivo central; los demás dispositivos operan (confirmado 2026-11-05)
@@ -330,6 +335,8 @@ Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo.
 - [dicho] Exportación de vídeo limpio con A (DOM + HTML-in-Canvas) en Chrome de escritorio; B (canvas propio) como alternativa (confirmado 2026-11-04)
 - [dicho] Mediabunny para H.264 y VP8/WebCodecs; ffmpeg.wasm para ProRes y audio (confirmado 2026-11-04)
 - [dicho] H.265 descartado; VP9 y AV1 por WebCodecs (2026-11-05)
+- [dicho] Claqueta visual: al arrancar la toma, el dispositivo muestra unos fotogramas un código con escena, toma e instante del reloj, para sincronizar en postproducción el registro de entradas y el vídeo limpio con lo grabado (2026-11-08)
+- [dicho] Hoja de escena imprimible: un PDF por escena con flujo, señales de tiempo, variables y qué hace cada toma (2026-11-08)
 
 Resultados de pruebas:
 
@@ -455,3 +462,5 @@ Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaro
 
 - [PENDIENTE: probar la señalización a través del central (operador con actor sin QR) y la toma de control]
 - [PENDIENTE: revisión de mykl de los tableros AD, AF, AG, AH, AI, AK y M1 a M6]
+- [PENDIENTE: diseñar en el lienzo las mejoras del 2026-11-08: hora de la ficción, Conversación, reanudar, claqueta visual, escritura RTL y de Asia oriental, hoja de escena, comprobaciones del rodaje y batería real]
+- [PENDIENTE: comprobar la API de batería en Chrome de Android]

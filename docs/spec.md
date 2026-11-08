@@ -299,6 +299,22 @@ Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la ca
 - AL: atajos de teclado, historial de cambios y accesibilidad del editor; atajos por defecto aceptados por mykl el 2026-11-05
 - M1 a M6: móvil 390 × 844 y tableta 1024 × 768 para editor (mapa y pantalla), línea de tiempo, sistema, medios y variables, tracking y envío, e inicio y ajustes
 
+## Diseño añadido el 2026-11-08
+
+Tableros nuevos del lienzo, sin revisar por mykl: dibujan las decisiones y mejoras del 2026-11-08.
+
+- AM: hora de la ficción en el inspector de la escena (fija o avanza desde, fecha, batería, cobertura, Wi-Fi; al reiniciar la toma vuelve a la hora de inicio)
+- AN: elemento Conversación con su lista de mensajes (quién, texto, cuándo llega, "escribiendo…", leído) y la vista en el móvil
+- AO: reanudar tras un cierre: qué se guarda, cómo vuelve y el aviso al operador
+- AP: claqueta visual: activación al iniciar el reloj, duración, posición, dispositivos y contenido del código
+- AQ: idioma y dirección del sistema emulado, fuentes por escritura; ejemplos en árabe y japonés
+- AR: hoja de escena en PDF con dispositivos, señales de tiempo, variables y tomas
+- AS: comprobaciones del rodaje en Preparar y batería real en el operador
+- AT: selector de escenas del proyecto, lo compartido y "Nueva escena" copiando flujos
+- AU: reglas en el mapa (flechas e insignias) y en el inspector de pantalla y de dispositivo
+- AV: red con central, conexiones directas operador–actor y toma de control
+- E: batería real en la lista de dispositivos; U: avisos de proyecto de una versión posterior y de proyecto actualizado al abrir
+
 ## Marca
 
 - Logo: el visor, con cuatro esquinas de encuadre y un punto central; nombre "simulacrum" en minúsculas
@@ -461,6 +477,5 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaron decididos (`captura-2026-11-08.md`). Sigue abierto:
 
 - [PENDIENTE: probar la señalización a través del central (operador con actor sin QR) y la toma de control]
-- [PENDIENTE: revisión de mykl de los tableros AD, AF, AG, AH, AI, AK y M1 a M6]
-- [PENDIENTE: diseñar en el lienzo las mejoras del 2026-11-08: hora de la ficción, Conversación, reanudar, claqueta visual, escritura RTL y de Asia oriental, hoja de escena, comprobaciones del rodaje y batería real]
+- [PENDIENTE: revisión de mykl de los tableros AD, AF, AG, AH, AI, AK, AM a AV y M1 a M6]
 - [PENDIENTE: comprobar la API de batería en Chrome de Android]

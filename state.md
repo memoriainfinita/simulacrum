@@ -7,7 +7,7 @@ last_updated: 2026-11-08
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
+Siguiente paso (próxima sesión, decidido por mykl el 2026-11-08): revisar los tableros sin revisar y empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
 
 ## Project
 
@@ -23,7 +23,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
-- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL; sin revisar AD, AF, AG, AH, AI (el diseño), AK y M1 a M6. Esquema de arquitectura (Y) sin confirmar
+- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL; sin revisar AD, AF, AG, AH, AI (el diseño), AK y M1 a M6. Del 2026-11-08 (versión 58), sin revisar AM a AV: mejoras, escenas, reglas y red. Esquema de arquitectura (Y) sin confirmar. El inventario (M) marca "Sin revisar" lo pendiente
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
 - Dock: dockview-core 8.6.1 exacta con capa propia, confirmado por mykl
 
@@ -53,9 +53,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar la señalización a través del central (operador con actor sin QR) y la toma de control cuando falla el central (decididas el 2026-11-08)
-- [ ] Revisar los tableros AD, AF, AG, AH, AI, AK y M1 a M6, y el inventario (M)
+- [ ] Revisar los tableros AD, AF, AG, AH, AI, AK, AM a AV y M1 a M6, y el inventario (M)
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
 - [ ] Revisar el esquema de arquitectura (tablero Y), actualizado con las decisiones del núcleo el 2026-11-08
-- [ ] Diseñar en el lienzo las mejoras del 2026-11-08: hora de la ficción, Conversación, reanudar, claqueta visual, escritura RTL y de Asia oriental, hoja de escena, comprobaciones del rodaje y batería real
 - [ ] Comprobar la API de batería en Chrome de Android
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

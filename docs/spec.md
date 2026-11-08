@@ -122,7 +122,8 @@ Proyecto y escenas (2026-11-08):
 - Un proyecto es una producción con varias escenas
 - Compartido en el proyecto: paquetes de sistema, medios y dispositivos (perfil, calibración y tracking)
 - Propio de cada escena: qué dispositivos participan y, por cada uno, sus pantallas y reglas; variables, mensajes, línea de tiempo y tomas
-- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; con el reloj en marcha no se envía ni se cambia de escena (2026-11-08)
+- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; con el reloj en marcha no se envían cambios (2026-11-08)
+- [PENDIENTE: si tampoco se cambia de escena activa con el reloj en marcha; el tablero BB lo propone]
 - Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y, en cada escena, su propio mapa de flujo
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
 - Cada dispositivo sigue su flujo aunque se corte la red
@@ -155,7 +156,8 @@ Pantallas y reglas (2026-11-08):
 Dispositivo físico y pantalla real (2026-11-08):
 
 - El proyecto define los dispositivos; cada móvil físico, al unirse, elige cuál es, sin escribir nombre ni tipo
-- Si un móvil se rompe, se asigna otro al mismo dispositivo; recibe del central sus pantallas y reglas, y la calibración se repite en Preparar
+- Si un móvil se rompe, se asigna otro al mismo dispositivo
+- [PENDIENTE: qué pasa con la calibración al sustituir un móvil; hoy se guarda por dispositivo del proyecto y pertenece a la pantalla física; el tablero AX propone repetirla en Preparar]
 - Las pantallas se diseñan en las coordenadas del perfil; el dispositivo escala para encajar, con bandas negras si la proporción no coincide y aviso en Preparar
 - El perfil define zonas seguras para muescas
 - Orientación fija por dispositivo y bloqueada (sin probar)
@@ -163,7 +165,7 @@ Dispositivo físico y pantalla real (2026-11-08):
 Tiempo y reloj (2026-11-08):
 
 - Dos eventos de tiempo: "tiempo de escena" (regla del dispositivo, se dispara en cualquier pantalla, admite condición) y "tiempo en pantalla" (regla de la pantalla, se reinicia al entrar en ella)
-- Sin operador, el reloj arranca solo al entrar en simulación, con un retraso ajustable
+- Sin operador, el reloj arranca solo al entrar en simulación
 - El reloj de escena lo arranca, para y reinicia el operador y vuelve a cero en cada toma; cada dispositivo lleva su propia copia, puesta en marcha con el desfase medido con el central, y sigue sin red
 - El núcleo no lee la hora ni pone temporizadores por su cuenta: recibe un reloj desde fuera; reloj real en el dispositivo, virtual fotograma a fotograma al exportar (alimentado con el registro de entradas), controlado en los tests
 - Las animaciones del runtime van atadas a ese reloj; sin azar en el motor
@@ -202,7 +204,7 @@ Prueba de dockview-core 8.6.1 (MIT, sin dependencias), fijada en 8.6.1; la 8.8.3
 
 Pantalla del actor:
 
-- Pantalla completa de PWA con Wake Lock, solo el SO emulado, sin controles propios visibles; el Wake Lock también se pide en el central y en los operadores, porque si la pantalla se apaga y se corta la conexión hay que reemparejar (2026-11-08)
+- Pantalla completa de PWA con Wake Lock, solo el SO emulado, sin controles propios visibles; el Wake Lock también se pide en el central y en los operadores (2026-11-08)
 - Gesto oculto: pulsación larga de 2 s en una esquina configurable; abre un menú con "Reiniciar toma" y "Salir"; ambas cosas están también en el operador (2026-11-08)
 - Sin botón de reinicio en la pantalla del actor: el reinicio de toma va en el operador y en el gesto oculto
 - Un toque en una zona sin definir da una respuesta mínima configurable: ninguna, destello discreto o vibración
@@ -502,7 +504,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: QR con cámara real; Firefox Android]
 - [PENDIENTE: latencia real de audio con sonido]
 - [PENDIENTE: salida accidental con gestos laterales en Chrome; recuperación del Wake Lock tras ocultar la página]
-- [PENDIENTE: Firefox Android: instalar como PWA, gesto de salida con el dedo de verdad, entrada a pantalla completa sin toque previo]
+- [PENDIENTE: Firefox Android: instalar como PWA, gesto oculto con el dedo de verdad, entrada a pantalla completa sin toque previo]
 - [PENDIENTE: sincronía física con cámara]
 - [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]
 - [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en tableta]

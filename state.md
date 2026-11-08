@@ -46,7 +46,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Medir la latencia real de salida de audio del Xiaomi (bucle con micrófono) y con altavoz externo
 - [ ] Probar cómo ocultar las barras que aparecen tras un gesto de borde y qué hace volver con navegación por gestos; decidir cómo se evita la salida accidental del actor (la trampa de historial no basta)
 - [ ] Wake Lock: probar que se recupera al ocultar la página y volver a ella
-- [ ] Firefox Android: probar instalar como PWA, el gesto de salida con el dedo de verdad y la entrada a pantalla completa sin toque previo
+- [ ] Firefox Android: probar instalar como PWA, el gesto oculto con el dedo de verdad y la entrada a pantalla completa sin toque previo
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
 - [ ] React Flow: probar arrastrar y conectar desde los manejadores de los nodos de evento, y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps)
 - [ ] Licencias: leer zlib y la versión de la LGPL de libmp3lame; servir el fuente del núcleo de ffmpeg.wasm junto al `.wasm` (GPL-3.0 §6 vía d, decidido el 2026-11-05) y confirmar el aviso de licencias

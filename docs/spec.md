@@ -1,6 +1,6 @@
 # simulacrum — spec
 
-Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md` y `captura-2026-11-05.md`. Las etiquetas indican el estado de cada afirmación: dicho (mykl), verificado (prueba o lectura en la sesión), propuesta (sin confirmar), hipótesis, pendiente.
+Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` y `captura-2026-11-08.md`. Las etiquetas indican el estado de cada afirmación: dicho (mykl), verificado (prueba o lectura en la sesión), propuesta (sin confirmar), hipótesis, pendiente.
 
 ## Propósito
 
@@ -46,18 +46,20 @@ Resultados de pruebas (Xiaomi, Chrome 156):
 ## Control remoto y programación
 
 - Control remoto
-- Cualquiera con la app en la red local puede operar; sin roles
+- Cualquiera con la app en la red local puede operar; sin roles: actor y operador son lo que hace cada dispositivo, no un permiso (2026-11-08)
 - La misma app en otro dispositivo controla todos los dispositivos
 - Un operador controla la app del actor o solo supervisa
 - Programación: configurar el flujo que necesita el actor
 - Autodisparo de llamadas, acciones del sistema, popups y mensajes
 - Cada dispositivo sigue su flujo aunque se corte la conexión; la red solo dispara y vigila
-- [propuesta] Otro dispositivo puede tomar el control si falla el central; mecanismo sin decidir (ver Pendientes)
 - Reloj de escena y variables compartidas entre dispositivos
+- [dicho] Los dispositivos unidos como operador reciben el proyecto completo; los actores, solo lo suyo (2026-11-08)
+- [dicho] Si el central cae, un operador pulsa "Tomar el control" y pasa a ser el central, también para editar; el antiguo, al volver, entra como operador y recibe la versión del nuevo; no se fusionan cambios (2026-11-08)
 
 ## Comunicación y reloj
 
-- [dicho] WebRTC con señalización manual, hacia un dispositivo central o en estrella (confirmado 2026-11-04)
+- [dicho] WebRTC con señalización manual (confirmado 2026-11-04)
+- [dicho] Siempre hay un dispositivo central; no hay ajuste "central o en estrella". Cada dispositivo se empareja una vez con el central por QR; el central hace de intermediario de señalización para que cada operador abra su propia conexión directa con cada actor, sin otro QR, y así la toma de control no obliga a emparejar de nuevo (2026-11-08; señalización por intermediario sin probar)
 
 Resultados de pruebas:
 
@@ -111,15 +113,40 @@ En el Xiaomi (Chrome 156, viewport 366×675 px CSS, viewport movido por código;
 
 ## Modelo de datos y eventos
 
-- Un proyecto es una escena con N dispositivos
-- Un nodo del mapa de flujo es una pantalla del sistema emulado (inicio, app, llamada, popup)
-- Las conexiones son eventos; las acciones se asocian a la conexión
-- La escena tiene un reloj y variables compartidas entre dispositivos
-- Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y su propio mapa de flujo
+Proyecto y escenas (2026-11-08):
+
+- Un proyecto es una producción con varias escenas
+- Compartido en el proyecto: paquetes de sistema, medios y dispositivos (perfil, calibración y tracking)
+- Propio de cada escena: qué dispositivos participan y, por cada uno, sus pantallas y reglas; variables, mensajes, línea de tiempo y tomas
+- Una escena nueva puede copiar el flujo de un dispositivo desde otra escena; a los dispositivos se envía solo la escena activa
+- Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y, en cada escena, su propio mapa de flujo
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
 - Cada dispositivo sigue su flujo aunque se corte la red
+
+Pantallas y reglas (2026-11-08):
+
+- Un nodo del mapa es una pantalla; tipos: normal y superpuesta
+- Regla = evento + condición opcional + lista de acciones; es el único concepto de lógica del núcleo
+- Una regla vive en un elemento o zona, en una pantalla o en el dispositivo (activa en cualquier pantalla)
+- La conexión del mapa no se guarda: el mapa la dibuja desde cada regla que contiene "Ir a pantalla"; un condicional con dos destinos da dos flechas
+- Las reglas que no navegan se ven como insignias en el nodo de su pantalla; las del dispositivo, en el inspector del dispositivo
+- Popup: pantalla superpuesta; se abre con "Ir a pantalla" y la de debajo sigue visible y conserva su estado; se cierra con "Cerrar popup" o con Volver; uno a la vez, uno nuevo sustituye al anterior
+- Llamada: pantalla normal construida con el componente "Llamada" del paquete de sistema; se lanza con "Ir a pantalla" más "Reproducir sonido"
+- Notificación: acción con parámetros (app, título, texto, icono) que dibuja el componente "Notificación" encima de cualquier pantalla y desaparece sola; puede llevar su propia regla "al tocarla"
 - Eventos y acciones: listas cerradas en "Editor, sistema, tiempo y proyecto"
-- [PENDIENTE: varios huecos del modelo sin decidir; ver Pendientes]
+
+Tiempo y reloj (2026-11-08):
+
+- Dos eventos de tiempo: "tiempo de escena" (regla del dispositivo, se dispara en cualquier pantalla, admite condición) y "tiempo en pantalla" (regla de la pantalla, se reinicia al entrar en ella)
+- El reloj de escena lo arranca, para y reinicia el operador y vuelve a cero en cada toma; cada dispositivo lleva su propia copia, puesta en marcha con el desfase medido con el central, y sigue sin red
+- El núcleo no lee la hora ni pone temporizadores por su cuenta: recibe un reloj desde fuera; reloj real en el dispositivo, virtual fotograma a fotograma al exportar (alimentado con el registro de entradas), controlado en los tests
+- Las animaciones del runtime van atadas a ese reloj; sin azar en el motor
+
+Formato (2026-11-08):
+
+- `formatVersion` entero en `project.json`; migraciones encadenadas en el núcleo, probadas con Vitest sobre proyectos de ejemplo
+- Un proyecto más viejo se abre migrándolo; uno más nuevo no se abre y se avisa de que se creó con una versión posterior
+- El registro de entradas y lo guardado en IndexedDB llevan la misma versión
 
 ## Layout del editor
 
@@ -160,7 +187,7 @@ Operador:
 
 - Panel más del dock, no una vista aparte
 - Lista de dispositivos con estado de conexión, pantalla actual y latencia
-- Por dispositivo: activar o salir de la simulación, reiniciar toma, disparar un evento del flujo, temperatura de color y modo tracking
+- Por dispositivo: activar o salir de la simulación, reiniciar toma, disparar un evento del flujo, temperatura de color, modo tracking y calibrar (2026-11-08)
 - Reloj de escena (iniciar, parar, reiniciar) y variables compartidas
 - Supervisar replicando el estado (pantalla y variables) y dibujando el mismo runtime, no con vídeo; sin probar
 
@@ -181,8 +208,9 @@ Editor de pantalla:
 
 Eventos y acciones:
 
-- Eventos: toque, doble toque, pulsación larga, deslizar en cuatro direcciones, texto enviado, botón físico (volver o inicio), tiempo, orden remota, variable cambia, mensaje recibido, pantalla mostrada, fin de vídeo o audio
-- Acciones: ir a pantalla, volver, abrir o cerrar popup, escribir o incrementar variable, condicional por variable, enviar mensaje, lanzar llamada, notificación, bloquear o desbloquear, reproducir sonido o vídeo, vibrar, tema claro u oscuro y brillo
+- Eventos: toque, doble toque, pulsación larga, deslizar en cuatro direcciones, texto enviado, botón Volver (con aviso: puede sacar la app), tiempo de escena, tiempo en pantalla, orden remota, variable cambia, mensaje recibido, pantalla mostrada, fin de vídeo o audio (revisado 2026-11-08: fuera el botón Inicio, que la página no puede capturar)
+- Acciones: ir a pantalla, volver, cerrar popup, escribir o incrementar variable, condicional por variable, enviar mensaje, notificación, bloquear o desbloquear, reproducir sonido o vídeo, vibrar, tema claro u oscuro y brillo (revisado 2026-11-08: "abrir o cerrar popup" pasa a "cerrar popup" y sale "lanzar llamada")
+- Brillo: emulado con una capa oscura, como la temperatura de color; el brillo real se ajusta en el propio dispositivo (2026-11-08)
 
 Paquete de sistema:
 
@@ -194,7 +222,8 @@ Paquete de sistema:
 
 Línea de tiempo:
 
-- Solo se editan las señales de tiempo: son las mismas conexiones del mapa cuyo evento es "tiempo"
+- Solo se editan las señales de tiempo de escena: son las mismas reglas cuyo evento es "tiempo de escena"
+- Las de tiempo en pantalla aparecen derivadas cuando la entrada en esa pantalla se puede calcular por una cadena de tiempos (2026-11-08)
 - Las pantallas mostradas se derivan y son de solo lectura; las que dependen de un toque del actor acaban en "hasta toque"
 - Pista de variables y una pista por dispositivo
 - Saltar a un instante reaplica las señales en orden e ignora las de toque; sin probar
@@ -209,7 +238,8 @@ Proyecto y envío:
 
 - Archivo .simulacrum: un ZIP con project.json (texto, legible en git), assets/ y systems/
 - Guardado automático en el navegador; exportar e importar como archivo; sin servidor
-- El dispositivo central envía a cada dispositivo solo lo suyo (sus pantallas, medios y paquete de sistema) por el canal WebRTC; el dispositivo lo guarda y funciona sin conexión
+- El dispositivo central envía a cada actor solo lo suyo de la escena activa (sus pantallas, medios y paquete de sistema) y a cada operador el proyecto completo, por el canal WebRTC; el dispositivo lo guarda y funciona sin conexión
+- Registro de entradas y perfiles de calibración se guardan dentro del proyecto; el registro, como texto legible en git (AE, AK)
 - Opción "solo lo que cambió" al enviar
 - Caudal del canal con vídeos grandes: sin probar
 - Lienzo de diseño: tableros G a L, confirmados por mykl el 2026-11-04
@@ -219,24 +249,26 @@ Proyecto y envío:
 Entrada y preparación:
 
 - Inicio: proyectos recientes, nueva escena, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
-- Preparar el dispositivo (actor): nombre y tipo (móvil, tableta; tele y PC pasaron a "Monitor", ver AI); comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión); termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
-- Ajustes (ampliado el 2026-11-05, tablero W): idioma (español, inglés o el del navegador), tema, accesibilidad (tamaño de texto, reducir movimiento, alto contraste, foco visible, atajos), nombre del dispositivo, conexión (central o en estrella), reconectar automáticamente, permisos (cámara, pantalla completa, mantener encendida, red local), previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con guardado automático, exportar todos los proyectos, recuperar el último guardado y vaciar caché, valores por defecto de exportar vídeo, restablecer ajustes y disposiciones, guía de uso, informar de un problema con archivo de diagnóstico, versión con buscar actualización, licencia GPL-3.0 con código fuente y licencias de terceros
+- Tipos de dispositivo: móvil, tableta y monitor (2026-11-08; tele y PC son "Monitor")
+- Preparar el dispositivo (actor): nombre y tipo; comprobaciones (instalada como app, pantalla completa, mantener encendida, sonido, funciona sin conexión) y entrada a calibrar; para un monitor, la preparación de AI; termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
+- Ajustes (ampliado el 2026-11-05, tablero W): idioma (español, inglés o el del navegador), tema, accesibilidad (tamaño de texto, reducir movimiento, alto contraste, foco visible, atajos), nombre del dispositivo, reconectar automáticamente, permisos (cámara, pantalla completa, mantener encendida; el de red local, fuera hasta que Chrome lo exija a WebRTC), previews ocultas pausadas o activas, fotogramas de las previews (30 o 60), almacenamiento con guardado automático, exportar todos los proyectos, recuperar el último guardado y vaciar caché, valores por defecto de exportar vídeo, restablecer ajustes y disposiciones, guía de uso, informar de un problema con archivo de diagnóstico, versión con buscar actualización, licencia GPL-3.0 con código fuente y licencias de terceros
 - [dicho] Idiomas de la interfaz: español e inglés, textos separados del código; el contenido del proyecto no se traduce (confirmado 2026-11-05)
 - [dicho] Edición: solo edita el dispositivo central; los demás dispositivos operan (confirmado 2026-11-05)
 - Inicio incluye una escena de ejemplo ("Llamada de Marta") que se abre como copia
-- [PENDIENTE: decidir cómo se numera la versión del formato .simulacrum dentro de project.json para abrir proyectos viejos; ver Pendientes]
+- Menú de proyecto sin "Versiones": lo cubren el guardado automático, "Recuperar el último guardado" y `project.json` legible en git (2026-11-08)
 
 Datos y recursos:
 
 - Biblioteca de medios: imágenes, vídeos, sonidos y fuentes, con filtros, búsqueda, importar, detalle, "se usa en", reemplazar y eliminar; los medios sin usar se señalan
 - Variables y mensajes: variables con nombre, tipo (sí o no, número, texto, opción), valor inicial en cada toma, visible en el operador y dónde se usa; mensajes con nombre, origen, destino y dónde se envía
 - Editor de componente del paquete de sistema: partes, estados (reposo, pulsado, descartado) y enlace de cada parte a roles de color, forma y movimiento
+- Paquete de sistema con licencia y autor; si a un paquete importado le faltan roles, esas piezas usan el componente del paquete "Móvil oscuro" hasta que se definan (AG)
 
 Operación y estados:
 
-- Menú de paneles y layouts: paneles (Escenario, Mapa, Pantalla, Inspector, Línea de tiempo, Operador, Medios, Variables), previews por dispositivo y disposiciones guardadas (Escena, Edición, Operador), con guardar la actual y restablecer
+- Menú de paneles y layouts: paneles (Escenario, Mapa, Pantalla, Inspector, Línea de tiempo, Sistema, Operador, Tomas, Medios, Variables; Sistema y Tomas añadidos el 2026-11-08), previews por dispositivo y disposiciones guardadas (Escena, Edición, Operador), con guardar la actual y restablecer
 - Operador en móvil y tableta: mismas funciones que en escritorio, con los dispositivos como fichas, controles grandes y el reloj fijo abajo
-- Avisos y estados: dispositivo desconectado, enviado, central que no responde (esperar o tomar el control; mecanismo sin probar), versión desactualizada (enviar cambios), medio que no carga (reintentar o quitar) y escena sin dispositivos
+- Avisos y estados: dispositivo desconectado, enviado, central que no responde (esperar o tomar el control; mecanismo decidido el 2026-11-08, sin probar), versión desactualizada (enviar cambios), medio que no carga (reintentar o quitar) y escena sin dispositivos
 
 Exportación:
 
@@ -255,11 +287,11 @@ Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la ca
 - AE: tomas (nombre, estado inicial, duración) y registro de entradas del actor con descarga y reproducción; el registro es la hipótesis de "Captura y exportación", aceptada por mykl el 2026-11-05
 - AF: añadir dispositivo (nombre, tipo, resolución, paquete de sistema, empezar vacío o copiando)
 - AG: importar y exportar paquetes de sistema como ZIP, con aviso de roles que faltan
-- AH: ajustes de simulación por dispositivo: esquina y duración del gesto de salida, respuesta a un toque sin definir, escritura guionizada y teclado emulado
+- AH: ajustes de simulación por dispositivo: esquina y duración del gesto de salida, respuesta a un toque sin definir, escritura guionizada (una letra o una palabra por tecla) y teclado emulado; el estado inicial vive solo en la toma (AE)
 - AI: pantallas de salida (tipo "Monitor"): sin interacción del actor, controladas en remoto, un PC puede llevar varias; solo reciben los eventos orden remota, tiempo, mensaje recibido, variable cambia, pantalla mostrada y fin de vídeo o audio. Dicho por mykl el 2026-11-05: monitores y teles se controlan en remoto y se mandan por HDMI, VGA u otra salida; el tipo se llama "Monitor"; la app no elige monitor, cada dispositivo es una ventana aparte que se arrastra al monitor extendido y se pone en pantalla completa. El diseño es propuesta; ventana por monitor sin probar
-- AJ: tema claro del editor con el acento #8e5fd8, aceptado por mykl el 2026-11-05
-- AK: calibración del dispositivo: fotogramas reales, parpadeo con cámara, color y brillo, y perfil por dispositivo
-- AL: atajos de teclado, historial de cambios y accesibilidad del editor; el spec no los mencionaba; atajos por defecto aceptados por mykl el 2026-11-05
+- AJ: tema claro del editor, aceptado por mykl el 2026-11-05; acento ajustado a #8c5dd7 el 2026-11-08 (ver Marca)
+- AK: calibración del dispositivo: fotogramas reales, parpadeo con cámara, color y brillo, y perfil por dispositivo guardado en el proyecto; se abre desde Preparar y desde el operador
+- AL: atajos de teclado, historial de cambios y accesibilidad del editor; atajos por defecto aceptados por mykl el 2026-11-05
 - M1 a M6: móvil 390 × 844 y tableta 1024 × 768 para editor (mapa y pantalla), línea de tiempo, sistema, medios y variables, tracking y envío, e inicio y ajustes
 
 ## Marca
@@ -267,20 +299,21 @@ Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la ca
 - Logo: el visor, con cuatro esquinas de encuadre y un punto central; nombre "simulacrum" en minúsculas
 - Acento: orquídea #b183f0; texto sobre el acento #100d1a
 - Contraste: acento sobre el fondo #101216 6,6:1; texto oscuro sobre el acento 6,7:1
-- [dicho] Acento del tema claro: #8e5fd8, contraste 3,9:1 sobre #eef1f7 (aceptado 2026-11-05, tablero AJ)
-- [PENDIENTE: tono del logo sobre fondo claro; si #8e5fd8 se usa en texto normal, 3,9:1 no llega al 4,5:1 de WCAG AA]
+- [dicho] Acento del tema claro: #8c5dd7 (2026-11-08; antes #8e5fd8): texto blanco sobre el acento 4,5:1, acento sobre #eef1f7 4,0:1 (3,98, calculado); sirve para bordes, selección y botones, no para texto; los enlaces van en el tono del texto
+- [dicho] Sobre fondo claro el logo mantiene su tarjeta oscura (tablero AJ)
 
 ## Arquitectura (esquema propuesto, sin confirmar)
 
 Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo.
 
-- Aplicaciones: editor, operador, actor y exportación
+- Modos de una sola PWA: editor, operador, actor y exportación
 - Interfaz: Preact, dockview-core y React Flow en el editor; Preact y paneles del dock en el operador; runtime DOM con las pantallas del paquete de sistema en el actor; HTML-in-Canvas, Mediabunny y ffmpeg.wasm para el vídeo limpio
 - Núcleo sin interfaz: modelo de datos, motor de flujo, reloj de escena, variables y mensajes
 - Servicios del navegador: almacenamiento (archivo .simulacrum), red (WebRTC con señalización manual), PWA (service worker, Wake Lock, pantalla completa) y audio y vídeo
 - Pila y alojamiento: Vite, Preact, GitHub Pages, Playwright en Firefox y Chrome, licencia GPL-3.0
 - [dicho] @preact/signals; IndexedDB para el modelo y OPFS para los medios grandes; Vitest; monorepo pnpm con `packages/core/`, y editor y runtime como paquetes aparte (confirmado 2026-11-05)
-- [PENDIENTE: revisar el esquema frente a esas decisiones; la agrupación "Audio y vídeo" sin decidir]
+- Tablero Y actualizado con esas decisiones el 2026-11-08
+- [PENDIENTE: revisión de mykl del esquema; la agrupación "Audio y vídeo" sin decidir]
 
 ## Imagen en cámara
 
@@ -418,22 +451,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en tableta]
 - [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; servir el fuente del núcleo de ffmpeg.wasm y confirmar el aviso de licencias]
 
-Huecos del modelo, hallados en la revisión del 2026-11-08; bloquean `packages/core/`:
+Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaron decididos (`captura-2026-11-08.md`). Sigue abierto:
 
-- [PENDIENTE: las conexiones son eventos, pero hay eventos sin elemento de origen (tiempo, variable cambia, mensaje recibido) y acciones que no navegan (vibrar, escribir variable); falta cómo se representa una regla sin pantalla de destino]
-- [PENDIENTE: el popup es un nodo del mapa (Modelo de datos) y a la vez se abre y cierra con una acción (Eventos y acciones)]
-- [PENDIENTE: el evento "tiempo" cuenta desde la entrada en la pantalla o desde el reloj de escena; la línea de tiempo solo funciona con el reloj de escena]
-- [PENDIENTE: "un proyecto es una escena": decidir si un proyecto tiene una escena o varias que comparten dispositivos y paquetes de sistema]
-- [PENDIENTE: cómo se numera la versión del formato .simulacrum dentro de project.json]
-- [PENDIENTE: la exportación reproduce el registro de entradas; el reloj del núcleo tiene que poder ser virtual o inyectado]
-- [PENDIENTE: cada dispositivo recibe solo lo suyo, pero otro puede tomar el control si falla el central; el que toma el control no tiene el proyecto entero]
-- [PENDIENTE: "central o en estrella": una estrella ya tiene nodo central; falta qué es la segunda opción, y cómo encaja con "sin roles", unirse como actor u operador y "solo edita el central"]
-
-Incoherencias halladas en la revisión del 2026-11-08:
-
-- [PENDIENTE: el menú de paneles no incluye "Sistema", que es una de las seis vistas]
-- [PENDIENTE: evento "botón físico (volver o inicio)": en la prueba del Xiaomi Inicio deja la PWA en segundo plano y Volver no se puede retener de forma fiable]
-- [PENDIENTE: acción "brillo": sin comprobar si hay API web para el brillo real; si no, sería un oscurecimiento emulado]
-- [PENDIENTE: permiso de red local en Ajustes: hoy ninguna función lo usa (WebRTC no lo pide y no hay `fetch` a la LAN)]
-- [PENDIENTE: qué muestra "Preparar el dispositivo" a un Monitor, que no tiene actor pero necesita el gesto para la pantalla completa]
-- [PENDIENTE: el inventario (tablero M) se describió con AI, AJ y AL como propuesta, pero AJ y AL están aceptados; revisar el tablero]
+- [PENDIENTE: probar la señalización a través del central (operador con actor sin QR) y la toma de control]
+- [PENDIENTE: revisión de mykl de los tableros AD, AF, AG, AH, AI, AK y M1 a M6]

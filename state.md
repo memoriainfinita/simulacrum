@@ -7,7 +7,7 @@ last_updated: 2026-11-08
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: resolver los huecos del modelo (sección Pendientes de `docs/spec.md`) y empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
+Siguiente paso: empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
 
 ## Project
 
@@ -16,15 +16,15 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 ## Status
 
 - Draft creado el 2026-11-04. Sin código del proyecto, solo las pruebas desechables de spikes/
-- Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md` y `captura-2026-11-05.md` (esta última reconstruida el 2026-11-08 desde state.md); `captura-2026-11-04.md` se conserva
-- Revisión del 2026-11-08: huecos del modelo e incoherencias anotados como `[PENDIENTE]` al final del spec, sin decidir
+- Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md) y `captura-2026-11-08.md`; `captura-2026-11-04.md` se conserva
+- Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Detalle en `docs/captura-2026-11-08.md`
 - Nombre `simulacrum` elegido por mykl el 2026-11-04 frente a fenestra y tabula; libre en `memoriainfinita`
 - `spikes/` creada el 2026-11-04 con pnpm 11.1.1: mediabunny 1.65.1, @ffmpeg/ffmpeg 0.12.15, @ffmpeg/core 0.12.10, @ffmpeg/util 0.12.2, preact 11.1.1, @xyflow/react 12.12.1, playwright-core 1.64.1. Servidor de pruebas: `PORT=5180 node server.mjs` (el 5173 lo ocupa otro proceso); tests en `spikes/tests/`, resultados en `spikes/results/`
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
 - Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL; sin revisar AD, AF, AG, AH, AI (el diseño), AK y M1 a M6. Esquema de arquitectura (Y) sin confirmar
-- Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8e5fd8; lo descartado está en la página "Archivo" del lienzo
+- Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
 - Dock: dockview-core 8.6.1 exacta con capa propia, confirmado por mykl
 
 ## Preferences
@@ -38,7 +38,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 ## TODO
 
-- [ ] Resolver los huecos del modelo de la sección Pendientes de `docs/spec.md` antes de `packages/core/`
 - [ ] Limpiar en el Chrome del móvil lo que dejaron las pruebas del 2026-11-04 (service worker de `localhost:5180/pwa/` y pestañas de prueba, 22 en total entonces); comprobar antes qué sigue ahí
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
 - [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor
@@ -53,9 +52,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Pestañas propias sin botón de cierre accidental; investigar el redimensionado táctil
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
-- [ ] Probar el mecanismo para que otro dispositivo tome el control cuando falla el central
+- [ ] Probar la señalización a través del central (operador con actor sin QR) y la toma de control cuando falla el central (decididas el 2026-11-08)
 - [ ] Revisar los tableros AD, AF, AG, AH, AI, AK y M1 a M6, y el inventario (M)
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
-- [ ] Revisar el esquema de arquitectura (tablero Y) frente a las decisiones del núcleo del 2026-11-05
-- [ ] Decidir el tono del logo sobre fondo claro y si #8e5fd8 se usa en texto normal (3,9:1)
+- [ ] Revisar el esquema de arquitectura (tablero Y), actualizado con las decisiones del núcleo el 2026-11-08
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

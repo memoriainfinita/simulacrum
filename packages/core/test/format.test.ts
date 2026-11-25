@@ -106,7 +106,7 @@ describe('migrations', () => {
   });
 
   it('migrates input logs with the project', () => {
-    const log = newLog(new Driver(phone()).state);
+    const log = newLog(new Driver(phone()).state, phone());
     log.inputs.push({ type: 'pointer', gesture: 'click', target: { kind: 'screen' }, x: 1, y: 2, centralUs: 10 });
     const r = parseLog(serializeLog(log), chain);
     expect(r.status).toBe('ok');
@@ -123,7 +123,7 @@ describe('migrations', () => {
 
 describe('input log', () => {
   it('round-trips and leaves out advance ticks', () => {
-    const log = newLog(new Driver(phone(), { takeId: null }).state);
+    const log = newLog(new Driver(phone(), { takeId: null }).state, phone());
     log.inputs.push({ type: 'advance', centralUs: 1 }, { type: 'key', key: 'a', ctrl: false, alt: false, shift: false, meta: false, centralUs: 2 });
     const text = serializeLog(log);
     expect(text.trim().split('\n')).toHaveLength(2);
@@ -133,7 +133,7 @@ describe('input log', () => {
 
   it('refuses a log from a later version and points at a bad line', () => {
     expect(parseLog('{"kind":"header","formatVersion":9}\n')).toEqual({ status: 'newer', version: 9 });
-    const log = serializeLog(newLog(new Driver(phone()).state)) + '{"type":"jump","centralUs":1}\n';
+    const log = serializeLog(newLog(new Driver(phone()).state, phone())) + '{"type":"jump","centralUs":1}\n';
     expect(parseLog(log)).toMatchObject({ status: 'invalid', line: 2 });
   });
 });

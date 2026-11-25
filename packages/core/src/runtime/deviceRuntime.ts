@@ -161,7 +161,7 @@ export class DeviceRuntime {
   private openLog(state: DeviceState, headerWritten: boolean): void {
     const key = logKey(state);
     if (state.takeId === null || key === null || this.logs.has(key)) return;
-    this.logs.set(key, { takeId: state.takeId, run: state.run, header: newLog(state).header, headerWritten, pending: [] });
+    this.logs.set(key, { takeId: state.takeId, run: state.run, header: newLog(state, this.ctx).header, headerWritten, pending: [] });
   }
 
   private run(input: EngineInput): Effect[] {

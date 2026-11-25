@@ -30,7 +30,21 @@ export type NoticeCode =
   /** A user id uses a prefix the system keeps for itself (`system:`). */
   | 'reservedId'
   /** The scene time passed the take's duration; the take goes on. */
-  | 'takeOverrun';
+  | 'takeOverrun'
+  /** Editing: the item does not exist (`kind`, `id`). */
+  | 'notFound'
+  /** Editing: the start screen cannot be deleted until another one is chosen. */
+  | 'startScreenInUse'
+  /** Editing: scenes, screens, devices, media and packs are deleted to the trash. */
+  | 'useTrash'
+  /** Editing: `id`, `type` or the device of a participant do not change. */
+  | 'fieldNotEditable'
+  /** Editing: the result does not fit the model (`kind`, `id`, `path`, `message`). */
+  | 'invalidEdit'
+  /** Restoring: a screen whose device is not in the scene needs a target. */
+  | 'restoreNeedsTarget'
+  /** The take's log was recorded with a different flow: the replay may not match what was shot. */
+  | 'logProjectChanged';
 
 export interface Notice {
   code: NoticeCode;

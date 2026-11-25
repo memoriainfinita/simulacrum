@@ -43,7 +43,7 @@ describe('determinism', () => {
 
   it('replays through the text log', () => {
     const d = recordTake();
-    const log = newLog(createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }));
+    const log = newLog(createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), d.ctx);
     log.inputs = recorded(d);
     const parsed = parseLog(serializeLog(log));
     expect(parsed.status).toBe('ok');

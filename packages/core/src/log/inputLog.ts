@@ -10,6 +10,7 @@ import type { EngineContext } from '../engine/context.ts';
 import { createDeviceState, step } from '../engine/step.ts';
 import type { DeviceState, Effect, EngineInput, TakeOrigin } from '../engine/types.ts';
 import { IdSchema, MicrosSchema } from '../model/schema.ts';
+import { flowFingerprint } from './fingerprint.ts';
 import { EngineInputSchema } from './schema.ts';
 
 export interface LogHeader {
@@ -23,6 +24,8 @@ export interface LogHeader {
   autoStart: boolean;
   /** How the take began: with the inputs, enough to rebuild it exactly. */
   origin: TakeOrigin;
+  /** Fingerprint of the flow it was recorded with (flowFingerprint); export warns if it changed. */
+  flow: string;
 }
 
 export interface InputLog {
@@ -49,10 +52,11 @@ const HeaderSchema = v.strictObject({
     messageSeq: count,
     soundSeq: count,
   }),
+  flow: v.string(),
 });
 
 /** A new log for the take the state is in, starting from the state's origin. */
-export function newLog(state: DeviceState): InputLog {
+export function newLog(state: DeviceState, ctx: EngineContext): InputLog {
   return {
     header: {
       kind: 'header',
@@ -64,6 +68,7 @@ export function newLog(state: DeviceState): InputLog {
       mode: state.mode,
       autoStart: state.autoStart,
       origin: { ...state.origin },
+      flow: flowFingerprint(ctx, state.takeId),
     },
     inputs: [],
   };

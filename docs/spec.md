@@ -517,7 +517,7 @@ Condiciones:
 - Módulos de Mediabunny 1.65.1: `@mediabunny/aac-encoder` y `@mediabunny/flac-encoder`, MPL-2.0; `@mediabunny/prores`, MPL-2.0 con la dependencia turbores 1.2.4 (MPL-2.0), solo decodifica
 - El AAC de `@mediabunny/aac-encoder` lleva el codificador AAC de FFmpeg (LGPL v2.1 o posterior, sin GPL, versión 3 ni nonfree, según su README); el FLAC lleva libFLAC (BSD de Xiph)
 - Remotion: descartado; licencia propia no OSI, de pago para empresas de más de 3 empleados
-- [dicho] Licencia del proyecto: GPL-3.0 (decidida por mykl el 2026-11-04)
+- [dicho] Licencia del proyecto: GPL-3.0 (decidida por mykl el 2026-11-04); variante GPL-3.0-or-later (2026-11-25)
 
 Licencias de las dependencias, leídas en `node_modules` el 2026-11-04:
 
@@ -528,6 +528,14 @@ Licencias de las dependencias, leídas en `node_modules` el 2026-11-04:
 | @ffmpeg/ffmpeg 0.12.15, @ffmpeg/util 0.12.2 | MIT |
 | mediabunny 1.65.1 | MPL-2.0 |
 | @ffmpeg/core 0.12.10 | GPL-2.0-or-later |
+
+Licencias de las dependencias del núcleo, leídas con `pnpm view` el 2026-11-25:
+
+| Paquete | Licencia declarada |
+|---|---|
+| valibot 1.5.0 | MIT |
+| typescript 7.0.2 (desarrollo) | Apache-2.0 |
+| vitest 5.1.0 (desarrollo) | MIT |
 
 - Mediabunny: el LICENSE incluye el Exhibit B solo como texto estándar de la MPL-2.0; ningún archivo de código lo aplica como aviso de incompatibilidad. La sección 3.3 de la MPL-2.0 permite distribuir el código cubierto bajo una Secondary License (GPL 2.0, LGPL 2.1, AGPL 3.0 o posteriores) dentro de una obra mayor
 - Núcleo de ffmpeg.wasm: configuración de compilación con `--enable-gpl`, `--enable-libx264`, `--enable-libx265`, `--enable-libvpx`, `--enable-libmp3lame`, `--enable-libopus`, `--enable-libvorbis`, `--enable-libtheora`, `--enable-libwebp`, `--enable-libass`, `--enable-libzimg`; sin `--enable-nonfree` ni `--enable-version3`

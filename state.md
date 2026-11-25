@@ -7,7 +7,7 @@ last_updated: 2026-11-25
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso (decidido por mykl el 2026-11-08; la revisión de tableros quedó hecha el 2026-11-25): empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
+Siguiente paso: que mykl revise las decisiones tomadas al implementar el núcleo (están en la conversación del 2026-11-25; aún no hay documento) y, con eso confirmado, escribir `docs/nucleo.md`. Después vienen el diseño de `core/edit` (edición, historial, papelera), la capa de dock y el runtime del dispositivo.
 
 ## Project
 
@@ -15,7 +15,12 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 ## Status
 
-- Draft creado el 2026-11-04. Sin código del proyecto, solo las pruebas desechables de spikes/
+- Draft creado el 2026-11-04
+- Núcleo sin interfaz en `packages/core/` (2026-11-25), con el diseño aprobado por mykl ese día:
+  - Contenido: modelo y validación (valibot), migraciones, reloj de escena, desfase con el central, hora de la ficción, variables como operaciones, motor de flujo (reductor puro con `step`, `nextWake` y `seek`), registro de entradas JSONL, instantánea para reanudar, análisis (mapa, línea de tiempo, Conversación) y lógica del protocolo.
+  - Tests: 77 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`.
+  - Comandos: `pnpm test` y `pnpm typecheck` desde la raíz.
+- Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` y `captura-2026-11-25.md` (llevada al spec el 2026-11-25); `captura-2026-11-04.md` se conserva
 - Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Mejoras aceptadas ese día: hora de la ficción, componente Conversación, reanudar tras un cierre, claqueta visual y escritura RTL y de Asia oriental (entran en el núcleo); hoja de escena, comprobaciones del rodaje y batería real (después). Detalle en `docs/captura-2026-11-08.md`, también la tercera revisión (móvil físico y dispositivo del proyecto, encaje en pantalla, texto dinámico, varias escenas enviadas por adelantado)
 - Nombre `simulacrum` elegido por mykl el 2026-11-04 frente a fenestra y tabula; libre en `memoriainfinita`
@@ -34,8 +39,9 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Profesional, útil y gratuita, para la humanidad; sin MVP ni argumentos de coste o mercado
 - Android es el objetivo; el resto va por web con las limitaciones de cada dispositivo; iPhone sin trabajo especial
 - pnpm, no npm
-- Pila: Vite, Preact, @preact/signals, React Flow, dockview-core, IndexedDB y OPFS, Vitest, monorepo pnpm con `packages/core/`, GitHub Pages; Playwright en Firefox y Chrome
-- Licencia GPL-3.0, decidida por mykl el 2026-11-04
+- Pila: Vite, Preact, @preact/signals, React Flow, dockview-core, IndexedDB y OPFS, Vitest, monorepo pnpm con `packages/core/`, GitHub Pages; Playwright en Firefox y Chrome. En el núcleo, TypeScript 7.0.2 (sin `DOM` en `lib`) y valibot 1.5.0 (diseño del 2026-11-25)
+- Versiones de dependencias exactas, con al menos dos semanas publicadas
+- Licencia GPL-3.0, decidida por mykl el 2026-11-04; variante GPL-3.0-or-later, elegida el 2026-11-25
 - Interfaz en español e inglés; solo edita el dispositivo central
 - Cada diseño contempla móvil, tableta, PC y monitor (dicho por mykl el 2026-11-25)
 

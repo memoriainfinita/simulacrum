@@ -68,4 +68,4 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real
 - [ ] Comprobar que Firefox no tiene la API de batería (en el spec es conocimiento previo)
 - [ ] Probar conectar pantallas con dos toques (manejador y destino) en el editor táctil, junto a la prueba de React Flow
-- [ ] Lienzo: el inventario (M, alto 1180) pisa el título de la fila siguiente (y=1040), y W (alto 1200) el de "Datos y recursos" (y=6240); recolocar sin solapes
+- [x] Lienzo: M, W y U pisaban el título de la fila siguiente; filas recolocadas sin solapes (2026-11-25, versión 101)

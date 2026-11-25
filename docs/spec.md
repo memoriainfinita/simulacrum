@@ -179,7 +179,7 @@ Dispositivo físico y pantalla real (2026-11-08):
 Tiempo y reloj (2026-11-08):
 
 - Dos eventos de tiempo: "tiempo de escena" (regla del dispositivo, se dispara en cualquier pantalla, admite condición) y "tiempo en pantalla" (regla de la pantalla, se reinicia al entrar en ella)
-- Sin operador, el reloj arranca solo al entrar en simulación
+- Sin operador, el reloj arranca solo al entrar en simulación; el flujo se llama "Un solo aparato, sin operador", porque vale para cualquier tipo (2026-11-25)
 - El reloj de escena lo arranca, para y reinicia el operador y vuelve a cero en cada toma; cada dispositivo lleva su propia copia, puesta en marcha con el desfase medido con el central, y sigue sin red
 - El núcleo no lee la hora ni pone temporizadores por su cuenta: recibe un reloj desde fuera; reloj real en el dispositivo, virtual fotograma a fotograma al exportar (alimentado con el registro de entradas), controlado en los tests
 - Las animaciones del runtime van atadas a ese reloj; sin azar en el motor
@@ -397,7 +397,7 @@ Tableros nuevos del lienzo que dibujan las decisiones y mejoras del 2026-11-08; 
 - AY: encaje en la pantalla real: coordenadas del perfil, bandas negras, zonas seguras y orientación
 - AZ: marcadores de Texto y visibilidad según variable
 - BA: qué se conserva al volver a una pantalla, desplazamiento y transición de "Ir a pantalla"
-- BB: escena activa y escenas enviadas, envío bloqueado con el reloj en marcha y flujo de un solo móvil sin operador
+- BB: escena activa y escenas enviadas, envío bloqueado con el reloj en marcha y flujo de un solo aparato sin operador
 - AW: añade los avisos "los dispositivos no se ven" y "esta pantalla puede apagarse"; T: qué lleva el vídeo limpio
 
 ## Diseño añadido el 2026-11-25

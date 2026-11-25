@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { nextWake } from '../src/engine/step.ts';
 import { conversationView, fieldText, frameView, renderText } from '../src/engine/view.ts';
 import type { Project } from '../src/model/schema.ts';
+import { applyOp, createStore } from '../src/vars/store.ts';
 import { Driver, marta, phone, laptop, S } from './helpers.ts';
 
 /** The phone has a 0.5 s slate: scene 00:00 is central 0.5 s. */
@@ -374,6 +375,24 @@ describe('notification and clock', () => {
     // No slate on continue: 2 more seconds reach scene 3 s.
     d.at(102 * S);
     expect(d.state.screen.id).toBe('s-call');
+  });
+
+  it('keeps sequence numbers across a restart so other devices do not drop new writes', () => {
+    const d = new Driver(phone());
+    d.at(Z + 3 * S);
+    const before = d.of('broadcastVariable').map((b) => b.op);
+    d.send(Z + 4 * S, { type: 'restartTake' });
+    d.at(Z + 4 * S + Z + 3 * S);
+    const after = d.of('broadcastVariable').map((b) => b.op).slice(before.length);
+    expect(after.length).toBeGreaterThan(0);
+    // A device that saw the first writes still applies the new ones.
+    let store = createStore({ 'v-count': 0, 'v-answered': false });
+    for (const op of before) store = applyOp(store, op).store;
+    for (const op of after) {
+      const r = applyOp(store, op);
+      expect(r.duplicate).toBe(false);
+      store = r.store;
+    }
   });
 
   it('restarts the take from its initial state', () => {

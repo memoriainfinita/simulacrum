@@ -88,6 +88,9 @@ export function projectForActor(project: Project, deviceId: string, sceneIds: re
     .map((s) => ({
       ...s,
       participants: s.participants.filter((p) => p.deviceId === deviceId),
+      // Messages it sends or receives; the slate only for itself.
+      messages: s.messages.filter((m) => m.from === deviceId || m.to === deviceId),
+      slate: { ...s.slate, deviceIds: s.slate.deviceIds.filter((id) => id === deviceId) },
       takes: s.takes.map((t) => ({ ...t, recordings: t.recordings.filter((r) => r.deviceId === deviceId) })),
     }))
     .filter((s) => s.participants.length > 0);

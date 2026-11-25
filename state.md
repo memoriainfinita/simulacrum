@@ -18,7 +18,18 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Draft creado el 2026-11-04
 - Núcleo sin interfaz en `packages/core/` (2026-11-25), con el diseño aprobado por mykl ese día:
   - Contenido: modelo y validación (valibot), migraciones, reloj de escena, desfase con el central, hora de la ficción, variables como operaciones, motor de flujo (reductor puro con `step`, `nextWake` y `seek`), registro de entradas JSONL, instantánea para reanudar, análisis (mapa, línea de tiempo, Conversación) y lógica del protocolo.
-  - Tests: 77 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`.
+  - Tests: 83 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`. `DeviceRuntime` conecta el motor con los puertos.
+  - [propuesta] Decisiones de implementación pendientes de confirmar por mykl:
+    - variables y mensajes con el instante en hora del central;
+    - pausa durante la claqueta vuelve a 0, y toques y teclas se ignoran en la claqueta;
+    - la primera "pantalla mostrada" salta en 00:00;
+    - Volver sin regla cierra el popup o va al historial;
+    - los eventos que no son toques llegan también a las reglas de los elementos del popup y de la pantalla de debajo;
+    - Conversación sigue contando fuera de su pantalla;
+    - un campo con foco se queda con todas las teclas;
+    - "Importar texto" deja las líneas del actor en "tras el anterior";
+    - una instantánea de otra versión no se reanuda;
+    - "Reiniciar toma" en un dispositivo no reinicia las variables compartidas en los demás.
   - Comandos: `pnpm test` y `pnpm typecheck` desde la raíz.
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` y `captura-2026-11-25.md` (llevada al spec el 2026-11-25); `captura-2026-11-04.md` se conserva

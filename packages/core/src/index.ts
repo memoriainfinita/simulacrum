@@ -28,3 +28,4 @@ export * from './analysis/conversation.ts';
 export * from './protocol/wire.ts';
 export * from './protocol/control.ts';
 export * from './protocol/replica.ts';
+export * from './runtime/deviceRuntime.ts';

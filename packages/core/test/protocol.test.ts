@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { assign, compatibility, guardWhileRunning, projectForActor, projectForOperator, successionOrder, takeoverView, whoAmI } from '../src/protocol/control.ts';
 import { applyReplica, replicaUpdate } from '../src/protocol/replica.ts';
 import { parseWire } from '../src/protocol/wire.ts';
+import { loadProject } from '../src/format/load.ts';
+import { projectChain } from '../src/format/versions.ts';
 import { Driver, marta, phone, S } from './helpers.ts';
 
 describe('versions', () => {
@@ -57,6 +59,9 @@ describe('what each device receives', () => {
     const phoneSlice = projectForActor(p, 'dev-phone', ['scene-1']);
     expect(phoneSlice.media.map((m) => m.id).sort()).toEqual(['m-photo', 'm-ping', 'm-ring']);
     expect(projectForActor(p, 'dev-phone', []).scenes).toEqual([]);
+    // The slice loads on the actor without broken references.
+    const loaded = loadProject(JSON.parse(JSON.stringify(phoneSlice)), projectChain, { actorSlice: true });
+    expect(loaded.status === 'ok' && loaded.notices).toEqual([]);
     expect(projectForOperator(p).trash).toEqual([]);
     expect(projectForOperator(p).scenes).toHaveLength(1);
   });

@@ -331,7 +331,10 @@ class Run {
     if (stopped.length) this.effects.push({ type: 'stopSound', keys: stopped });
     for (const v of s.videos) this.effects.push({ type: 'stopVideo', elementId: v.elementId });
     if (s.notification) this.effects.push({ type: 'hideNotification' });
-    Object.assign(s, fresh);
+    // Counters survive the restart: other devices and the runtime already know
+    // the old sequence numbers and would take new ones as repeats.
+    const counters = { varSeq: s.varSeq, messageSeq: s.messageSeq, soundSeq: s.soundSeq };
+    Object.assign(s, fresh, counters);
     this.queue = [];
     this.advance(s.centralUs);
   }

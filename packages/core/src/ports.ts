@@ -2,9 +2,9 @@
 // The core does not use browser services: it defines these ports and the
 // implementations (IndexedDB, OPFS, WebRTC, AudioContext, timers) are given
 // to it from outside.
-import type { Effect, MessageEnvelope } from './engine/types.ts';
+import type { Effect } from './engine/types.ts';
 import type { Snapshot } from './log/snapshot.ts';
-import type { VarOp } from './vars/store.ts';
+import type { Wire } from './protocol/wire.ts';
 
 export interface Clock {
   /** Monotonic microseconds; restarts from zero after a reload. */
@@ -22,13 +22,11 @@ export interface Storage {
   loadSnapshot(): Promise<Snapshot | null>;
 }
 
-export type TransportPayload =
-  | { type: 'message'; envelope: MessageEnvelope }
-  | { type: 'variableOp'; op: VarOp };
-
+/** Carries protocol messages; routing to the right device is the transport's job. */
 export interface Transport {
-  send(payload: TransportPayload): void;
-  onReceive(handler: (payload: TransportPayload) => void): () => void;
+  send(message: Wire): void;
+  /** Delivers messages already validated with parseWire. Returns an unsubscribe function. */
+  onReceive(handler: (message: Wire) => void): () => void;
 }
 
 /** Sound, video, vibration and the rest of the effects that leave the core. */

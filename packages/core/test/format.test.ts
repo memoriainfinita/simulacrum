@@ -46,6 +46,14 @@ describe('loadProject', () => {
     expect(codes).toContain('mediaWithoutDuration:m-ring:');
   });
 
+  it('warns about time rules placed where they never fire', () => {
+    const bad = structuredCloneJson(fixture);
+    const screen = bad.scenes[0]!.participants[0]!.screens[0]!;
+    (screen.rules as unknown[]).push({ id: 'misplaced', event: { type: 'sceneTime', atUs: 0 }, actions: [] });
+    const r = loadProject(bad);
+    expect(r.status === 'ok' && r.notices.map((n) => [n.code, n.params['ruleId']])).toEqual([['ruleNeverFires', 'misplaced']]);
+  });
+
   it('warns when a message is sent by a device that is not its sender', () => {
     const bad = structuredCloneJson(fixture);
     const rules = bad.scenes[0]!.participants[0]!.rules as unknown[];

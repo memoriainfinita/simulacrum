@@ -6,6 +6,7 @@ export type NoticeCode =
   | 'brokenReference'
   | 'duplicateId'
   | 'messageWrongSender'
+  | 'ruleNeverFires'
   | 'chainLimit'
   | 'mediaWithoutDuration'
   | 'fontWithoutLicense'

@@ -8,7 +8,12 @@ import { notice, type Notice } from '../notice.ts';
 
 type Ctx = Record<string, string | undefined>;
 
-export function checkIntegrity(project: Project): Notice[] {
+export interface IntegrityOptions {
+  /** The project is an actor's slice: the other end of its messages is not in it. */
+  actorSlice?: boolean;
+}
+
+export function checkIntegrity(project: Project, options: IntegrityOptions = {}): Notice[] {
   const out: Notice[] = [];
   const broken = (kind: string, id: string, ctx: Ctx) => out.push(notice('brokenReference', { kind, id, ...ctx }));
 
@@ -52,6 +57,10 @@ export function checkIntegrity(project: Project): Notice[] {
     const hasVar = (id: string) => vars.has(id) || isSystemVariable(id);
 
     for (const m of scene.messages) {
+      if (options.actorSlice) {
+        if (!participants.has(m.from) && !participants.has(m.to)) broken('device', m.to, { sceneId, messageId: m.id });
+        continue;
+      }
       if (!participants.has(m.from)) broken('device', m.from, { sceneId, messageId: m.id });
       if (!participants.has(m.to)) broken('device', m.to, { sceneId, messageId: m.id });
     }
@@ -135,6 +144,11 @@ export function checkIntegrity(project: Project): Notice[] {
 
       for (const site of rulesOf(p)) {
         const ctx: Ctx = { sceneId, deviceId, screenId: site.screen?.id, elementId: site.element?.id, ruleId: site.rule.id };
+        // Scene time lives on the device; time on screen lives on the screen.
+        const type = site.rule.event.type;
+        if ((type === 'sceneTime' && site.level !== 'device') || (type === 'screenTime' && site.level !== 'screen')) {
+          out.push(notice('ruleNeverFires', { event: type, level: site.level, ...ctx }));
+        }
         event(site.rule.event, ctx);
         cond(site.rule.condition, ctx);
         for (const { action: a } of actionsOf(site.rule.actions)) action(a, ctx);

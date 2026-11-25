@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { ProjectSchema, type Project } from '../model/schema.ts';
 import { SystemPackSchema, type SystemPack } from '../model/system.ts';
 import { notice, type Notice } from '../notice.ts';
-import { checkIntegrity } from './integrity.ts';
+import { checkIntegrity, type IntegrityOptions } from './integrity.ts';
 import { checkChain, migrateProject, versionOf, type Json, type MigrationChain } from './migrate.ts';
 import { projectChain, systemChain } from './versions.ts';
 
@@ -49,8 +49,8 @@ function mediaNotices(project: Project): Notice[] {
 }
 
 /** Opens project.json: migrates an older one, refuses a newer one, validates and checks references. */
-export function loadProject(doc: unknown, chain: MigrationChain = projectChain): LoadResult<Project> {
-  return load(doc, chain, ProjectSchema, (p) => [...checkIntegrity(p), ...mediaNotices(p)]);
+export function loadProject(doc: unknown, chain: MigrationChain = projectChain, options: IntegrityOptions = {}): LoadResult<Project> {
+  return load(doc, chain, ProjectSchema, (p) => [...checkIntegrity(p, options), ...mediaNotices(p)]);
 }
 
 export function loadSystemPack(doc: unknown, chain: MigrationChain = systemChain): LoadResult<SystemPack> {

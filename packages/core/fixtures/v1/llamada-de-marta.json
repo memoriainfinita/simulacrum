@@ -1,0 +1,237 @@
+{
+  "formatVersion": 1,
+  "id": "project-marta",
+  "name": "Llamada de Marta",
+  "systems": [{ "id": "sys-dark", "name": "Móvil oscuro", "path": "systems/movil-oscuro" }],
+  "media": [
+    { "id": "m-ring", "name": "Tono", "kind": "sound", "file": "assets/tono.ogg", "durationUs": 4000000 },
+    { "id": "m-ping", "name": "Aviso", "kind": "sound", "file": "assets/aviso.ogg", "durationUs": 500000 },
+    { "id": "m-photo", "name": "Foto de Marta", "kind": "image", "file": "assets/marta.png" },
+    { "id": "m-clip", "name": "Vídeo", "kind": "video", "file": "assets/clip.webm", "durationUs": 3000000 }
+  ],
+  "devices": [
+    {
+      "id": "dev-phone",
+      "name": "Móvil de Ana",
+      "type": "phone",
+      "touchscreen": true,
+      "profile": {
+        "width": 390,
+        "height": 844,
+        "orientation": "portrait",
+        "safeArea": { "top": 47, "right": 0, "bottom": 34, "left": 0 },
+        "letterbox": "black",
+        "systemId": "sys-dark"
+      },
+      "idleScreen": "black",
+      "simulation": {
+        "hiddenGesture": { "corner": "topRight", "holdUs": 2000000, "keys": [] },
+        "undefinedTap": "flash",
+        "scriptedTyping": "letter",
+        "emulatedKeyboard": true
+      }
+    },
+    {
+      "id": "dev-laptop",
+      "name": "Portátil de Marta",
+      "type": "pc",
+      "touchscreen": false,
+      "profile": {
+        "width": 1920,
+        "height": 1080,
+        "orientation": "landscape",
+        "safeArea": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+        "letterbox": "black",
+        "systemId": "sys-dark"
+      },
+      "idleScreen": "black",
+      "simulation": {
+        "hiddenGesture": { "corner": "topLeft", "holdUs": 2000000, "keys": ["Control", "Alt", "Shift"] },
+        "undefinedTap": "vibrate",
+        "scriptedTyping": "word",
+        "emulatedKeyboard": false
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "scene-1",
+      "name": "Escena 1",
+      "locale": "es-ES",
+      "fiction": { "mode": "running", "start": "2026-03-14T21:47:00", "battery": 12, "signal": 3, "wifi": 2 },
+      "variables": [
+        { "id": "v-answered", "name": "contestada", "type": "boolean", "initial": false, "showInOperator": true },
+        { "id": "v-count", "name": "intentos", "type": "number", "initial": 0, "showInOperator": true }
+      ],
+      "messages": [
+        { "id": "msg-arrived", "name": "Marta ha llegado", "from": "dev-laptop", "to": "dev-phone" },
+        { "id": "msg-read", "name": "Leído", "from": "dev-phone", "to": "dev-laptop" }
+      ],
+      "commands": [{ "id": "cmd-hangup", "name": "Colgar" }],
+      "takes": [
+        {
+          "id": "take-1",
+          "name": "Toma 1",
+          "initial": { "variables": {}, "startScreens": {} },
+          "recordings": []
+        },
+        {
+          "id": "take-2",
+          "name": "Toma 2: ya contestada",
+          "initial": { "variables": { "v-answered": true }, "startScreens": { "dev-phone": "s-chat" } },
+          "recordings": []
+        }
+      ],
+      "slate": { "enabled": true, "durationUs": 500000, "layout": "full", "size": 1, "deviceIds": ["dev-phone"] },
+      "participants": [
+        {
+          "deviceId": "dev-phone",
+          "startScreenId": "s-lock",
+          "screens": [
+            {
+              "id": "s-lock",
+              "name": "Bloqueo",
+              "kind": "normal",
+              "mode": "build",
+              "elements": [
+                { "id": "e-clock", "type": "text", "frame": { "x": 0, "y": 120, "w": 390, "h": 80 }, "rules": [], "content": [{ "marker": "time" }] }
+              ],
+              "rules": []
+            },
+            {
+              "id": "s-call",
+              "name": "Llamada",
+              "kind": "normal",
+              "mode": "build",
+              "elements": [
+                { "id": "e-photo", "type": "image", "frame": { "x": 95, "y": 160, "w": 200, "h": 200 }, "rules": [], "mediaId": "m-photo" },
+                {
+                  "id": "e-accept",
+                  "type": "button",
+                  "frame": { "x": 240, "y": 700, "w": 90, "h": 90 },
+                  "label": [{ "text": "Aceptar" }],
+                  "rules": [
+                    {
+                      "id": "r-accept",
+                      "event": { "type": "tap" },
+                      "actions": [
+                        { "type": "stopSound" },
+                        { "type": "setVariable", "variableId": "v-answered", "value": true },
+                        { "type": "goTo", "screenId": "s-chat", "transition": { "type": "fade", "durationUs": 300000 } }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "rules": [
+                {
+                  "id": "r-missed",
+                  "event": { "type": "screenTime", "atUs": 20000000 },
+                  "actions": [
+                    { "type": "stopSound" },
+                    { "type": "goTo", "screenId": "s-lock" },
+                    { "type": "notify", "app": "Teléfono", "title": [{ "text": "Llamada perdida" }], "text": [{ "text": "Marta" }], "onTap": [{ "type": "goTo", "screenId": "s-call" }] }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "s-chat",
+              "name": "Chat",
+              "kind": "normal",
+              "mode": "build",
+              "elements": [
+                {
+                  "id": "e-conv",
+                  "type": "conversation",
+                  "frame": { "x": 0, "y": 90, "w": 390, "h": 700 },
+                  "rules": [
+                    { "id": "r-sent", "event": { "type": "textSent" }, "actions": [{ "type": "sendMessage", "messageId": "msg-read" }] }
+                  ],
+                  "contact": "Marta",
+                  "items": [
+                    { "id": "i1", "from": "contact", "text": "¿Dónde estás?", "arrival": { "after": "previous", "delayUs": 1000000 }, "typingUs": 500000, "read": true },
+                    { "id": "i2", "from": "actor", "text": "Voy ahora", "arrival": { "after": "textSent" }, "typingUs": 0, "read": true },
+                    { "id": "i3", "from": "contact", "text": "Ya estoy aquí", "arrival": { "after": "message", "messageId": "msg-arrived" }, "typingUs": 800000, "read": false }
+                  ]
+                }
+              ],
+              "rules": [
+                { "id": "r-chat-ping", "event": { "type": "screenShown" }, "actions": [{ "type": "playSound", "mediaId": "m-ping", "loop": false }] }
+              ]
+            },
+            {
+              "id": "s-battery",
+              "name": "Batería baja",
+              "kind": "overlay",
+              "mode": "build",
+              "elements": [
+                {
+                  "id": "e-ok",
+                  "type": "button",
+                  "frame": { "x": 120, "y": 500, "w": 150, "h": 50 },
+                  "label": [{ "text": "Batería: " }, { "variable": "system:battery" }, { "text": " %" }],
+                  "rules": [{ "id": "r-ok", "event": { "type": "tap" }, "actions": [{ "type": "closePopup" }] }]
+                }
+              ],
+              "rules": []
+            }
+          ],
+          "rules": [
+            {
+              "id": "r-ring",
+              "event": { "type": "sceneTime", "atUs": 3000000 },
+              "condition": { "type": "compare", "variableId": "v-answered", "op": "eq", "value": false },
+              "actions": [
+                { "type": "goTo", "screenId": "s-call" },
+                { "type": "playSound", "mediaId": "m-ring", "loop": true },
+                { "type": "incrementVariable", "variableId": "v-count", "by": 1 }
+              ]
+            },
+            {
+              "id": "r-hangup",
+              "event": { "type": "remoteCommand", "commandId": "cmd-hangup" },
+              "condition": { "type": "onScreen", "screenId": "s-call" },
+              "actions": [{ "type": "stopSound" }, { "type": "goTo", "screenId": "s-lock" }]
+            },
+            {
+              "id": "r-low",
+              "event": { "type": "variableChanged", "variableId": "system:battery" },
+              "condition": { "type": "compare", "variableId": "system:battery", "op": "lt", "value": 10 },
+              "actions": [{ "type": "goTo", "screenId": "s-battery" }]
+            },
+            {
+              "id": "r-drain",
+              "event": { "type": "sceneTime", "atUs": 30000000 },
+              "actions": [{ "type": "setVariable", "variableId": "system:battery", "value": 5 }]
+            }
+          ]
+        },
+        {
+          "deviceId": "dev-laptop",
+          "startScreenId": "s-desk",
+          "screens": [
+            {
+              "id": "s-desk",
+              "name": "Escritorio",
+              "kind": "normal",
+              "mode": "build",
+              "elements": [
+                {
+                  "id": "e-send",
+                  "type": "button",
+                  "frame": { "x": 800, "y": 500, "w": 200, "h": 60 },
+                  "label": [{ "text": "Enviar" }],
+                  "rules": [{ "id": "r-send", "event": { "type": "click" }, "actions": [{ "type": "sendMessage", "messageId": "msg-arrived" }] }]
+                }
+              ],
+              "rules": []
+            }
+          ],
+          "rules": []
+        }
+      ]
+    }
+  ],
+  "trash": []
+}

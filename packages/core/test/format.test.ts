@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import fixture from '../fixtures/v1/llamada-de-marta.json' with { type: 'json' };
+import { loadProject, loadSystemPack } from '../src/format/load.ts';
+import { checkChain, type Migration, type MigrationChain } from '../src/format/migrate.ts';
+import { newLog, parseLog, serializeLog } from '../src/log/inputLog.ts';
+import { structuredCloneJson } from './helpers.ts';
+
+const doc = () => structuredCloneJson(fixture) as unknown as Record<string, unknown>;
+
+describe('loadProject', () => {
+  it('opens the example without notices', () => {
+    const r = loadProject(doc());
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.notices).toEqual([]);
+      expect(r.migratedFrom).toBeUndefined();
+    }
+  });
+
+  it('refuses a project made with a later version', () => {
+    expect(loadProject({ ...doc(), formatVersion: 99 })).toEqual({ status: 'newer', version: 99 });
+  });
+
+  it('reports a missing version and schema errors with their path', () => {
+    expect(loadProject({ name: 'x' })).toMatchObject({ status: 'invalid', issues: [{ path: 'formatVersion' }] });
+    const bad = doc();
+    (bad['devices'] as Record<string, unknown>[])[0]!['type'] = 'toaster';
+    const r = loadProject(bad);
+    expect(r.status).toBe('invalid');
+    if (r.status === 'invalid') expect(r.issues[0]?.path).toBe('devices.0.type');
+  });
+
+  it('reports broken references, duplicates and media without duration', () => {
+    const bad = structuredCloneJson(fixture);
+    const phone = bad.scenes[0]!.participants[0]!;
+    (phone.rules[0]!.actions[0] as { screenId: string }).screenId = 'gone';
+    (phone.screens as unknown[]).push(structuredCloneJson(phone.screens[0]!));
+    delete (bad.media[0] as { durationUs?: number }).durationUs;
+    const r = loadProject(bad);
+    expect(r.status).toBe('ok');
+    if (r.status !== 'ok') return;
+    const codes = r.notices.map((n) => `${n.code}:${n.params['kind'] ?? n.params['mediaId']}:${n.params['id'] ?? ''}`);
+    expect(codes).toContain('brokenReference:screen:gone');
+    expect(codes).toContain('duplicateId:screen:s-lock');
+    expect(codes).toContain('mediaWithoutDuration:m-ring:');
+  });
+
+  it('warns when a message is sent by a device that is not its sender', () => {
+    const bad = structuredCloneJson(fixture);
+    const rules = bad.scenes[0]!.participants[0]!.rules as unknown[];
+    rules.push({ id: 'wrong', event: { type: 'sceneTime', atUs: 0 }, actions: [{ type: 'sendMessage', messageId: 'msg-arrived' }] });
+    const r = loadProject(bad);
+    expect(r.status === 'ok' && r.notices.map((n) => n.code)).toEqual(['messageWrongSender']);
+  });
+});
+
+describe('migrations', () => {
+  // A synthetic chain 1 → 2 → 3: v2 renames `name` to `title`, v3 puts it back
+  // and rewrites the log's `pointer` inputs into `tap` gestures.
+  const m12: Migration = {
+    from: 1,
+    to: 2,
+    project: (d) => {
+      const { name, ...rest } = d;
+      return { ...rest, title: name ?? '' };
+    },
+  };
+  const m23: Migration = {
+    from: 2,
+    to: 3,
+    project: (d) => {
+      const { title, ...rest } = d;
+      return { ...rest, name: title ?? '' };
+    },
+    logLine: (line, kind) => (kind === 'entry' && line['type'] === 'pointer' ? { ...line, gesture: 'tap' } : line),
+  };
+  const chain: MigrationChain = { current: 3, migrations: [m12, m23] };
+
+  it('chains every step and reports where it came from', () => {
+    const r = loadProject({ ...doc(), formatVersion: 1 }, chain);
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.migratedFrom).toBe(1);
+      expect(r.value.formatVersion).toBe(3);
+      expect(r.value.name).toBe('Llamada de Marta');
+    }
+  });
+
+  it('migrates input logs with the project', () => {
+    const log = newLog('scene-1', 'take-1', 'dev-phone');
+    log.inputs.push({ type: 'pointer', gesture: 'click', target: { kind: 'screen' }, x: 1, y: 2, centralUs: 10 });
+    const r = parseLog(serializeLog(log), chain);
+    expect(r.status).toBe('ok');
+    if (r.status === 'ok') {
+      expect(r.log.header.formatVersion).toBe(3);
+      expect(r.log.inputs[0]).toMatchObject({ type: 'pointer', gesture: 'tap' });
+    }
+  });
+
+  it('rejects a broken chain', () => {
+    expect(() => checkChain({ current: 3, migrations: [m12] })).toThrow(/version 2/);
+  });
+});
+
+describe('input log', () => {
+  it('round-trips and leaves out advance ticks', () => {
+    const log = newLog('scene-1', null, 'dev-phone');
+    log.inputs.push({ type: 'advance', centralUs: 1 }, { type: 'key', key: 'a', ctrl: false, alt: false, shift: false, meta: false, centralUs: 2 });
+    const text = serializeLog(log);
+    expect(text.trim().split('\n')).toHaveLength(2);
+    const r = parseLog(text);
+    expect(r.status === 'ok' && r.log.inputs).toEqual([log.inputs[1]]);
+  });
+
+  it('refuses a log from a later version and points at a bad line', () => {
+    expect(parseLog('{"kind":"header","formatVersion":9}\n')).toEqual({ status: 'newer', version: 9 });
+    const log = serializeLog(newLog('s', null, 'd')) + '{"type":"jump","centralUs":1}\n';
+    expect(parseLog(log)).toMatchObject({ status: 'invalid', line: 2 });
+  });
+});
+
+describe('system pack', () => {
+  it('validates and warns about fonts without licence', () => {
+    const pack = {
+      formatVersion: 1,
+      id: 'sys-dark',
+      name: 'Móvil oscuro',
+      author: 'simulacrum',
+      license: 'GPL-3.0-or-later',
+      deviceTypes: ['phone', 'tablet'],
+      scripts: ['latin'],
+      fonts: [{ family: 'Sans', file: 'fonts/sans.woff2', scripts: ['latin'] }],
+      tokens: {
+        color: { background: '#000', surface: '#111', text: '#fff', accent: '#b183f0', danger: '#f44', success: '#4f4' },
+        typography: {},
+        shape: {},
+        motion: { transition: { type: 'fade', durationUs: 250000 } },
+      },
+      components: [],
+    };
+    const r = loadSystemPack(pack);
+    expect(r.status === 'ok' && r.notices).toEqual([{ code: 'fontWithoutLicense', params: { family: 'Sans' } }]);
+    expect(loadSystemPack({ ...pack, formatVersion: 2 })).toEqual({ status: 'newer', version: 2 });
+  });
+});

@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Project data model. Types are inferred from these schemas, so the shape
+// that is validated on load is the shape the rest of the core works with.
+import * as v from 'valibot';
+
+/** Integer microseconds. Every time value in the core uses this unit. */
+export const MicrosSchema = v.pipe(v.number(), v.integer());
+export const NonNegMicrosSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
+export const IdSchema = v.pipe(v.string(), v.minLength(1));
+
+export const DeviceTypeSchema = v.picklist(['phone', 'tablet', 'pc', 'monitor']);
+export const ValueSchema = v.union([v.boolean(), v.number(), v.string()]);
+
+// ---------------------------------------------------------------- text
+
+export const MarkerIdSchema = v.picklist(['time', 'date', 'battery', 'screenTime', 'sceneTime']);
+export const TextSegmentSchema = v.union([
+  v.strictObject({ text: v.string() }),
+  v.strictObject({ marker: MarkerIdSchema }),
+  v.strictObject({ variable: IdSchema }),
+]);
+
+// ---------------------------------------------------------------- logic
+
+export const SwipeDirectionSchema = v.picklist(['up', 'down', 'left', 'right']);
+
+export type Condition =
+  | { type: 'compare'; variableId: string; op: 'eq' | 'ne' | 'lt' | 'le' | 'gt' | 'ge'; value: boolean | number | string }
+  | { type: 'onScreen'; screenId: string }
+  | { type: 'all'; of: Condition[] }
+  | { type: 'any'; of: Condition[] };
+
+export const ConditionSchema: v.GenericSchema<Condition> = v.variant('type', [
+  v.strictObject({
+    type: v.literal('compare'),
+    variableId: IdSchema,
+    op: v.picklist(['eq', 'ne', 'lt', 'le', 'gt', 'ge']),
+    value: ValueSchema,
+  }),
+  v.strictObject({ type: v.literal('onScreen'), screenId: IdSchema }),
+  v.strictObject({ type: v.literal('all'), of: v.array(v.lazy(() => ConditionSchema)) }),
+  v.strictObject({ type: v.literal('any'), of: v.array(v.lazy(() => ConditionSchema)) }),
+]);
+
+export const KeyComboSchema = v.strictObject({
+  key: v.string(),
+  ctrl: v.boolean(),
+  alt: v.boolean(),
+  shift: v.boolean(),
+  meta: v.boolean(),
+});
+
+export const EventSchema = v.variant('type', [
+  // touch
+  v.strictObject({ type: v.literal('tap') }),
+  v.strictObject({ type: v.literal('doubleTap') }),
+  v.strictObject({ type: v.literal('longPress') }),
+  v.strictObject({ type: v.literal('swipe'), direction: SwipeDirectionSchema }),
+  v.strictObject({ type: v.literal('back') }),
+  // mouse and keyboard
+  v.strictObject({ type: v.literal('click') }),
+  v.strictObject({ type: v.literal('doubleClick') }),
+  v.strictObject({ type: v.literal('rightClick') }),
+  v.strictObject({ type: v.literal('wheel'), direction: v.picklist(['up', 'down']) }),
+  v.strictObject({ type: v.literal('hoverEnter') }),
+  v.strictObject({ type: v.literal('hoverLeave') }),
+  v.strictObject({ type: v.literal('key'), combo: KeyComboSchema }),
+  // content
+  v.strictObject({ type: v.literal('textSent') }),
+  // time
+  v.strictObject({ type: v.literal('sceneTime'), atUs: NonNegMicrosSchema }),
+  v.strictObject({ type: v.literal('screenTime'), atUs: NonNegMicrosSchema }),
+  // network and state
+  v.strictObject({ type: v.literal('remoteCommand'), commandId: IdSchema }),
+  v.strictObject({ type: v.literal('variableChanged'), variableId: IdSchema }),
+  v.strictObject({ type: v.literal('messageReceived'), messageId: IdSchema }),
+  v.strictObject({ type: v.literal('screenShown') }),
+  v.strictObject({ type: v.literal('mediaEnded'), mediaId: IdSchema }),
+]);
+export type RuleEvent = v.InferOutput<typeof EventSchema>;
+
+export const TransitionSchema = v.variant('type', [
+  v.strictObject({ type: v.literal('none') }),
+  v.strictObject({ type: v.literal('fade'), durationUs: NonNegMicrosSchema }),
+  v.strictObject({ type: v.literal('slide'), durationUs: NonNegMicrosSchema, direction: SwipeDirectionSchema }),
+]);
+export type Transition = v.InferOutput<typeof TransitionSchema>;
+
+export type TextSegment = v.InferOutput<typeof TextSegmentSchema>;
+
+export type Action =
+  | { type: 'goTo'; screenId: string; transition?: Transition }
+  | { type: 'back' }
+  | { type: 'closePopup' }
+  | { type: 'setVariable'; variableId: string; value: boolean | number | string }
+  | { type: 'incrementVariable'; variableId: string; by: number }
+  | { type: 'if'; condition: Condition; then: Action[]; else: Action[] }
+  | { type: 'sendMessage'; messageId: string }
+  | {
+      type: 'notify';
+      app: string;
+      title: TextSegment[];
+      text: TextSegment[];
+      iconMediaId?: string;
+      durationUs?: number;
+      onTap: Action[];
+    }
+  | { type: 'playSound'; mediaId: string; loop: boolean }
+  | { type: 'playVideo'; elementId: string }
+  | { type: 'stopSound'; mediaId?: string }
+  | { type: 'vibrate'; patternUs: number[] }
+  | { type: 'setTheme'; theme: 'light' | 'dark' }
+  | { type: 'setBrightness'; level: number };
+
+export const ActionSchema: v.GenericSchema<Action> = v.variant('type', [
+  v.strictObject({ type: v.literal('goTo'), screenId: IdSchema, transition: v.exactOptional(TransitionSchema) }),
+  v.strictObject({ type: v.literal('back') }),
+  v.strictObject({ type: v.literal('closePopup') }),
+  v.strictObject({ type: v.literal('setVariable'), variableId: IdSchema, value: ValueSchema }),
+  v.strictObject({ type: v.literal('incrementVariable'), variableId: IdSchema, by: v.number() }),
+  v.strictObject({
+    type: v.literal('if'),
+    condition: ConditionSchema,
+    then: v.array(v.lazy(() => ActionSchema)),
+    else: v.array(v.lazy(() => ActionSchema)),
+  }),
+  v.strictObject({ type: v.literal('sendMessage'), messageId: IdSchema }),
+  v.strictObject({
+    type: v.literal('notify'),
+    app: v.string(),
+    title: v.array(TextSegmentSchema),
+    text: v.array(TextSegmentSchema),
+    iconMediaId: v.exactOptional(IdSchema),
+    durationUs: v.exactOptional(NonNegMicrosSchema),
+    onTap: v.array(v.lazy(() => ActionSchema)),
+  }),
+  v.strictObject({ type: v.literal('playSound'), mediaId: IdSchema, loop: v.boolean() }),
+  v.strictObject({ type: v.literal('playVideo'), elementId: IdSchema }),
+  v.strictObject({ type: v.literal('stopSound'), mediaId: v.exactOptional(IdSchema) }),
+  v.strictObject({ type: v.literal('vibrate'), patternUs: v.array(NonNegMicrosSchema) }),
+  v.strictObject({ type: v.literal('setTheme'), theme: v.picklist(['light', 'dark']) }),
+  v.strictObject({ type: v.literal('setBrightness'), level: v.pipe(v.number(), v.minValue(0), v.maxValue(1)) }),
+]);
+
+export const RuleSchema = v.strictObject({
+  id: IdSchema,
+  name: v.exactOptional(v.string()),
+  event: EventSchema,
+  condition: v.exactOptional(ConditionSchema),
+  actions: v.array(ActionSchema),
+});
+export type Rule = v.InferOutput<typeof RuleSchema>;
+
+// ---------------------------------------------------------------- screens
+
+export const FrameSchema = v.strictObject({ x: v.number(), y: v.number(), w: v.number(), h: v.number() });
+
+export const ConversationArrivalSchema = v.variant('after', [
+  v.strictObject({ after: v.literal('previous'), delayUs: NonNegMicrosSchema }),
+  v.strictObject({ after: v.literal('message'), messageId: IdSchema }),
+  v.strictObject({ after: v.literal('textSent') }),
+]);
+
+export const ConversationItemSchema = v.strictObject({
+  id: IdSchema,
+  from: v.picklist(['contact', 'actor']),
+  text: v.string(),
+  arrival: ConversationArrivalSchema,
+  /** How long "typing…" shows before the item arrives; 0 hides it. */
+  typingUs: NonNegMicrosSchema,
+  read: v.boolean(),
+});
+export type ConversationItem = v.InferOutput<typeof ConversationItemSchema>;
+
+const elementBase = {
+  id: IdSchema,
+  name: v.exactOptional(v.string()),
+  frame: FrameSchema,
+  visibleWhen: v.exactOptional(ConditionSchema),
+  rules: v.array(RuleSchema),
+  /** Free styling: role references or literal values; interpreted by the runtime. */
+  style: v.exactOptional(v.record(v.string(), v.string())),
+};
+
+export const ElementSchema = v.variant('type', [
+  v.strictObject({ ...elementBase, type: v.literal('image'), mediaId: IdSchema }),
+  v.strictObject({ ...elementBase, type: v.literal('text'), content: v.array(TextSegmentSchema) }),
+  v.strictObject({ ...elementBase, type: v.literal('button'), label: v.array(TextSegmentSchema) }),
+  v.strictObject({ ...elementBase, type: v.literal('field'), script: v.string(), placeholder: v.exactOptional(v.string()) }),
+  v.strictObject({ ...elementBase, type: v.literal('list'), items: v.array(v.array(TextSegmentSchema)) }),
+  v.strictObject({ ...elementBase, type: v.literal('conversation'), contact: v.string(), items: v.array(ConversationItemSchema) }),
+  v.strictObject({ ...elementBase, type: v.literal('video'), mediaId: IdSchema, loop: v.boolean(), autoplay: v.boolean() }),
+  v.strictObject({ ...elementBase, type: v.literal('shape') }),
+  v.strictObject({ ...elementBase, type: v.literal('touchZone') }),
+]);
+export type Element = v.InferOutput<typeof ElementSchema>;
+
+export const ScreenSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  kind: v.picklist(['normal', 'overlay']),
+  /** Built from scratch or as touch zones over an imported image. */
+  mode: v.picklist(['build', 'overImage']),
+  backgroundMediaId: v.exactOptional(IdSchema),
+  elements: v.array(ElementSchema),
+  rules: v.array(RuleSchema),
+});
+export type Screen = v.InferOutput<typeof ScreenSchema>;
+
+// ---------------------------------------------------------------- media and devices
+
+export const MediaSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  kind: v.picklist(['image', 'video', 'sound', 'font']),
+  /** Path inside the .simulacrum archive. */
+  file: v.string(),
+  /** Read when the medium is imported; the engine schedules media ends from it. */
+  durationUs: v.exactOptional(NonNegMicrosSchema),
+});
+export type Media = v.InferOutput<typeof MediaSchema>;
+
+export const SafeAreaSchema = v.strictObject({ top: v.number(), right: v.number(), bottom: v.number(), left: v.number() });
+
+export const TrackingSchema = v.strictObject({
+  imageMediaId: v.exactOptional(IdSchema),
+  fit: v.picklist(['cover', 'contain', 'stretch', 'tile']),
+  scale: v.number(),
+  margin: v.number(),
+  brightness: v.number(),
+  background: v.string(),
+});
+
+export const CalibrationSchema = v.strictObject({
+  screen: v.strictObject({ type: DeviceTypeSchema, width: v.number(), height: v.number(), refreshHz: v.number() }),
+  colorTemperatureK: v.exactOptional(v.number()),
+  /** Image correction parameters; defined with the calibration runtime. */
+  correction: v.record(v.string(), v.number()),
+});
+
+export const DeviceSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  type: DeviceTypeSchema,
+  /** PC only: adds the touch events. */
+  touchscreen: v.boolean(),
+  profile: v.strictObject({
+    width: v.pipe(v.number(), v.minValue(1)),
+    height: v.pipe(v.number(), v.minValue(1)),
+    orientation: v.picklist(['portrait', 'landscape']),
+    safeArea: SafeAreaSchema,
+    letterbox: v.picklist(['black', 'system']),
+    systemId: IdSchema,
+  }),
+  idleScreen: v.picklist(['black', 'lock']),
+  simulation: v.strictObject({
+    hiddenGesture: v.strictObject({
+      corner: v.picklist(['topLeft', 'topRight', 'bottomLeft', 'bottomRight']),
+      holdUs: NonNegMicrosSchema,
+      /** PC: held key combination. */
+      keys: v.array(v.string()),
+    }),
+    undefinedTap: v.picklist(['none', 'flash', 'vibrate']),
+    scriptedTyping: v.picklist(['letter', 'word']),
+    emulatedKeyboard: v.boolean(),
+  }),
+  calibration: v.exactOptional(CalibrationSchema),
+  tracking: v.exactOptional(TrackingSchema),
+});
+export type Device = v.InferOutput<typeof DeviceSchema>;
+
+export const SystemRefSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  /** Folder inside systems/ of the archive. */
+  path: v.string(),
+});
+
+// ---------------------------------------------------------------- scenes
+
+export const FictionSchema = v.strictObject({
+  mode: v.picklist(['fixed', 'running']),
+  /** Wall-clock date and time of the story, no time zone: YYYY-MM-DDTHH:mm:ss */
+  start: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/)),
+  battery: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
+  signal: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4)),
+  wifi: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3)),
+});
+export type Fiction = v.InferOutput<typeof FictionSchema>;
+
+export const VariableDefSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  type: v.picklist(['boolean', 'number', 'text', 'option']),
+  options: v.exactOptional(v.array(v.string())),
+  initial: ValueSchema,
+  showInOperator: v.boolean(),
+});
+export type VariableDef = v.InferOutput<typeof VariableDefSchema>;
+
+export const MessageDefSchema = v.strictObject({ id: IdSchema, name: v.string(), from: IdSchema, to: IdSchema });
+export type MessageDef = v.InferOutput<typeof MessageDefSchema>;
+
+export const CommandDefSchema = v.strictObject({ id: IdSchema, name: v.string() });
+
+export const TakeSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  durationUs: v.exactOptional(NonNegMicrosSchema),
+  initial: v.strictObject({
+    variables: v.record(IdSchema, ValueSchema),
+    startScreens: v.record(IdSchema, IdSchema),
+  }),
+  /** Input log per device, as a path inside the archive. */
+  recordings: v.array(v.strictObject({ deviceId: IdSchema, file: v.string() })),
+});
+export type Take = v.InferOutput<typeof TakeSchema>;
+
+export const ParticipantSchema = v.strictObject({
+  deviceId: IdSchema,
+  /** Overrides the scene locale for this device. */
+  locale: v.exactOptional(v.string()),
+  startScreenId: IdSchema,
+  screens: v.array(ScreenSchema),
+  /** Device-level rules: active on any screen. */
+  rules: v.array(RuleSchema),
+});
+export type Participant = v.InferOutput<typeof ParticipantSchema>;
+
+export const SlateSchema = v.strictObject({
+  enabled: v.boolean(),
+  durationUs: v.picklist([250_000, 500_000, 1_000_000]),
+  layout: v.picklist(['full', 'corner']),
+  size: v.number(),
+  deviceIds: v.array(IdSchema),
+});
+
+export const SceneSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  /** BCP 47 locale of the fiction: time and date format, direction, digits. */
+  locale: v.string(),
+  fiction: FictionSchema,
+  participants: v.array(ParticipantSchema),
+  variables: v.array(VariableDefSchema),
+  messages: v.array(MessageDefSchema),
+  commands: v.array(CommandDefSchema),
+  takes: v.array(TakeSchema),
+  slate: SlateSchema,
+});
+export type Scene = v.InferOutput<typeof SceneSchema>;
+
+export const TrashEntrySchema = v.strictObject({
+  id: IdSchema,
+  kind: v.picklist(['scene', 'screen', 'device', 'media', 'system']),
+  deletedAt: v.string(),
+  origin: v.strictObject({ sceneId: v.exactOptional(IdSchema), deviceId: v.exactOptional(IdSchema) }),
+  item: v.unknown(),
+});
+
+export const ProjectSchema = v.strictObject({
+  formatVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  id: IdSchema,
+  name: v.string(),
+  systems: v.array(SystemRefSchema),
+  media: v.array(MediaSchema),
+  devices: v.array(DeviceSchema),
+  scenes: v.array(SceneSchema),
+  trash: v.array(TrashEntrySchema),
+});
+export type Project = v.InferOutput<typeof ProjectSchema>;

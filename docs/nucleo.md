@@ -2,6 +2,8 @@
 
 Diseño aprobado por mykl el 2026-11-25. Las decisiones tomadas al implementarlo las confirmó ese mismo día. El código está en `packages/core/src/` y los tests en `packages/core/test/`.
 
+Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que mykl aceptó ese día. Lo que cambió está en cada sección; los tests de regresión, en `test/robustness.test.ts` y `test/runtime.test.ts`.
+
 ## Frontera
 
 - **Dentro:** el modelo de `project.json` y de los paquetes de sistema; el motor; el reloj; la hora de la ficción y los marcadores; variables y mensajes; el registro de entradas y la instantánea; el análisis estático; la lógica pura del protocolo; `DeviceRuntime`.
@@ -14,7 +16,7 @@ Diseño aprobado por mykl el 2026-11-25. Las decisiones tomadas al implementarlo
 | Puerto | Qué hace |
 |---|---|
 | `Clock` | `monotonic()` y `wall()`, en microsegundos |
-| `Storage` | proyecto, registro de cada toma e instantánea |
+| `Storage` | proyecto, registro de cada intento de toma (`takeId` y `run`) e instantánea |
 | `Transport` | envía y recibe mensajes `Wire` del protocolo |
 | `MediaOutput` | aplica los efectos que salen del núcleo |
 | `IdSource` | genera identificadores; solo lo usa la edición |
@@ -40,26 +42,29 @@ Diseño aprobado por mykl el 2026-11-25. Las decisiones tomadas al implementarlo
 
 - "Iniciar" lleva un instante futuro en hora del central.
 - Desde 00:00, antes de arrancar se muestra la claqueta: el tiempo de escena es negativo mientras dura.
+- El 00:00 es común a toda la escena (decidido por mykl el 2026-11-25). Con la claqueta activada, todos los dispositivos esperan su duración desde "Iniciar" (`ctx.preRollUs`). La dibujan solo los de `slate.deviceIds` (`frameView().slate`); los demás muestran su pantalla de reposo (`frameView().preRoll`).
 - "Parar" es una pausa: "Iniciar" continúa desde ese punto y sin claqueta.
+- "Parar" también lleva un instante futuro, para que todos los dispositivos paren en el mismo tiempo de escena. Si llega después de su instante, para al llegar y avisa con `clockCommandLate`: el tiempo de escena nunca retrocede sobre señales ya disparadas. Un "Iniciar" antes de que llegue el instante la anula.
 - Una pausa durante la claqueta vuelve a 0.
-- Durante la claqueta, los toques y las teclas se ignoran, pero se registran.
+- Antes de 00:00 (esperando el inicio o durante la claqueta), los toques, las teclas, las órdenes remotas y los mensajes se ignoran, pero se registran. Los mensajes dan `messageDropped` con `reason: beforeStart`. Las escrituras de variables de otros dispositivos se aplican, para que todos coincidan, pero no disparan reglas.
 - La primera "pantalla mostrada" de la toma salta en 00:00.
 - Sin operador, y en vista previa, el reloj arranca solo. En vista previa no hay claqueta.
+- Hora de la ficción: los años por debajo de 100 se respetan (no pasan a 19xx). Una fecha que no existe (30 de febrero, 25:00) da el aviso `invalidFictionDate` al cargar; el motor sigue con la fecha desbordada.
 
 ## Motor (`engine/`)
 
 - Reductor puro: `step(ctx, state, input)` devuelve el estado nuevo y los efectos. `nextWake` da el próximo instante, y `seek` reaplica las señales sin entradas.
 - El estado es JSON plano, y es lo que se guarda como instantánea.
-- Orden de evaluación de reglas: notificación, elemento, pantalla, dispositivo. Corren todas las que cumplen su condición. La que navega (ir a pantalla, volver, cerrar popup) corta el resto del evento, aunque termina sus propias acciones.
-- Los eventos encadenados pasan por una cola, con límite de profundidad de 32 y aviso `chainLimit`.
-- Los eventos que no son toques llegan a los elementos y a la pantalla del popup, luego a los de la pantalla de debajo, y después al dispositivo.
+- Orden de evaluación de reglas: notificación, elemento, pantalla, dispositivo. Corren todas las que cumplen su condición. La que navega (ir a pantalla, volver, cerrar popup) corta el resto del evento, aunque termina sus propias acciones. "Volver" sin adónde ir y "Cerrar popup" sin popup no navegan y no cortan.
+- Los eventos encadenados pasan por una cola, con límite de profundidad de 32 y aviso `chainLimit`. El límite cubre también las cadenas que pasan por un temporizador del mismo instante: un sonido de duración 0 cuyo fin lo vuelve a reproducir se corta en el límite.
+- Los eventos que no son toques llegan a los elementos y a la pantalla del popup, luego a los de la pantalla de debajo, y después al dispositivo. Los niveles se leen al procesar cada evento de la cola, no al encolarlo: una regla que escribe una variable y luego navega no hace correr las reglas de la pantalla que deja. "Pantalla mostrada" no salta si se ha salido ya de esa pantalla.
 - Popup:
   - uno a la vez;
   - bloquea los toques de la pantalla de debajo;
   - los tiempos de debajo siguen corriendo;
   - al cerrarse no se repite "pantalla mostrada";
   - "si está en X" sigue siendo verdad con un popup sobre X.
-- Volver sin regla propia cierra el popup o vuelve a la pantalla anterior del historial.
+- Volver sin regla propia cierra el popup o vuelve a la pantalla anterior del historial. "Ir a pantalla" a la pantalla de base que ya se muestra vuelve a entrar en ella pero no añade un paso al historial.
 - Notificación: dura 5 s por defecto, una nueva sustituye a la anterior, se puede tocar con un popup abierto, y al tocarla se oculta y ejecuta su "al tocarla".
 - Volver a una pantalla conserva los campos, el desplazamiento y la Conversación. El vídeo vuelve a empezar y el tiempo en pantalla vuelve a cero.
 - Si se navega a mitad de una transición, esta se corta. El motor emite `navigate` con su instante y el runtime la dibuja.
@@ -68,24 +73,32 @@ Diseño aprobado por mykl el 2026-11-25. Las decisiones tomadas al implementarlo
   - avanza por grafemas o por palabras (`Intl.Segmenter`);
   - Retroceso borra un paso;
   - Intro con el guion completo lanza "Texto enviado";
-  - un campo con foco se queda con todas las teclas, y las reglas de tecla no saltan.
+  - un campo con foco se queda con todas las teclas, Esc incluida, y las reglas de tecla no saltan;
+  - un toque o clic en un campo o una Conversación le da el foco; en cualquier otro sitio lo suelta.
+- Teclas: la entrada lleva el carácter (`key`) y, si lo hay, la tecla física (`code`). Una regla con modificadores y `code` compara la tecla física, porque el carácter cambia con la distribución (Mayús+2 da "@" o '"'); sin modificadores, o sin `code`, compara el carácter sin distinguir mayúsculas.
 - Conversación:
   - "tras el anterior" cuenta desde la última llegada; para el primer mensaje, desde la primera entrada en la pantalla;
   - sigue contando aunque el actor esté en otra pantalla;
-  - "escribiendo…" se muestra durante el `typingUs` previo a la llegada.
+  - "escribiendo…" se muestra durante el `typingUs` previo a la llegada;
+  - un mensaje del contacto con llegada "tras texto enviado" llega cuando el actor envía su texto, después de su `typingUs`.
 - "Importar texto" deja todas las líneas en "tras el anterior", también las del actor.
 - Referencias rotas: la acción se ignora, se avisa con `brokenReference` y la toma sigue.
 - Respuesta a un toque sin definir: solo salta con toque o clic, y nunca vibra en PC ni en monitor.
-- "Reiniciar toma" vuelve al estado inicial de la toma y conserva los contadores de secuencia. En los demás dispositivos no reinicia las variables compartidas.
+- Hay dos reinicios. Los dos conservan los contadores de secuencia.
+  - Reinicio completo (`clock` `reset`, del operador, para todos): vuelve al estado inicial de la toma, con variables compartidas incluidas. Lleva el número de ejecución (`run`) y puede cambiar de toma (`takeId`).
+  - "Reiniciar toma" en un dispositivo (`restartTake`, gesto oculto u operador): su flujo vuelve a la pantalla de inicio y se suma al reloj de escena donde está, sin disparar las señales ya pasadas. Conserva las variables compartidas, como los demás, y los mensajes ya recibidos; las del sistema vuelven a su valor inicial.
+- Las escrituras de variables y los mensajes llevan el `run` de la toma. Los de otra ejecución se descartan con el aviso `otherRun`.
 
 ## Variables y mensajes (`vars/`)
 
 - Escribir e incrementar son operaciones con el instante (hora del central), el dispositivo y la secuencia.
 - El valor sale de aplicarlas en orden de instante, luego de id de dispositivo, luego de secuencia. Las escrituras siguen "gana la última" y los incrementos hechos sin red se suman.
 - Una operación repetida (mismo dispositivo y secuencia) se ignora.
+- Compactación: cada variable guarda solo las operaciones desde su última escritura; lo anterior ya no cuenta. Una operación que llega tarde y es anterior a esa escritura se ignora, porque la escritura la taparía. El valor es el mismo que con la lista entera, y la lista no crece sin límite en una toma larga.
 - "Variable cambia" salta con las escrituras de otros dispositivos solo si cambia el valor final.
 - Batería, cobertura y wifi son variables `system:*` de cada dispositivo. Toman su valor inicial de la hora de la ficción y no se difunden a la red.
-- Los mensajes llevan el instante de envío en hora del central. Se descartan si llegan con más de 2 s de retraso, con el aviso `messageDropped`.
+- Los mensajes llevan el instante de envío en hora del central. Se descartan si llegan con más de 2 s de retraso, con el aviso `messageDropped` y `reason: late`.
+- Un mensaje repetido (mismo origen y secuencia) se ignora.
 
 ## Modelo y formato
 
@@ -93,29 +106,47 @@ Diseño aprobado por mykl el 2026-11-25. Las decisiones tomadas al implementarlo
 - Texto con marcadores: segmentos `{text}`, `{marker}` o `{variable}`.
 - Condiciones: comparar una variable, "si está en X", "todas" y "alguna".
 - `loadProject` migra, valida y comprueba referencias. Devuelve `ok` con avisos, `newer` o `invalid` con la ruta del error. Para la porción que recibe un actor se usa la opción `actorSlice`.
-- Avisos de integridad: referencia rota, id duplicado, mensaje enviado por quien no es su origen, regla de tiempo en un nivel donde nunca salta, y medio sin duración.
+- Avisos de integridad:
+  - referencia rota, id duplicado, mensaje enviado por quien no es su origen y medio sin duración;
+  - `ruleNeverFires`: regla en un nivel donde su evento nunca llega (tiempo de escena fuera del dispositivo, tiempo en pantalla fuera de la pantalla, y pantalla mostrada, Volver o tecla en un elemento, o "texto enviado" en un elemento que no es campo ni Conversación);
+  - `eventNotForDevice`: evento que no existe en el tipo del dispositivo (los mismos grupos que ofrece el selector);
+  - `invalidValue`: valor que no encaja con el tipo o las opciones de la variable (inicial, de una toma, de una acción o de una condición), o variable de opciones sin opciones;
+  - `overlayStartScreen`: pantalla de inicio superpuesta;
+  - `mediaKindMismatch`: medio de un tipo que el sitio no admite (imagen, vídeo o sonido);
+  - `invalidFictionDate`: inicio de la ficción con una fecha u hora que no existe;
+  - `slateWithoutDevices`: claqueta activada sin dispositivos que la dibujen (la espera del 00:00 corre igual);
+  - `reservedId`: variable del usuario con el prefijo `system:`.
+- Ningún aviso bloquea la carga.
 - Migraciones encadenadas de n a n+1. Migrar un proyecto migra también las líneas de sus registros.
 - Versiones: `FORMAT_VERSION = 1` y `ENGINE_VERSION = 1`.
 
 ## Registro, instantánea y runtime
 
-- Registro de entradas: un JSONL por toma y dispositivo. La cabecera lleva `formatVersion` y `engineVersion`. Guarda todas las entradas salvo los avances de tiempo, incluidos el puntero, el desplazamiento y la rueda.
+- Registro de entradas: un JSONL por intento de toma y dispositivo, con clave `takeId` y `run`. Grabar otra vez la misma toma abre un registro nuevo y conserva los anteriores. Guarda todas las entradas salvo los avances de tiempo, incluidos el puntero, el desplazamiento y la rueda.
+- La cabecera lleva `formatVersion`, `engineVersion`, el modo, el arranque automático y el origen de la toma (instante, pantalla de inicio forzada, `run` y contadores). `initialState` reconstruye con ella el estado inicial, y la repetición sale exacta.
+- `parseLog` devuelve `engineDiffers` cuando el registro es de otra versión del motor: la repetición puede no coincidir con lo rodado.
 - `replayFrames` reproduce fotograma a fotograma para la exportación.
-- Instantánea: estado completo, con hora del central y de pared al guardarla. Al reanudar, el instante se recalcula con `wall()`. Una instantánea de otra versión no se reanuda.
+- Instantánea: estado completo, con hora del central y de pared leídas al guardarla. Al reanudar, el instante se recalcula con `wall()`. Una instantánea de otra versión no se reanuda.
+- `presentation` da los efectos que ponen la salida donde está el estado: sonidos y vídeos desde su posición, tema, brillo y notificación. Se usan al reanudar y al saltar a un instante.
 - `DeviceRuntime`:
   - no pone temporizadores: el anfitrión le pide `nextWakeMonotonic()` y llama a `wake()`;
+  - sella cada entrada con la hora del central, sin bajar de la última procesada: si el desfase se corrige hacia atrás, el registro guarda el instante que usó el motor;
   - traduce los `Wire` recibidos en entradas;
   - envía mensajes y operaciones de variables por `Transport`;
-  - escribe el registro con `flushLog()` y la instantánea con `saveSnapshot()`.
+  - escribe el registro con `flushLog()`, uno por intento: un reinicio completo (otro `run`, de la misma toma o de otra) abre un registro nuevo con su propia cabecera, y la entrada del reinicio queda en el anterior;
+  - escribe la instantánea con `saveSnapshot()`;
+  - al reanudar, primero se pone al día con lo que venció mientras estaba cerrado; de eso solo salen los mensajes, las variables y los avisos, y después aplica `presentation`.
 - Efectos que no entran en el vídeo limpio: la claqueta va en `frameView().slate`; calibración, tracking y temperatura de color no pasan por el motor.
 
 ## Análisis (`analysis/`)
 
 - `flowMap`: flechas desde cada "Ir a pantalla", con la rama `else` para "si no".
   - Las reglas del dispositivo salen de "si está en X" o del nodo "Cualquier pantalla".
-  - Las reglas que no navegan van como insignias.
+  - El "ir a pantalla" de "al tocarla" de una notificación sale de "Cualquier pantalla": se toca en la que haya entonces.
+  - Las reglas sin flecha propia (no navegan, solo vuelven o cierran popup, o solo lanzan una notificación) van como insignias.
   - También señala las pantallas inalcanzables.
-- `deriveTimeline`: ejecuta el motor sin entradas hasta un horizonte. Da las pantallas (la última abierta queda "hasta toque") y los tramos de sonido.
+- `deriveTimeline`: ejecuta el motor sin entradas hasta un horizonte. Da las pantallas (la última abierta queda "hasta toque") y los tramos de sonido, también los que empiezan y acaban en el mismo instante (duración 0 o parados al momento).
+- `deriveSceneTimeline` y `seekScene` (`analysis/scene.ts`): toda la escena a la vez, sin entradas. Los mensajes y las variables que mandan las señales de tiempo llegan a los demás dispositivos en su instante. Dan la línea de tiempo de cada dispositivo, la pista de variables y el salto a un instante con los efectos de `presentation`. `seek` sigue sirviendo para un dispositivo solo.
 - `conversationRules`: la vista de solo lectura del grupo "De Conversación".
 
 ## Protocolo (`protocol/`)
@@ -124,13 +155,22 @@ Diseño aprobado por mykl el 2026-11-25. Las decisiones tomadas al implementarlo
 - `compatibility`: una versión de app distinta solo avisa; un `formatVersion` que el otro no entiende bloquea el envío.
 - `successionOrder` y `takeoverView`: solo el siguiente vivo en el orden ve "Tomar el control".
 - `assign` y `whoAmI`: sustitución de un aparato por otro en el mismo dispositivo.
-- `projectForActor` y `projectForOperator`: la papelera nunca viaja.
+- `projectForActor` y `projectForOperator`: la papelera nunca viaja. El actor recibe de cada toma solo su pantalla de inicio.
+- `clock` lleva `start`, `pause` y `reset` (con `run` y `takeId`); `restartTake` va a un dispositivo; `command` no lleva instante; `log` lleva `takeId` y `run`.
 - `guardWhileRunning`: con el reloj en marcha no se envía nada ni se cambia de escena.
-- `replicaUpdate` y `applyReplica`: estado completo y luego solo los cambios; si falta un número de secuencia, se pide de nuevo el completo.
+- `takeOverrun`: el operador recibe el aviso `takeOverrun` cuando el tiempo de escena pasa la duración de la toma (`Take.durationUs`). La toma no se corta. Es una función pura que el operador llama con su tiempo de escena, porque los avisos del motor no viajan por la red.
+- `replicaUpdate` y `applyReplica`: estado completo y luego solo los cambios; si falta un número de secuencia, se pide de nuevo el completo. Las variables van aparte (`vars`): solo las que cambiaron, con sus operaciones y su valor, y los valores iniciales solo tras un reinicio.
+
+## Requisitos para la capa de red
+
+Fuera del núcleo, pero el núcleo cuenta con ellos:
+
+- El central lleva el `run` de la toma en curso y se lo da a un dispositivo que se reempareja; sin él, el dispositivo descartaría todo lo de la ejecución actual con `otherRun`.
+- "Parar" sale con la misma antelación que "Iniciar", para que llegue a todos antes de su instante. Si llega tarde, el dispositivo para al llegar y avisa con `clockCommandLate`.
 
 ## Tests
 
-- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC.
+- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 120 tests.
 - Comandos desde la raíz: `pnpm test` y `pnpm typecheck`.
 
 ## Siguiente

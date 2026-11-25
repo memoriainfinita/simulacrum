@@ -18,7 +18,9 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Draft creado el 2026-11-04
 - Núcleo sin interfaz en `packages/core/` (2026-11-25), con el diseño aprobado por mykl ese día:
   - Contenido: modelo y validación (valibot), migraciones, reloj de escena, desfase con el central, hora de la ficción, variables como operaciones, motor de flujo (reductor puro con `step`, `nextWake` y `seek`), registro de entradas JSONL, instantánea para reanudar, análisis (mapa, línea de tiempo, Conversación) y lógica del protocolo.
-  - Tests: 83 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`. `DeviceRuntime` conecta el motor con los puertos.
+  - Tests: 120 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`. `DeviceRuntime` conecta el motor con los puertos.
+  - Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que mykl aceptó ese día (reinicio por dispositivo que se suma al reloj, número de ejecución de la toma, "Parar" con instante futuro, entradas ignoradas antes de 00:00, foco que se queda con todas las teclas, 00:00 común a la escena con la claqueta, un registro por intento de toma, tecla física con modificadores, compactación de variables). Commiteado el 2026-11-25. Detalle en `docs/nucleo.md`.
+  - Duración de la toma: al pasarla se avisa al operador, sin cortar (decidido por mykl el 2026-11-25).
   - Diseño y decisiones de implementación, confirmadas por mykl el 2026-11-25: `docs/nucleo.md`.
   - Comandos: `pnpm test` y `pnpm typecheck` desde la raíz.
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz

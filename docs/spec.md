@@ -158,7 +158,7 @@ Pantallas y reglas (2026-11-08):
 - Notificación: acción con parámetros (app, título, texto, icono) que dibuja el componente "Notificación" encima de cualquier pantalla y desaparece sola; puede llevar su propia regla "al tocarla"
 - Conversación: componente de chat alimentado por una lista (quién lo envía, texto, cuándo llega, "escribiendo…", leído) y compatible con la escritura guionizada; la lista es un dato del elemento y el motor genera sus reglas al cargar, incluidos los tiempos relativos al mensaje anterior (2026-11-08)
 - Conversación (2026-11-25): las reglas generadas se ven en el panel de reglas de la pantalla, grupo "De Conversación", solo lectura, y se editan desde la tabla; un mensaje puede llegar "al recibir el mensaje [nombre]" de otro dispositivo; "Importar texto" acepta una línea por mensaje, "Nombre: texto": el primer nombre es el contacto, el resto el actor, y las llegadas quedan en "tras el anterior"
-- Volver a una pantalla ya vista durante la toma: conserva campos, desplazamiento y conversación; el vídeo vuelve a empezar y el tiempo en pantalla vuelve a cero; "Reiniciar toma" lo limpia todo (2026-11-08)
+- Volver a una pantalla ya vista durante la toma: conserva campos, desplazamiento y conversación; el vídeo vuelve a empezar y el tiempo en pantalla vuelve a cero (2026-11-08); el reinicio de toma del operador lo limpia todo; "Reiniciar toma" en un dispositivo también limpia campos, desplazamiento y Conversación y vuelve a la pantalla de inicio, pero se suma al reloj de escena en marcha y conserva las variables compartidas y los mensajes ya recibidos (2026-11-25)
 - Los sonidos son del dispositivo y siguen al cambiar de pantalla hasta que acaban o se paran; el vídeo es de su pantalla y se para al salir (2026-11-25)
 - Lista y Conversación se desplazan por sí mismas; un deslizamiento dentro de ellas desplaza y no dispara "Deslizar", que sirve fuera de ellas (2026-11-08); la rueda del ratón funciona igual (2026-11-25)
 - Texto admite marcadores {hora}, {fecha}, {batería}, {tiempo en pantalla} y {variable}; cualquier elemento puede ser visible según una variable (2026-11-08)
@@ -181,6 +181,9 @@ Tiempo y reloj (2026-11-08):
 - Dos eventos de tiempo: "tiempo de escena" (regla del dispositivo, se dispara en cualquier pantalla, admite condición) y "tiempo en pantalla" (regla de la pantalla, se reinicia al entrar en ella)
 - Sin operador, el reloj arranca solo al entrar en simulación; el flujo se llama "Un solo aparato, sin operador", porque vale para cualquier tipo (2026-11-25)
 - El reloj de escena lo arranca, para y reinicia el operador y vuelve a cero en cada toma; cada dispositivo lleva su propia copia, puesta en marcha con el desfase medido con el central, y sigue sin red
+- "Iniciar" y "Parar" llevan un instante futuro, con la misma antelación, para que todos los dispositivos arranquen y paren en el mismo tiempo de escena; un "Parar" que llega tarde para al llegar y avisa (2026-11-25)
+- El 00:00 es común a la escena; antes de 00:00 los toques, las teclas, las órdenes y los mensajes se ignoran, y las variables de otros dispositivos se aplican sin disparar reglas (2026-11-25)
+- Cada reinicio de toma del operador es una ejecución nueva, numerada; lo que llega de otra ejecución se descarta, y el central da el número al reemparejar un dispositivo (2026-11-25)
 - El núcleo no lee la hora ni pone temporizadores por su cuenta: recibe un reloj desde fuera; reloj real en el dispositivo, virtual fotograma a fotograma al exportar (alimentado con el registro de entradas), controlado en los tests
 - Las animaciones del runtime van atadas a ese reloj; sin azar en el motor
 
@@ -308,6 +311,7 @@ Proyecto y envío:
 - El dispositivo central envía a cada actor solo lo suyo de las escenas elegidas (sus pantallas, medios y paquete de sistema) y a cada operador el proyecto completo, por el canal WebRTC; el dispositivo lo guarda y funciona sin conexión
 - Registro de entradas y perfiles de calibración se guardan dentro del proyecto; el registro, como texto legible en git (AE, AK)
 - El registro guarda todo lo que llega de fuera: toques, teclas, órdenes, mensajes y variables remotas; cada dispositivo lo envía al central al acabar la toma o al reconectar (2026-11-08)
+- Un registro por intento de toma: grabar otra vez la misma toma abre uno nuevo y conserva los anteriores, numerados (2026-11-25)
 - Opción "Enviar solo lo que cambió"
 - Cada dispositivo muestra qué escenas tiene y su estado: al día, desactualizado, versión incompatible (con "Actualizar") o sin conexión (2026-11-25)
 - Caudal del canal con vídeos grandes: sin probar
@@ -366,7 +370,7 @@ Aceptados por mykl: AE, AJ y AL; el 2026-11-25, AD, AF, AG, AH, AI, AK y M1 a M6
 Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la calibración se diseña, que el editor y la app son responsive (escritorio, móvil y tableta) y que basta una pareja móvil-tableta por familia de vistas.
 
 - AD: selector de eventos y acciones con las listas cerradas, parámetros de deslizar y condicional por variable
-- AE: tomas (nombre, estado inicial, duración) y registro de entradas del actor con descarga y reproducción; el registro es la hipótesis de "Captura y exportación", aceptada por mykl el 2026-11-05
+- AE: tomas (nombre, estado inicial, duración) y registro de entradas del actor con descarga y reproducción; el registro es la hipótesis de "Captura y exportación", aceptada por mykl el 2026-11-05. La duración no corta la toma: al pasarla se avisa al operador y la escena sigue hasta que la pare (2026-11-25)
 - AF: añadir dispositivo (nombre, tipo, resolución, paquete de sistema, empezar vacío o copiando)
 - AG: importar y exportar paquetes de sistema como ZIP, con aviso de roles que faltan
 - AH: ajustes de simulación por dispositivo: esquina y duración del gesto oculto (revisado 2026-11-08), arranque sin operador, respuesta a un toque sin definir, escritura guionizada (una letra o una palabra por tecla) y teclado emulado; el estado inicial vive solo en la toma (AE)
@@ -381,7 +385,7 @@ Surgió de cruzar este spec con los tableros del lienzo. mykl decidió que la ca
 
 Tableros nuevos del lienzo que dibujan las decisiones y mejoras del 2026-11-08; revisados y aceptados por mykl el 2026-11-25, con los cambios de `captura-2026-11-25.md`.
 
-- AM: hora de la ficción en el inspector de la escena (fija o avanza desde, fecha, batería, cobertura, Wi-Fi; al reiniciar la toma vuelve a la hora de inicio)
+- AM: hora de la ficción en el inspector de la escena (fija o avanza desde, fecha, batería, cobertura, Wi-Fi; el reinicio de toma del operador la vuelve a la hora de inicio; "Reiniciar toma" en un dispositivo sigue el reloj de escena en marcha, 2026-11-25)
 - AN: elemento Conversación con su lista de mensajes (quién, texto, cuándo llega, "escribiendo…", leído) y la vista en el móvil
 - AO: reanudar tras un cierre: qué se guarda, cómo vuelve y el aviso al operador
 - AP: claqueta visual: activación antes del 00:00, duración, posición, dispositivos y contenido del código
@@ -445,6 +449,7 @@ Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo. Ac
 - [dicho] Mediabunny para H.264 y VP8/WebCodecs; ffmpeg.wasm para ProRes y audio (confirmado 2026-11-04)
 - [dicho] H.265 descartado; VP9 y AV1 por WebCodecs (2026-11-05)
 - [dicho] Claqueta visual: al pulsar Iniciar, antes del 00:00, el dispositivo muestra un código con toma y dispositivo durante 0,25 s, 0,5 s o 1 s; el reloj arranca al terminar, y eso sincroniza en postproducción el registro de entradas y el vídeo limpio con lo grabado (2026-11-08)
+- [dicho] Claqueta (2026-11-25): el 00:00 es común; todos los dispositivos esperan la duración de la claqueta, la dibujan solo los elegidos y los demás muestran su pantalla de reposo; activada sin dispositivos, se avisa sin bloquear
 - [dicho] Claqueta (2026-11-25): en modo Esquina, el resto de la pantalla muestra la primera pantalla del flujo quieta; el tamaño del código es ajustable, con un mínimo legible; en PC se muestra con el cursor dibujado oculto mientras dura
 - [dicho] Hoja de escena imprimible: un PDF por escena con flujo, señales de tiempo, variables y qué hace cada toma (2026-11-08)
 - [dicho] Hoja de escena (2026-11-25): la tabla de dispositivos añade idioma y región de la ficción y pantalla de reposo; las variables del sistema se marcan "del sistema"; "Todas" genera un solo PDF con cada escena en página nueva; el PDF va etiquetado, con texto real y tablas marcadas, legible con lector de pantalla

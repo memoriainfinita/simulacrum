@@ -4,6 +4,21 @@ Lo que salió de `state.md`. Se escribe solo si explica por qué las cosas son c
 
 Más reciente arriba.
 
+### 2026-11-25 — Un registro por intento de toma, no por toma
+
+**Qué cambió:** el diseño del núcleo aprobado ese día guardaba un JSONL por toma y dispositivo. Ahora hay uno por intento: la clave es la toma y el número de ejecución (`run`), y cada reinicio del operador abre uno nuevo.
+**Por qué:** en la revisión del núcleo, volver a grabar una toma añadía las entradas al registro del intento anterior y la repetición dejaba de coincidir. mykl aceptó conservar los intentos anteriores, numerados.
+
+### 2026-11-25 — La claqueta deja de mover el 00:00 de cada dispositivo
+
+**Qué cambió:** solo los dispositivos de `slate.deviceIds` esperaban la claqueta antes de 00:00; con la misma orden de inicio, su 00:00 caía después que el de los demás. Ahora todos esperan la duración de la claqueta y solo la dibujan los suyos; los otros muestran su pantalla de reposo.
+**Por qué:** en la revisión del núcleo, las señales de tiempo de una misma toma iban desfasadas entre dispositivos (0,5 s en el ejemplo), y un mensaje enviado al principio llegaba a un móvil todavía en claqueta y se descartaba. mykl decidió un 00:00 común.
+
+### 2026-11-25 — "Reiniciar toma" en un dispositivo ya no vuelve al estado inicial
+
+**Qué cambió:** en el diseño del núcleo, "Reiniciar toma" devolvía el dispositivo al estado inicial de la toma, variables compartidas incluidas, con el reloj parado. Ahora su flujo vuelve a la pantalla de inicio y se suma al reloj de escena en marcha, y conserva las variables compartidas. El estado inicial completo pasa al reinicio del operador (`clock` `reset`), que lleva número de ejecución.
+**Por qué:** en la revisión del núcleo, el reinicio de un solo dispositivo dejaba sus variables compartidas distintas de las de los demás y su reloj parado con la escena corriendo; mykl aceptó la recomendación.
+
 ### 2026-11-25 — El PC deja de ser "Monitor"
 
 **Qué cambió:** desde el 2026-11-08 había tres tipos de dispositivo y tele y PC eran "Monitor", sin interacción. Ahora hay cuatro: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor.

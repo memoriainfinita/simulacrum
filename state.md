@@ -37,6 +37,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Pila: Vite, Preact, @preact/signals, React Flow, dockview-core, IndexedDB y OPFS, Vitest, monorepo pnpm con `packages/core/`, GitHub Pages; Playwright en Firefox y Chrome
 - Licencia GPL-3.0, decidida por mykl el 2026-11-04
 - Interfaz en español e inglés; solo edita el dispositivo central
+- Cada diseño contempla móvil, tableta, PC y monitor (dicho por mykl el 2026-11-25)
 
 ## TODO
 

@@ -123,9 +123,10 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
 ## Registro, instantánea y runtime
 
 - Registro de entradas: un JSONL por intento de toma y dispositivo, con clave `takeId` y `run`. Grabar otra vez la misma toma abre un registro nuevo y conserva los anteriores. Guarda todas las entradas salvo los avances de tiempo, incluidos el puntero, el desplazamiento y la rueda.
-- La cabecera lleva `formatVersion`, `engineVersion`, el modo, el arranque automático y el origen de la toma (instante, pantalla de inicio forzada, `run` y contadores). `initialState` reconstruye con ella el estado inicial, y la repetición sale exacta.
+- La cabecera lleva `formatVersion`, `engineVersion`, el modo, el arranque automático, el origen de la toma (instante, pantalla de inicio forzada, `run` y contadores) y la huella del flujo (`flow`). `initialState` reconstruye con ella el estado inicial, y la repetición sale exacta.
 - `parseLog` devuelve `engineDiffers` cuando el registro es de otra versión del motor: la repetición puede no coincidir con lo rodado.
 - `replayFrames` reproduce fotograma a fotograma para la exportación.
+- Huella del flujo (`log/fingerprint.ts`): `flowFingerprint` resume lo que el motor lee para ese dispositivo (su flujo, los ajustes de la escena, el estado inicial de la toma y los medios que usa), sin los nombres de pantallas, reglas, elementos y dispositivo, ni la lista de grabaciones. `checkLogFlow` da `logProjectChanged` si el flujo cambió después de grabar: la repetición ya no daría lo rodado. Detecta cambios; no es un hash criptográfico. No cubre el contenido del paquete de sistema, que vive fuera de `project.json`.
 - Instantánea: estado completo, con hora del central y de pared leídas al guardarla. Al reanudar, el instante se recalcula con `wall()`. Una instantánea de otra versión no se reanuda.
 - `presentation` da los efectos que ponen la salida donde está el estado: sonidos y vídeos desde su posición, tema, brillo y notificación. Se usan al reanudar y al saltar a un instante.
 - `DeviceRuntime`:
@@ -168,11 +169,33 @@ Fuera del núcleo, pero el núcleo cuenta con ellos:
 - El central lleva el `run` de la toma en curso y se lo da a un dispositivo que se reempareja; sin él, el dispositivo descartaría todo lo de la ejecución actual con `otherRun`.
 - "Parar" sale con la misma antelación que "Iniciar", para que llegue a todos antes de su instante. Si llega tarde, el dispositivo para al llegar y avisa con `clockCommandLate`.
 
+## Edición (`edit/`)
+
+Diseño aprobado por mykl el 2026-11-25.
+
+- Transacción (`tx.ts`): cada edición aplica parches sobre rutas del JSON (escribir, quitar clave, insertar, quitar y mover en una lista) sin mutar el proyecto; copia solo la ruta que toca. Cada parche guarda su inverso, así que deshacer es genérico y exacto.
+- Ediciones por referencia (`refs.ts`, `ops.ts`): las cosas se nombran por id (`{kind:'screen', sceneId, deviceId, screenId}`) y la ruta se busca en el momento. `create`, `update`, `move`, `remove`, `duplicate` y `createScene` devuelven un cambio (proyecto, parches, inversos y etiqueta con código y parámetros) o un rechazo con aviso.
+  - Cada edición, y cada restauración desde la papelera, comprueba el elemento que deja contra su esquema (`invalidEdit`); las referencias entre elementos siguen siendo avisos de `checkIntegrity`.
+  - `id`, `type` y el dispositivo de un participante no se cambian, y las listas de dentro de un elemento (pantallas, reglas, tomas...) no se sustituyen enteras: se editan elemento a elemento, para que lo eliminado pase por la papelera y la pantalla de inicio siga protegida (`fieldNotEditable`).
+  - Del proyecto mismo solo se edita el nombre (`{kind:'project'}`).
+  - Escenas, pantallas, dispositivos, medios y paquetes no se quitan con `remove`: van a la papelera (`useTrash`).
+  - Duplicar pantalla, elemento o regla da ids nuevos a todo lo copiado y apunta a las copias las referencias internas; una escena copiada conserva los ids de dentro, que son únicos por escena, salvo los de sus tomas, que son nuevos y sin grabaciones (los registros se guardan por id de toma). Un nombre repetido pasa a «(2)» (`uniqueName`).
+  - `createScene` (AT): cada dispositivo con mapa vacío o con su flujo copiado de otra escena; variables y mensajes copiados de otra escena si se pide.
+- Historial (`history.ts`, AL): lineal y solo de la sesión; no se guarda, y tras la toma de control el nuevo central empieza vacío. Deshacer, rehacer y «Volver a este punto» (`jumpTo`). Los cambios con la misma clave de gesto (arrastrar, escribir en un campo) se funden en un paso. Una edición nueva borra lo que había para rehacer.
+- Papelera (`trash.ts`, BC):
+  - `moveToTrash` es un paso del historial. Un dispositivo se lleva su flujo de cada escena; los mensajes, la claqueta y las tomas que lo nombran se quedan y dan `brokenReference` hasta restaurarlo. La pantalla de inicio no se elimina hasta elegir otra (`startScreenInUse`).
+  - `planRestore` dice qué otras entradas necesita cada una (medios, paquete, su dispositivo o su escena; una escena, los dispositivos de sus participantes), si el nombre está en uso y con cuál se restauraría, y si una pantalla necesita otro dispositivo de destino.
+  - `restore` restaura en un solo paso, primero paquetes y medios y al final pantallas, cada cosa al final de su lista, no en su posición original. Una pantalla llevada a otro flujo recibe ids nuevos si chocan.
+  - Las entradas de la papelera no se validan al cargar (`item` admite cualquier tipo). Una migración del formato debe migrar también los elementos de la papelera según su `kind`.
+  - `purge` elimina para siempre y devuelve los archivos que el host puede borrar (medio, carpeta del paquete, registros de las tomas de una escena). No es un paso del historial: después, `cutForPurge` corta el historial tras el último paso que tocó la papelera, para que no se pueda deshacer hacia algo que ya no existe.
+- `usages` dice dónde se usa un medio, paquete, dispositivo, pantalla, variable, mensaje u orden, con la escena, el dispositivo, la pantalla, el elemento y la regla de cada uso.
+- Con el reloj en marcha se puede editar; no se envía nada (`guardWhileRunning`).
+
 ## Tests
 
-- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 120 tests.
+- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 138 tests.
 - Comandos desde la raíz: `pnpm test` y `pnpm typecheck`.
 
 ## Siguiente
 
-- `core/edit`: operaciones de edición, historial (AL) y restauración desde la papelera.
+- La capa de dock y el runtime del dispositivo.

@@ -4,6 +4,11 @@ Lo que salió de `state.md`. Se escribe solo si explica por qué las cosas son c
 
 Más reciente arriba.
 
+### 2026-11-25 — El PC deja de ser "Monitor"
+
+**Qué cambió:** desde el 2026-11-08 había tres tipos de dispositivo y tele y PC eran "Monitor", sin interacción. Ahora hay cuatro: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor.
+**Por qué:** mykl preguntó durante la revisión de tableros si se tenía en cuenta que no es solo para móviles, y decidió el tipo "PC interactivo". Varios tableros se reabrieron (N, I) y se añadió N2.
+
 ### 2026-11-08 — Varias escenas enviadas por adelantado
 
 **Qué cambió:** a los dispositivos se envían las escenas elegidas, por adelantado si se quiere, y el operador decide cuál está activa; antes se enviaba solo la escena activa.

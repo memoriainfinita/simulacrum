@@ -7,7 +7,7 @@ last_updated: 2026-11-25
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso (próxima sesión, decidido por mykl el 2026-11-08): revisar los tableros sin revisar y empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
+Siguiente paso (decidido por mykl el 2026-11-08; la revisión de tableros quedó hecha el 2026-11-25): empezar por el código, con un núcleo sin interfaz (modelo de datos, motor de flujo, reloj de escena y mensajes) y tests; después la capa de dock y el runtime del dispositivo.
 
 ## Project
 
@@ -16,7 +16,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 ## Status
 
 - Draft creado el 2026-11-04. Sin código del proyecto, solo las pruebas desechables de spikes/
-- Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md) y `captura-2026-11-08.md`; `captura-2026-11-04.md` se conserva
+- Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` y `captura-2026-11-25.md` (llevada al spec el 2026-11-25); `captura-2026-11-04.md` se conserva
 - Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Mejoras aceptadas ese día: hora de la ficción, componente Conversación, reanudar tras un cierre, claqueta visual y escritura RTL y de Asia oriental (entran en el núcleo); hoja de escena, comprobaciones del rodaje y batería real (después). Detalle en `docs/captura-2026-11-08.md`, también la tercera revisión (móvil físico y dispositivo del proyecto, encaje en pantalla, texto dinámico, varias escenas enviadas por adelantado)
 - Nombre `simulacrum` elegido por mykl el 2026-11-04 frente a fenestra y tabula; libre en `memoriainfinita`
 - `spikes/` creada el 2026-11-04 con pnpm 11.1.1: mediabunny 1.65.1, @ffmpeg/ffmpeg 0.12.15, @ffmpeg/core 0.12.10, @ffmpeg/util 0.12.2, preact 11.1.1, @xyflow/react 12.12.1, playwright-core 1.64.1. Servidor de pruebas: `PORT=5180 node server.mjs` (el 5173 lo ocupa otro proceso); tests en `spikes/tests/`, resultados en `spikes/results/`
@@ -25,7 +25,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
 - Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
-- Tipos de dispositivo: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor (salida sin interacción); PC añadido el 2026-11-25. `spec.md` aún dice tres tipos
+- Tipos de dispositivo: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor (salida sin interacción); PC añadido el 2026-11-25
 - Dock: dockview-core 8.6.1 exacta con capa propia, confirmado por mykl
 - Red sin servidor: tras un reinicio o una recarga no hay reconexión automática; se vuelve con un QR de "Reemparejar", y el central necesita cámara (2026-11-08)
 
@@ -55,7 +55,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar la señalización a través del central (operador con actor sin QR) y la toma de control cuando falla el central (decididas el 2026-11-08)
-- [ ] Llevar a `spec.md` las decisiones de `docs/captura-2026-11-25.md`
 - [ ] Probar "Reemparejar", si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador
 - [ ] Probar la exportación de una toma larga (extrapolado: 2 min en ProRes, unos 23 min y 750 MB); si falla, limitar ProRes por duración
 - [ ] Probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis
@@ -66,3 +65,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Probar el Wake Lock en central y operadores
 - [ ] PC interactivo: probar Pointer Lock con cursor dibujado por el runtime y Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC; ver qué ofrece Firefox; escritura guionizada con un IME activo (japonés, chino) ignorando la composición (decidido el 2026-11-25)
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real
+- [ ] Comprobar que Firefox no tiene la API de batería (en el spec es conocimiento previo)
+- [ ] Probar conectar pantallas con dos toques (manejador y destino) en el editor táctil, junto a la prueba de React Flow
+- [ ] Lienzo: el inventario (M, alto 1180) pisa el título de la fila siguiente (y=1040), y W (alto 1200) el de "Datos y recursos" (y=6240); recolocar sin solapes

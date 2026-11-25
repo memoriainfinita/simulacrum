@@ -1,6 +1,6 @@
 ---
 created: 2026-11-04
-last_updated: 2026-11-08
+last_updated: 2026-11-25
 ---
 
 # simulacrum — state
@@ -23,8 +23,9 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
-- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL; sin revisar AD, AF, AG, AH, AI (el diseño), AK y M1 a M6. Del 2026-11-08, sin revisar AM a BB: mejoras, escenas, reglas, red, avisos de red, asignar dispositivo, encaje, texto dinámico, estado de pantalla y escenas en rodaje. Esquema de arquitectura (Y) sin confirmar. El inventario (M) marca "Sin revisar" lo pendiente
+- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Sin revisar: AG, AK, AM a AS, AW a BB y M1 a M6. El inventario (M) marca "Sin revisar" lo pendiente y aún no recoge lo del 2026-11-25
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
+- Tipos de dispositivo: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor (salida sin interacción); PC añadido el 2026-11-25. `spec.md` aún dice tres tipos
 - Dock: dockview-core 8.6.1 exacta con capa propia, confirmado por mykl
 - Red sin servidor: tras un reinicio o una recarga no hay reconexión automática; se vuelve con un QR de "Reemparejar", y el central necesita cámara (2026-11-08)
 
@@ -54,14 +55,15 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Dock: probar teclado y accesibilidad, ventana emergente con vídeo y contador, tableta y gestos reales por adb
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar la señalización a través del central (operador con actor sin QR) y la toma de control cuando falla el central (decididas el 2026-11-08)
-- [ ] Revisar los tableros AD, AF, AG, AH, AI, AK, AM a BB y M1 a M6, y el inventario (M)
+- [ ] Revisar los tableros AG, AK, AM a AS, AW a BB y M1 a M6, y el inventario (M)
+- [ ] Llevar a `spec.md` las decisiones de `docs/captura-2026-11-25.md`
 - [ ] Probar "Reemparejar", si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador
 - [ ] Probar la exportación de una toma larga (extrapolado: 2 min en ProRes, unos 23 min y 750 MB); si falla, limitar ProRes por duración
 - [ ] Probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
-- [ ] Revisar el esquema de arquitectura (tablero Y), actualizado con las decisiones del núcleo el 2026-11-08
 - [ ] Comprobar la API de batería en Chrome de Android
 - [ ] Probar el bloqueo de orientación y las zonas seguras en Chrome y Firefox de Android
 - [ ] Probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas
 - [ ] Probar el Wake Lock en central y operadores
+- [ ] PC interactivo: probar Pointer Lock con cursor dibujado por el runtime y Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC; ver qué ofrece Firefox (decidido el 2026-11-25)
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real

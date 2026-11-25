@@ -12,13 +12,15 @@ describe('flow map', () => {
     const edges = map.edges.map((e) => `${e.from}>${e.to}:${e.ruleId}`);
     expect(edges).toContain('s-call>s-chat:r-accept');
     expect(edges).toContain('s-call>s-lock:r-missed');
-    // Notification tap inside the missed-call rule also navigates.
-    expect(edges).toContain('s-call>s-call:r-missed');
+    // The missed-call notification is touched on whatever screen shows by then.
+    expect(edges).toContain(`${ANY_SCREEN}>s-call:r-missed`);
+    expect(edges).not.toContain('s-call>s-call:r-missed');
     // Device rule without "si está en X" leaves from "Cualquier pantalla".
     expect(edges).toContain(`${ANY_SCREEN}>s-call:r-ring`);
     // Device rule with "si está en X" leaves from X.
     expect(edges).toContain('s-call>s-lock:r-hangup');
-    expect(map.badges.map((b) => b.ruleId).sort()).toEqual(['r-chat-ping', 'r-drain', 'r-sent']);
+    // r-ok only closes the popup: no arrow, so it shows as a badge.
+    expect(map.badges.map((b) => b.ruleId).sort()).toEqual(['r-chat-ping', 'r-drain', 'r-ok', 'r-sent']);
     expect(map.unreachable).toEqual([]);
   });
 

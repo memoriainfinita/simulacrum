@@ -13,12 +13,16 @@ export interface Snapshot {
   state: DeviceState;
 }
 
-export function takeSnapshot(state: DeviceState, wallUs: number): Snapshot {
+/**
+ * `centralUs` is the central time now, read at the same moment as `wallUs`;
+ * not the state's last processed instant, which can be well behind.
+ */
+export function takeSnapshot(state: DeviceState, wallUs: number, centralUs: number): Snapshot {
   return {
     formatVersion: FORMAT_VERSION,
     engineVersion: ENGINE_VERSION,
     savedAtWallUs: wallUs,
-    savedAtCentralUs: state.centralUs,
+    savedAtCentralUs: Math.max(centralUs, state.centralUs),
     state: JSON.parse(JSON.stringify(state)) as DeviceState,
   };
 }

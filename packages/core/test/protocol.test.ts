@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { assign, compatibility, guardWhileRunning, projectForActor, projectForOperator, successionOrder, takeoverView, whoAmI } from '../src/protocol/control.ts';
+import { assign, compatibility, guardWhileRunning, takeOverrun, projectForActor, projectForOperator, successionOrder, takeoverView, whoAmI } from '../src/protocol/control.ts';
 import { applyReplica, replicaUpdate } from '../src/protocol/replica.ts';
 import { parseWire } from '../src/protocol/wire.ts';
 import { loadProject } from '../src/format/load.ts';
@@ -70,6 +70,13 @@ describe('what each device receives', () => {
     expect(guardWhileRunning(true, 'push')?.code).toBe('blockedWhileClockRunning');
     expect(guardWhileRunning(false, 'activateScene')).toBeNull();
   });
+
+  it('warns the operator once a take runs past its duration, without cutting it', () => {
+    const take = { id: 'take-1', durationUs: 30 * S };
+    expect(takeOverrun(take, 30 * S)).toBeNull();
+    expect(takeOverrun(take, 31 * S)).toEqual({ code: 'takeOverrun', params: { takeId: 'take-1', durationUs: 30 * S, overUs: 1 * S } });
+    expect(takeOverrun({ id: 'take-2' }, 99 * S)).toBeNull();
+  });
 });
 
 describe('supervision by replica', () => {
@@ -82,9 +89,22 @@ describe('supervision by replica', () => {
     const delta = replicaUpdate(s0, d.state, 1);
     expect(Object.keys(delta.changes)).toContain('screen');
     expect(Object.keys(delta.changes)).not.toContain('deviceId');
+    expect(Object.keys(delta.changes)).not.toContain('vars');
     const copy = applyReplica(applyReplica(null, full), delta);
     expect(copy?.state).toEqual(d.state);
     expect(applyReplica(applyReplica(null, full), { ...delta, seq: 5 })).toBeNull();
+  });
+
+  it('sends only the variables that changed', () => {
+    const d = new Driver(phone());
+    d.at(1 * S);
+    const s0 = d.state;
+    const before = replicaUpdate(null, s0, 0);
+    d.send(2 * S, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: 2 * S, seq: 1, run: 0, kind: 'set', value: 3 } });
+    const delta = replicaUpdate(s0, d.state, 1);
+    expect(Object.keys(delta.vars?.values ?? {})).toEqual(['v-count']);
+    expect(delta.vars?.initial).toBeUndefined();
+    expect(applyReplica(applyReplica(null, before), delta)?.state).toEqual(d.state);
   });
 });
 

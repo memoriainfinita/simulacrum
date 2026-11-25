@@ -3,16 +3,17 @@
 // state and a list of effects; it never reads the time or sets timers.
 // nextWake(ctx, state) tells the host when the next scheduled instant is.
 import type { Action, Condition, Element, Rule, RuleEvent, Screen, Transition } from '../model/schema.ts';
-import { pauseClock, sceneTimeAt, startClock, stoppedClock, inSlate, type SceneClock } from '../clock/sceneClock.ts';
+import { pauseClock, sceneTimeAt, startClock, stoppedClock, type SceneClock } from '../clock/sceneClock.ts';
 import { ENGINE_VERSION } from '../format/versions.ts';
 import { notice, type NoticeCode } from '../notice.ts';
-import { applyOp, createStore, validValue, type Value, type VarOp } from '../vars/store.ts';
-import { isSystemVariable } from '../vars/system.ts';
+import { applyOp, createStore, resetVariables, validValue, type Value, type VarOp } from '../vars/store.ts';
+import { isSystemVariable, SYSTEM_VARIABLES } from '../vars/system.ts';
 import type { EngineContext } from './context.ts';
 import { isTypingKey, scriptSteps } from './typing.ts';
 import { testCondition } from './view.ts';
 import type {
   ActiveScreen,
+  ClockCommand,
   ConversationState,
   DeviceState,
   Effect,
@@ -32,6 +33,10 @@ export interface CreateOptions {
   /** Preview can start from any screen. */
   startScreenId?: string;
   centralUs: number;
+  /** Run of the take, given by the operator's reset. */
+  run?: number;
+  /** Sequence counters carried over a reset: other devices already know the old numbers. */
+  counters?: { varSeq: number; messageSeq: number; soundSeq: number };
 }
 
 export function createDeviceState(ctx: EngineContext, options: CreateOptions): DeviceState {
@@ -46,7 +51,9 @@ export function createDeviceState(ctx: EngineContext, options: CreateOptions): D
     options.startScreenId ?? take?.initial.startScreens[ctx.device.id] ?? ctx.participant.startScreenId;
   const autoStart = options.autoStart ?? mode === 'preview';
   let clock: SceneClock = stoppedClock();
-  if (autoStart) clock = startClock(clock, options.centralUs, mode === 'preview' ? 0 : ctx.slateUs);
+  if (autoStart) clock = startClock(clock, options.centralUs, mode === 'preview' ? 0 : ctx.preRollUs);
+  const counters = options.counters ?? { varSeq: 0, messageSeq: 0, soundSeq: 0 };
+  const run = options.run ?? 0;
 
   return {
     engineVersion: ENGINE_VERSION,
@@ -55,8 +62,11 @@ export function createDeviceState(ctx: EngineContext, options: CreateOptions): D
     takeId,
     mode,
     autoStart,
+    run,
+    origin: { centralUs: options.centralUs, startScreenId: options.startScreenId ?? null, run, ...counters },
     centralUs: options.centralUs,
     clock,
+    pauseAtCentralUs: null,
     cursor: { atUs: 0, fired: [] },
     started: false,
     screen: { id: startScreen, enteredAtUs: 0 },
@@ -65,11 +75,12 @@ export function createDeviceState(ctx: EngineContext, options: CreateOptions): D
     screenStates: {},
     focus: null,
     vars: createStore(initial),
-    varSeq: 0,
-    messageSeq: 0,
+    varSeq: counters.varSeq,
+    messageSeq: counters.messageSeq,
     receivedMessages: [],
+    seenEnvelopes: [],
     sounds: [],
-    soundSeq: 0,
+    soundSeq: counters.soundSeq,
     videos: [],
     notification: null,
     theme: null,
@@ -104,7 +115,10 @@ export function nextWake(ctx: EngineContext, state: DeviceState): number | null 
   }
   // The slate ends at 00:00: wake then to start the take.
   if (best === null && now < 0) best = 0;
-  return best === null ? null : state.clock.anchorUs + (best - state.clock.baseUs);
+  let central = best === null ? null : state.clock.anchorUs + (best - state.clock.baseUs);
+  const pause = state.pauseAtCentralUs;
+  if (pause !== null && (central === null || pause < central)) central = Math.max(pause, state.centralUs);
+  return central;
 }
 
 // ================================================================ internals
@@ -114,11 +128,14 @@ interface Timer {
   /** Order among timers of the same instant. */
   priority: number;
   key: string;
-  fire: () => void;
+  /** `depth`: chain depth of whatever scheduled it at this same instant, or 0. */
+  fire: (depth: number) => void;
 }
 
 type DispatchEvent =
   | { kind: 'rule'; event: RuleEvent; levels: Level[]; depth: number }
+  /** Not tied to a touch: its levels are read when it runs, not when it is queued. */
+  | { kind: 'broadcast'; event: RuleEvent; depth: number }
   | { kind: 'screenShown'; screenId: string; depth: number };
 
 interface Level {
@@ -126,6 +143,7 @@ interface Level {
 }
 
 const NEUTRAL_ELEMENTS = new Set(['field', 'conversation', 'list']);
+const TYPING_ELEMENTS = new Set(['field', 'conversation']);
 
 class Run {
   effects: Effect[] = [];
@@ -133,6 +151,12 @@ class Run {
   private chainWarned = false;
   /** Scene time of the instant being processed. */
   private at = 0;
+  /**
+   * Chain depth of timers created during this step, by key. A timer due at the
+   * instant it was created (a sound of zero length) continues the chain that
+   * created it, so the chain limit also stops loops that go through timers.
+   */
+  private spawned = new Map<string, number>();
 
   constructor(
     readonly ctx: EngineContext,
@@ -142,13 +166,18 @@ class Run {
   // ------------------------------------------------------------ time
 
   advance(centralUs: number): void {
-    if (centralUs > this.s.centralUs) this.s.centralUs = centralUs;
-    const target = sceneTimeAt(this.s.clock, this.s.centralUs);
-    this.at = target;
-    if (!this.s.clock.running) return;
+    const s = this.s;
+    if (centralUs > s.centralUs) s.centralUs = centralUs;
+    if (!s.clock.running) {
+      this.at = sceneTimeAt(s.clock, s.centralUs);
+      return;
+    }
+    // A scheduled "Parar" that is due stops time at its instant.
+    const pauseAt = s.pauseAtCentralUs !== null && s.pauseAtCentralUs <= s.centralUs ? s.pauseAtCentralUs : null;
+    const target = sceneTimeAt(s.clock, pauseAt ?? s.centralUs);
 
     for (;;) {
-      const cursor = this.s.cursor;
+      const cursor = s.cursor;
       let next: Timer | null = null;
       for (const t of this.timers()) {
         if (t.atUs > target || t.atUs < cursor.atUs) continue;
@@ -156,14 +185,19 @@ class Run {
         if (!next || t.atUs < next.atUs || (t.atUs === next.atUs && t.priority < next.priority)) next = t;
       }
       if (!next) break;
-      if (next.atUs > cursor.atUs) this.s.cursor = { atUs: next.atUs, fired: [] };
-      this.s.cursor.fired.push(next.key);
+      if (next.atUs > cursor.atUs) s.cursor = { atUs: next.atUs, fired: [] };
+      s.cursor.fired.push(next.key);
       this.at = next.atUs;
-      next.fire();
+      next.fire(this.spawned.get(next.key) ?? 0);
       this.drain();
     }
     this.at = target;
-    if (target > this.s.cursor.atUs) this.s.cursor = { atUs: target, fired: [] };
+    if (target > s.cursor.atUs) s.cursor = { atUs: target, fired: [] };
+    if (pauseAt !== null) {
+      s.clock = pauseClock(s.clock, pauseAt);
+      s.pauseAtCentralUs = null;
+      this.at = sceneTimeAt(s.clock, s.centralUs);
+    }
   }
 
   /** All scheduled instants, derived from the state; nothing is stored as a timer. */
@@ -181,7 +215,7 @@ class Run {
         atUs: rule.event.atUs,
         priority: 1000 + i,
         key: `scene:${rule.id}`,
-        fire: () => this.fireRule(rule, 0),
+        fire: (depth) => this.fireRule(rule, depth),
       });
     });
     // Time on screen: the base screen keeps counting under a popup.
@@ -193,8 +227,8 @@ class Run {
         out.push({
           atUs: active.enteredAtUs + rule.event.atUs,
           priority: 2000 + (active === s.popup ? 500 : 0) + i,
-          key: `screen:${active.id}@${active.enteredAtUs}:${rule.id}`,
-          fire: () => this.fireRule(rule, 0),
+          key: screenTimerKey(active, rule),
+          fire: (depth) => this.fireRule(rule, depth),
         });
       });
     }
@@ -218,7 +252,7 @@ class Run {
         atUs: sound.startedAtUs + duration,
         priority: 4000,
         key: `sound:${sound.key}`,
-        fire: () => this.soundEnded(sound.key),
+        fire: (depth) => this.soundEnded(sound.key, depth),
       });
     }
     for (const video of s.videos) {
@@ -228,7 +262,7 @@ class Run {
         atUs: video.startedAtUs + duration,
         priority: 4500,
         key: `video:${video.elementId}@${video.startedAtUs}`,
-        fire: () => this.videoEnded(video.elementId),
+        fire: (depth) => this.videoEnded(video.elementId, depth),
       });
     }
     if (s.notification) {
@@ -247,7 +281,6 @@ class Run {
   input(input: EngineInput): void {
     const s = this.s;
     const ctx = this.ctx;
-    const blockedBySlate = inSlate(s.clock, s.centralUs, ctx.slateUs);
 
     switch (input.type) {
       case 'advance':
@@ -255,11 +288,19 @@ class Run {
       case 'clock':
         return this.clockCommand(input.command);
       case 'restartTake':
-        return this.restartTake();
+        return this.restartDevice();
       case 'variableOp':
         return this.remoteVariable(input.op);
       case 'message':
         return this.message(input.envelope);
+      default:
+        break;
+    }
+    // Before 00:00 (waiting for the start, or the slate) the actor's inputs and
+    // the operator's commands are recorded in the log but change nothing.
+    if (!s.started) return;
+
+    switch (input.type) {
       case 'command':
         return this.broadcast({ type: 'remoteCommand', commandId: input.commandId });
       case 'pointerMove':
@@ -270,12 +311,6 @@ class Run {
         if (found) this.screenState(found.screen.id).scroll[input.elementId] = input.offset;
         return;
       }
-      default:
-        break;
-    }
-    if (blockedBySlate) return;
-
-    switch (input.type) {
       case 'pointer': {
         s.pointer = { x: input.x, y: input.y };
         if (input.gesture === 'hoverEnter' && input.target.kind === 'element') s.hover = input.target.elementId;
@@ -286,11 +321,11 @@ class Run {
         }
         const resolved = this.resolveTarget(input.target);
         if (!resolved) return;
-        if (resolved.element && NEUTRAL_ELEMENTS.has(resolved.element.type) && (input.gesture === 'tap' || input.gesture === 'click')) {
-          if (resolved.element.type !== 'list') s.focus = resolved.element.id;
-        }
+        const press = input.gesture === 'tap' || input.gesture === 'click';
+        // A field or a conversation takes the focus; touching anything else releases it.
+        if (press) s.focus = resolved.element && TYPING_ELEMENTS.has(resolved.element.type) ? resolved.element.id : null;
         const matched = this.pointerEvent({ type: input.gesture } as RuleEvent, resolved);
-        if (!matched && (input.gesture === 'tap' || input.gesture === 'click') && !(resolved.element && NEUTRAL_ELEMENTS.has(resolved.element.type))) {
+        if (!matched && press && !(resolved.element && NEUTRAL_ELEMENTS.has(resolved.element.type))) {
           this.undefinedTap(input.x, input.y);
         }
         return;
@@ -310,32 +345,111 @@ class Run {
         return this.key(input);
       case 'back':
         return this.backInput();
-      default:
-        return;
     }
   }
 
-  private clockCommand(command: Extract<EngineInput, { type: 'clock' }>['command']): void {
+  private clockCommand(command: ClockCommand): void {
     const s = this.s;
-    if (command.kind === 'start') s.clock = startClock(s.clock, command.atCentralUs, this.ctx.slateUs);
-    else if (command.kind === 'pause') s.clock = pauseClock(s.clock, command.atCentralUs);
-    else this.restartTake();
+    switch (command.kind) {
+      case 'start':
+        // Iniciar before a scheduled Parar has come cancels it.
+        s.pauseAtCentralUs = null;
+        s.clock = startClock(s.clock, command.atCentralUs, this.ctx.preRollUs);
+        break;
+      case 'pause':
+        if (!s.clock.running) break;
+        if (command.atCentralUs > s.centralUs) {
+          s.pauseAtCentralUs = command.atCentralUs;
+        } else {
+          // Arrived after its instant: pausing in the past would take scene time
+          // back over signals already fired, so it pauses now and says so.
+          if (command.atCentralUs < s.centralUs) this.note('clockCommandLate', { kind: 'pause', lateUs: s.centralUs - command.atCentralUs });
+          s.pauseAtCentralUs = null;
+          s.clock = pauseClock(s.clock, s.centralUs);
+        }
+        break;
+      case 'reset':
+        return this.resetTake(command.run, command.takeId);
+    }
     // Starting in the future: nothing to process until then.
     this.advance(s.centralUs);
   }
 
-  private restartTake(): void {
+  /** Stops what is playing on screen; used by both restarts. */
+  private stopPresentation(): void {
     const s = this.s;
-    const fresh = createDeviceState(this.ctx, { takeId: s.takeId, mode: s.mode, autoStart: s.autoStart, centralUs: s.centralUs });
     const stopped = s.sounds.map((x) => x.key);
     if (stopped.length) this.effects.push({ type: 'stopSound', keys: stopped });
     for (const v of s.videos) this.effects.push({ type: 'stopVideo', elementId: v.elementId });
     if (s.notification) this.effects.push({ type: 'hideNotification' });
-    // Counters survive the restart: other devices and the runtime already know
+  }
+
+  private counters() {
+    const s = this.s;
+    // Counters survive restarts: other devices and the runtime already know
     // the old sequence numbers and would take new ones as repeats.
-    const counters = { varSeq: s.varSeq, messageSeq: s.messageSeq, soundSeq: s.soundSeq };
-    Object.assign(s, fresh, counters);
+    return { varSeq: s.varSeq, messageSeq: s.messageSeq, soundSeq: s.soundSeq };
+  }
+
+  /** Full reset from the operator, on every device: initial state of the take, new run. */
+  private resetTake(run: number, takeId: string | null | undefined): void {
+    const s = this.s;
+    this.stopPresentation();
+    const fresh = createDeviceState(this.ctx, {
+      takeId: takeId === undefined ? s.takeId : takeId,
+      mode: s.mode,
+      autoStart: s.autoStart,
+      centralUs: s.centralUs,
+      run,
+      ...(s.origin.startScreenId !== null ? { startScreenId: s.origin.startScreenId } : {}),
+      counters: this.counters(),
+    });
+    Object.assign(s, fresh);
     this.queue = [];
+    this.spawned.clear();
+    this.advance(s.centralUs);
+  }
+
+  /**
+   * "Reiniciar toma" on this device only: its flow starts again from the start
+   * screen and joins the scene clock where it is. Shared variables are kept,
+   * as the other devices keep them; system variables go back to their start.
+   */
+  private restartDevice(): void {
+    const s = this.s;
+    this.stopPresentation();
+    const fresh = createDeviceState(this.ctx, {
+      takeId: s.takeId,
+      mode: s.mode,
+      autoStart: false,
+      centralUs: s.centralUs,
+      run: s.run,
+      ...(s.origin.startScreenId !== null ? { startScreenId: s.origin.startScreenId } : {}),
+      counters: this.counters(),
+    });
+    const wasStarted = s.started;
+    Object.assign(s, fresh, {
+      autoStart: s.autoStart,
+      origin: s.origin,
+      clock: s.clock,
+      pauseAtCentralUs: s.pauseAtCentralUs,
+      vars: resetVariables(s.vars, SYSTEM_VARIABLES),
+      // Messages already received stay received: a Conversation item that waits for one does not wait forever.
+      receivedMessages: s.receivedMessages,
+      seenEnvelopes: s.seenEnvelopes,
+    });
+    this.queue = [];
+    this.spawned.clear();
+    if (wasStarted) {
+      // Signals before now are not fired again: the flow joins the scene.
+      const now = sceneTimeAt(s.clock, s.centralUs);
+      s.started = true;
+      s.cursor = { atUs: now, fired: [] };
+      s.screen = { id: s.screen.id, enteredAtUs: now };
+      this.at = now;
+      this.enter(s.screen, 0);
+      this.drain();
+    }
     this.advance(s.centralUs);
   }
 
@@ -373,27 +487,21 @@ class Run {
     const s = this.s;
     const focus = s.focus === null ? undefined : this.ctx.elements.get(s.focus);
     const top = s.popup ?? s.screen;
-    if (focus && focus.screen.id === top.id && (focus.element.type === 'field' || focus.element.type === 'conversation')) {
+    // A focused field takes every key: key rules do not fire while typing.
+    if (focus && focus.screen.id === top.id && TYPING_ELEMENTS.has(focus.element.type)) {
       const script = this.scriptOf(focus.screen.id, focus.element);
       const total = scriptSteps(script, this.ctx.device.simulation.scriptedTyping, this.ctx.locale).length;
       const st = this.screenState(focus.screen.id);
       const typed = st.typed[focus.element.id] ?? 0;
-      if (input.key === 'Backspace') {
-        st.typed[focus.element.id] = Math.max(0, typed - 1);
-        return;
-      }
-      if (input.key === 'Enter') {
+      if (input.key === 'Backspace') st.typed[focus.element.id] = Math.max(0, typed - 1);
+      else if (input.key === 'Enter') {
         if (total > 0 && typed >= total) this.textSent(focus.screen, focus.element);
-        return;
-      }
-      if (isTypingKey(input.key, input.ctrl, input.meta)) {
-        st.typed[focus.element.id] = Math.min(total, typed + 1);
-        return;
-      }
+      } else if (isTypingKey(input.key, input.ctrl, input.meta)) st.typed[focus.element.id] = Math.min(total, typed + 1);
+      return;
     }
     const screen = this.ctx.screens.get(top.id);
     if (!screen) return;
-    const combo = { key: input.key, ctrl: input.ctrl, alt: input.alt, shift: input.shift, meta: input.meta };
+    const combo = { key: input.key, ctrl: input.ctrl, alt: input.alt, shift: input.shift, meta: input.meta, ...(input.code === undefined ? {} : { code: input.code }) };
     this.dispatch({ kind: 'rule', event: { type: 'key', combo }, levels: [{ rules: screen.rules }, { rules: this.ctx.participant.rules }], depth: 0 });
     this.drain();
   }
@@ -406,6 +514,11 @@ class Run {
         this.screenState(screen.id).typed[element.id] = 0;
         conv.pending = null;
         this.revealItem(screen.id, element.id, conv.revealed);
+      }
+      // A contact reply that waits for the actor's text comes now, after its "typing…".
+      const reply = element.items[conv.revealed];
+      if (reply && reply.from === 'contact' && reply.arrival.after === 'textSent' && !conv.pending) {
+        conv.pending = { index: conv.revealed, atUs: this.at + reply.typingUs, typingFromUs: this.at };
       }
     }
     this.dispatch({
@@ -427,37 +540,46 @@ class Run {
       depth: 0,
     });
     // Without a rule for Volver: close the popup, or go to the previous screen.
-    if (!matched) this.goBack();
+    if (!matched) this.goBack(0);
     this.drain();
   }
 
   private remoteVariable(op: VarOp): void {
-    if (op.deviceId === this.s.deviceId || isSystemVariable(op.variableId)) return;
+    const s = this.s;
+    if (op.deviceId === s.deviceId || isSystemVariable(op.variableId)) return;
+    if (op.run !== s.run) return this.note('otherRun', { kind: 'variable', id: op.variableId });
     const def = this.ctx.variables.get(op.variableId);
     if (!def) return;
     if (op.kind === 'set' && !validValue(def, op.value)) return this.note('variableTypeMismatch', { variableId: op.variableId });
-    const result = applyOp(this.s.vars, op);
-    this.s.vars = result.store;
+    const result = applyOp(s.vars, op);
+    s.vars = result.store;
+    // Before 00:00 the value is kept, so every device agrees, but no rule runs.
     // Fires once, and only if the final value changed after reconciling.
-    if (result.changed) this.broadcast({ type: 'variableChanged', variableId: op.variableId });
+    if (result.changed && s.started) this.broadcast({ type: 'variableChanged', variableId: op.variableId });
   }
 
   private message(envelope: Extract<EngineInput, { type: 'message' }>['envelope']): void {
-    if (envelope.to !== this.s.deviceId) return;
-    const delay = this.s.centralUs - envelope.sentAtUs;
+    const s = this.s;
+    if (envelope.to !== s.deviceId) return;
+    if (envelope.run !== s.run) return this.note('otherRun', { kind: 'message', id: envelope.messageId });
+    const key = `${envelope.from}:${envelope.seq}`;
+    if (s.seenEnvelopes.includes(key)) return;
+    s.seenEnvelopes.push(key);
+    if (!s.started) return this.note('messageDropped', { messageId: envelope.messageId, reason: 'beforeStart' });
+    const delay = s.centralUs - envelope.sentAtUs;
     if (delay > this.ctx.maxMessageDelayUs) {
-      return this.note('messageDropped', { messageId: envelope.messageId, delayUs: delay });
+      return this.note('messageDropped', { messageId: envelope.messageId, delayUs: delay, reason: 'late' });
     }
-    if (!this.s.receivedMessages.includes(envelope.messageId)) this.s.receivedMessages.push(envelope.messageId);
-    for (const [screenId, st] of Object.entries(this.s.screenStates)) {
+    if (!s.receivedMessages.includes(envelope.messageId)) s.receivedMessages.push(envelope.messageId);
+    for (const [screenId, st] of Object.entries(s.screenStates)) {
       for (const elementId of Object.keys(st.conversations)) this.scheduleNext(screenId, elementId);
     }
     this.broadcast({ type: 'messageReceived', messageId: envelope.messageId });
   }
 
   /** Events not tied to a touch reach the popup, the screen below it and the device. */
-  private broadcast(event: RuleEvent): void {
-    this.queue.push({ kind: 'rule', event, levels: this.broadcastLevels(), depth: 0 });
+  private broadcast(event: RuleEvent, depth = 0): void {
+    this.enqueue({ kind: 'broadcast', event, depth });
     this.drain();
   }
 
@@ -482,10 +604,14 @@ class Run {
   /** From the concrete to the general; every matching rule runs; one that navigates ends the event. */
   private dispatch(ev: DispatchEvent): boolean {
     if (ev.kind === 'screenShown') {
+      const s = this.s;
+      // Left again before its turn came: it is no longer shown.
+      if (ev.screenId !== s.screen.id && ev.screenId !== s.popup?.id) return false;
       const screen = this.ctx.screens.get(ev.screenId);
       if (!screen) return false;
       return this.runLevels({ type: 'screenShown' }, [{ rules: screen.rules }, { rules: this.ctx.participant.rules }], ev.depth);
     }
+    if (ev.kind === 'broadcast') return this.runLevels(ev.event, this.broadcastLevels(), ev.depth);
     return this.runLevels(ev.event, ev.levels, ev.depth);
   }
 
@@ -527,11 +653,9 @@ class Run {
         return true;
       }
       case 'back':
-        this.goBack();
-        return true;
+        return this.goBack(depth);
       case 'closePopup':
-        this.closePopup();
-        return true;
+        return this.closePopup();
       case 'setVariable':
       case 'incrementVariable': {
         const def = ctx.variables.get(action.variableId);
@@ -546,6 +670,7 @@ class Run {
           deviceId: s.deviceId,
           atUs: this.centralOf(this.at),
           seq: ++s.varSeq,
+          run: s.run,
           kind: action.type === 'setVariable' ? 'set' : 'increment',
           value,
         };
@@ -553,7 +678,7 @@ class Run {
         s.vars = result.store;
         if (!isSystemVariable(op.variableId)) this.effects.push({ type: 'broadcastVariable', op });
         if (result.changed) {
-          this.enqueue({ kind: 'rule', event: { type: 'variableChanged', variableId: op.variableId }, levels: this.broadcastLevels(), depth: depth + 1 });
+          this.enqueue({ kind: 'broadcast', event: { type: 'variableChanged', variableId: op.variableId }, depth: depth + 1 });
         }
         return false;
       }
@@ -565,7 +690,7 @@ class Run {
         if (def.to === s.deviceId) return false;
         this.effects.push({
           type: 'sendMessage',
-          envelope: { messageId: def.id, from: s.deviceId, to: def.to, sentAtUs: this.centralOf(this.at), seq: ++s.messageSeq },
+          envelope: { messageId: def.id, from: s.deviceId, to: def.to, sentAtUs: this.centralOf(this.at), seq: ++s.messageSeq, run: s.run },
         });
         return false;
       }
@@ -581,6 +706,7 @@ class Run {
         if (!action.loop && media.durationUs === undefined) this.note('mediaWithoutDuration', { mediaId: media.id });
         const key = ++s.soundSeq;
         s.sounds.push({ key, mediaId: media.id, startedAtUs: this.at, loop: action.loop });
+        this.spawned.set(`sound:${key}`, depth + 1);
         this.effects.push({ type: 'playSound', key, mediaId: media.id, offsetUs: 0, loop: action.loop });
         return false;
       }
@@ -594,7 +720,7 @@ class Run {
         const found = ctx.elements.get(action.elementId);
         if (!found || found.element.type !== 'video') return this.broken('element', action.elementId);
         const onScreen = found.screen.id === s.screen.id || found.screen.id === s.popup?.id;
-        if (onScreen) this.startVideo(found.screen.id, found.element);
+        if (onScreen) this.startVideo(found.screen.id, found.element, depth);
         return false;
       }
       case 'vibrate':
@@ -648,33 +774,38 @@ class Run {
       s.popup = null;
     }
     this.leave(s.screen);
-    s.history.push(s.screen.id);
+    // Going to the screen already shown enters it again but adds no step to go back through.
+    if (s.screen.id !== screen.id) s.history.push(s.screen.id);
     s.screen = { id: screen.id, enteredAtUs: this.at };
     this.effects.push({ type: 'navigate', from, to: screen.id, overlay: false, transition: t, atUs: this.at });
     this.enter(s.screen, depth);
   }
 
-  private goBack(): void {
+  /** Closes the popup or goes to the previous screen. False when there is nowhere to go. */
+  private goBack(depth: number): boolean {
     const s = this.s;
     if (s.popup) return this.closePopup();
-    const previous = s.history.pop();
-    if (previous === undefined) return;
+    const previous = s.history.at(-1);
+    if (previous === undefined) return false;
+    s.history.pop();
     const screen = this.ctx.screens.get(previous);
-    if (!screen) return;
+    if (!screen) return false;
     const from = s.screen.id;
     this.leave(s.screen);
     s.screen = { id: screen.id, enteredAtUs: this.at };
     this.effects.push({ type: 'navigate', from, to: screen.id, overlay: false, transition: 'system', atUs: this.at });
-    this.enter(s.screen, 0);
+    this.enter(s.screen, depth);
+    return true;
   }
 
-  /** Closing a popup does not repeat "screen shown" for the screen below. */
-  private closePopup(): void {
+  /** Closing a popup does not repeat "screen shown" for the screen below. False without a popup. */
+  private closePopup(): boolean {
     const s = this.s;
-    if (!s.popup) return;
+    if (!s.popup) return false;
     this.leave(s.popup);
     this.effects.push({ type: 'closePopup', screenId: s.popup.id, atUs: this.at });
     s.popup = null;
+    return true;
   }
 
   private leave(active: ActiveScreen): void {
@@ -691,8 +822,11 @@ class Run {
     const screen = this.ctx.screens.get(active.id);
     if (!screen) return;
     this.screenState(screen.id);
+    for (const rule of screen.rules) {
+      if (rule.event.type === 'screenTime') this.spawned.set(screenTimerKey(active, rule), depth + 1);
+    }
     for (const element of screen.elements) {
-      if (element.type === 'video' && element.autoplay) this.startVideo(screen.id, element);
+      if (element.type === 'video' && element.autoplay) this.startVideo(screen.id, element, depth);
       if (element.type === 'conversation') {
         const conv = this.conversation(screen.id, element.id);
         if (!conv.started) {
@@ -715,29 +849,30 @@ class Run {
 
   // ------------------------------------------------------------ media
 
-  private startVideo(screenId: string, element: Element): void {
+  private startVideo(screenId: string, element: Element, depth: number): void {
     if (element.type !== 'video') return;
     const s = this.s;
     s.videos = s.videos.filter((v) => v.elementId !== element.id);
     s.videos.push({ elementId: element.id, screenId, mediaId: element.mediaId, startedAtUs: this.at, loop: element.loop });
+    this.spawned.set(`video:${element.id}@${this.at}`, depth + 1);
     if (!element.loop && this.ctx.media.get(element.mediaId)?.durationUs === undefined) {
       this.note('mediaWithoutDuration', { mediaId: element.mediaId });
     }
     this.effects.push({ type: 'playVideo', elementId: element.id, mediaId: element.mediaId, offsetUs: 0, loop: element.loop });
   }
 
-  private soundEnded(key: number): void {
+  private soundEnded(key: number, depth: number): void {
     const sound = this.s.sounds.find((x) => x.key === key);
     if (!sound) return;
     this.s.sounds = this.s.sounds.filter((x) => x.key !== key);
-    this.broadcast({ type: 'mediaEnded', mediaId: sound.mediaId });
+    this.broadcast({ type: 'mediaEnded', mediaId: sound.mediaId }, depth);
   }
 
-  private videoEnded(elementId: string): void {
+  private videoEnded(elementId: string, depth: number): void {
     const video = this.s.videos.find((v) => v.elementId === elementId);
     if (!video) return;
     this.s.videos = this.s.videos.filter((v) => v.elementId !== elementId);
-    this.broadcast({ type: 'mediaEnded', mediaId: video.mediaId });
+    this.broadcast({ type: 'mediaEnded', mediaId: video.mediaId }, depth);
   }
 
   private hideNotification(): void {
@@ -770,6 +905,7 @@ class Run {
    * Schedules the next item. "After the previous one" counts from the last
    * arrival (for the first item, from the first entry into the screen) and
    * keeps running in scene time even when the actor is on another screen.
+   * Items that wait for the actor's text are scheduled by textSent.
    */
   private scheduleNext(screenId: string, elementId: string): void {
     const found = this.ctx.elements.get(elementId);
@@ -829,6 +965,8 @@ class Run {
   }
 }
 
+const screenTimerKey = (active: ActiveScreen, rule: Rule): string => `screen:${active.id}@${active.enteredAtUs}:${rule.id}`;
+
 export function sameEvent(rule: RuleEvent, event: RuleEvent): boolean {
   if (rule.type !== event.type) return false;
   switch (rule.type) {
@@ -838,7 +976,10 @@ export function sameEvent(rule: RuleEvent, event: RuleEvent): boolean {
     case 'key': {
       const e = (event as typeof rule).combo;
       const r = rule.combo;
-      return r.key.toLowerCase() === e.key.toLowerCase() && r.ctrl === e.ctrl && r.alt === e.alt && r.shift === e.shift && r.meta === e.meta;
+      if (r.ctrl !== e.ctrl || r.alt !== e.alt || r.shift !== e.shift || r.meta !== e.meta) return false;
+      const modified = r.ctrl || r.alt || r.shift || r.meta;
+      if (modified && r.code !== undefined && e.code !== undefined) return r.code === e.code;
+      return r.key.toLowerCase() === e.key.toLowerCase();
     }
     case 'remoteCommand':
       return rule.commandId === (event as typeof rule).commandId;

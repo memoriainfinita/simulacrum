@@ -146,7 +146,8 @@ describe('rules', () => {
     d.tap(Z + 1, 'e-clock');
     expect(d.of('undefinedTap')).toEqual([{ type: 'undefinedTap', response: 'flash', x: 0, y: 0 }]);
     const pc = new Driver(laptop());
-    pc.send(1, { type: 'pointer', gesture: 'click', target: { kind: 'screen' }, x: 5, y: 5 });
+    pc.send(Z + 1, { type: 'pointer', gesture: 'click', target: { kind: 'screen' }, x: 5, y: 5 });
+    expect(pc.state.started).toBe(true);
     expect(pc.of('undefinedTap')).toHaveLength(0);
   });
 
@@ -313,7 +314,7 @@ describe('conversation', () => {
   it('waits for a message when the item says so, also if it arrived earlier', () => {
     const d = new Driver(phone(), { takeId: 'take-2' });
     d.at(Z + 1 * S);
-    d.send(Z + 2 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 2 * S - 1000, seq: 1 } });
+    d.send(Z + 2 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 2 * S - 1000, seq: 1, run: 0 } });
     d.tap(Z + 3 * S, 'e-conv');
     for (const ch of 'Voy ahora') d.key(Z + 3 * S + 1, ch);
     d.key(Z + 4 * S, 'Enter');
@@ -326,7 +327,7 @@ describe('conversation', () => {
 describe('network inputs', () => {
   it('drops a message that arrives more than 2 s late', () => {
     const d = new Driver(phone(), { takeId: 'take-2' });
-    d.send(Z + 5 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 2 * S, seq: 1 } });
+    d.send(Z + 5 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 2 * S, seq: 1, run: 0 } });
     expect(d.state.receivedMessages).toEqual([]);
     expect(d.of('notice')[0]?.notice.code).toBe('messageDropped');
   });
@@ -335,9 +336,9 @@ describe('network inputs', () => {
     const p = marta();
     p.scenes[0]!.participants[0]!.rules.push({ id: 'watch', event: { type: 'variableChanged', variableId: 'v-count' }, actions: [{ type: 'setVariable', variableId: 'v-answered', value: true }] });
     const d = new Driver(phone(p));
-    d.send(Z, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: 10, seq: 1, kind: 'set', value: 0 } });
+    d.send(Z, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: 10, seq: 1, run: 0, kind: 'set', value: 0 } });
     expect(d.state.vars.values['v-answered']).toBe(false);
-    d.send(Z + 1, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: 11, seq: 2, kind: 'set', value: 4 } });
+    d.send(Z + 1, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: 11, seq: 2, run: 0, kind: 'set', value: 4 } });
     expect(d.state.vars.values['v-answered']).toBe(true);
   });
 
@@ -377,11 +378,11 @@ describe('notification and clock', () => {
     expect(d.state.screen.id).toBe('s-call');
   });
 
-  it('keeps sequence numbers across a restart so other devices do not drop new writes', () => {
+  it('keeps sequence numbers across a reset so other devices do not drop new writes', () => {
     const d = new Driver(phone());
     d.at(Z + 3 * S);
     const before = d.of('broadcastVariable').map((b) => b.op);
-    d.send(Z + 4 * S, { type: 'restartTake' });
+    d.send(Z + 4 * S, { type: 'clock', command: { kind: 'reset', run: 1 } });
     d.at(Z + 4 * S + Z + 3 * S);
     const after = d.of('broadcastVariable').map((b) => b.op).slice(before.length);
     expect(after.length).toBeGreaterThan(0);
@@ -395,14 +396,41 @@ describe('notification and clock', () => {
     }
   });
 
-  it('restarts the take from its initial state', () => {
+  it('a full reset goes back to the initial state of the take, with the new run', () => {
     const d = new Driver(phone());
     d.at(Z + 23 * S);
-    d.send(Z + 24 * S, { type: 'restartTake' });
+    d.send(Z + 24 * S, { type: 'clock', command: { kind: 'reset', run: 1 } });
     expect(d.state.screen.id).toBe('s-lock');
     expect(d.state.vars.values['v-count']).toBe(0);
     expect(d.state.notification).toBeNull();
     expect(d.state.history).toEqual([]);
+    expect(d.state.run).toBe(1);
+    expect(d.state.started).toBe(false);
+  });
+
+  it('a full reset can change the take', () => {
+    const d = new Driver(phone());
+    d.at(Z + 5 * S);
+    d.send(Z + 6 * S, { type: 'clock', command: { kind: 'reset', run: 1, takeId: 'take-2' } });
+    expect(d.state.takeId).toBe('take-2');
+    expect(d.state.vars.values['v-answered']).toBe(true);
+  });
+
+  it('restarting one device keeps shared variables and joins the running scene clock', () => {
+    const d = new Driver(phone());
+    d.at(Z + 30 * S);
+    expect(d.state.vars.values['system:battery']).toBe(5);
+    d.send(Z + 31 * S, { type: 'restartTake' });
+    expect(d.state.screen).toEqual({ id: 's-lock', enteredAtUs: 31 * S });
+    expect(d.state.vars.values['v-count']).toBe(1);
+    expect(d.state.vars.values['system:battery']).toBe(12);
+    expect(d.state.history).toEqual([]);
+    expect(d.state.popup).toBeNull();
+    expect(d.state.clock.running).toBe(true);
+    // Signals already past are not fired again.
+    d.at(Z + 40 * S);
+    expect(d.state.screen.id).toBe('s-lock');
+    expect(d.state.vars.values['v-count']).toBe(1);
   });
 });
 

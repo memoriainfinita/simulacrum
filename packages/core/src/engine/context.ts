@@ -23,7 +23,13 @@ export interface EngineContext {
   media: Map<string, Media>;
   variables: Map<string, VariableDef>;
   messages: Map<string, MessageDef>;
-  slateUs: number;
+  /**
+   * Time from "Iniciar" to 00:00, the same on every device of the scene so all
+   * share one 00:00: the slate length when the scene has the slate on.
+   */
+  preRollUs: number;
+  /** This device draws the slate during the pre-roll; the others show their idle screen. */
+  showsSlate: boolean;
   maxMessageDelayUs: number;
   chainLimit: number;
   notificationUs: number;
@@ -52,7 +58,8 @@ export function createContext(project: Project, sceneId: string, deviceId: strin
     media: new Map(project.media.map((m) => [m.id, m])),
     variables: new Map([...scene.variables, ...systemVariableDefs(scene.fiction)].map((d) => [d.id, d])),
     messages: new Map(scene.messages.map((m) => [m.id, m])),
-    slateUs: slate.enabled && slate.deviceIds.includes(deviceId) ? slate.durationUs : 0,
+    preRollUs: slate.enabled ? slate.durationUs : 0,
+    showsSlate: slate.enabled && slate.deviceIds.includes(deviceId),
     maxMessageDelayUs: options.maxMessageDelayUs ?? 2_000_000,
     chainLimit: options.chainLimit ?? 32,
     notificationUs: options.notificationUs ?? 5_000_000,

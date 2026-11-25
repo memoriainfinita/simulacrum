@@ -16,8 +16,12 @@ export interface Clock {
 export interface Storage {
   loadProject(projectId: string): Promise<unknown | null>;
   saveProject(projectId: string, projectJson: unknown): Promise<void>;
-  appendLog(projectId: string, takeId: string, deviceId: string, lines: string): Promise<void>;
-  readLog(projectId: string, takeId: string, deviceId: string): Promise<string | null>;
+  /**
+   * One log per attempt at a take: `run` is the run of the take (each full
+   * reset starts a new one), so recording a take again never mixes attempts.
+   */
+  appendLog(projectId: string, takeId: string, run: number, deviceId: string, lines: string): Promise<void>;
+  readLog(projectId: string, takeId: string, run: number, deviceId: string): Promise<string | null>;
   saveSnapshot(snapshot: Snapshot): Promise<void>;
   loadSnapshot(): Promise<Snapshot | null>;
 }

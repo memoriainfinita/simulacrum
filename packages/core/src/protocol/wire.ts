@@ -4,7 +4,7 @@
 // validation of what arrives.
 import * as v from 'valibot';
 import { IdSchema, MicrosSchema } from '../model/schema.ts';
-import { EnvelopeSchema, VarOpSchema } from '../log/schema.ts';
+import { ClockCommandSchema, EnvelopeSchema, VarOpSchema } from '../log/schema.ts';
 
 const int = v.pipe(v.number(), v.integer(), v.minValue(0));
 
@@ -26,18 +26,16 @@ export const WireSchema = v.variant('type', [
   v.strictObject({ type: v.literal('pushStatus'), sceneId: IdSchema, status: v.picklist(['upToDate', 'outdated', 'incompatible']) }),
   v.strictObject({ type: v.literal('activateScene'), sceneId: IdSchema }),
   // take control
-  v.strictObject({ type: v.literal('clock'), command: v.variant('kind', [
-    v.strictObject({ kind: v.literal('start'), atCentralUs: MicrosSchema }),
-    v.strictObject({ kind: v.literal('pause'), atCentralUs: MicrosSchema }),
-    v.strictObject({ kind: v.literal('reset') }),
-  ]) }),
-  v.strictObject({ type: v.literal('restartTake'), deviceId: v.nullable(IdSchema), takeId: v.nullable(IdSchema) }),
-  v.strictObject({ type: v.literal('command'), deviceId: IdSchema, commandId: IdSchema, atCentralUs: MicrosSchema }),
+  // Start, pause and full reset of the take, for every device.
+  v.strictObject({ type: v.literal('clock'), command: ClockCommandSchema }),
+  // "Reiniciar toma" on one device: it joins the running scene clock.
+  v.strictObject({ type: v.literal('restartTake'), deviceId: IdSchema }),
+  v.strictObject({ type: v.literal('command'), deviceId: IdSchema, commandId: IdSchema }),
   v.strictObject({ type: v.literal('variableOp'), op: VarOpSchema }),
   v.strictObject({ type: v.literal('message'), envelope: EnvelopeSchema }),
   // logs and supervision
-  v.strictObject({ type: v.literal('log'), takeId: IdSchema, deviceId: IdSchema, text: v.string() }),
-  v.strictObject({ type: v.literal('replica'), deviceId: IdSchema, seq: int, full: v.boolean(), changes: v.record(v.string(), v.unknown()) }),
+  v.strictObject({ type: v.literal('log'), takeId: IdSchema, run: int, deviceId: IdSchema, text: v.string() }),
+  v.strictObject({ type: v.literal('replica'), deviceId: IdSchema, seq: int, full: v.boolean(), changes: v.record(v.string(), v.unknown()), vars: v.exactOptional(v.unknown()) }),
   // succession
   v.strictObject({ type: v.literal('operators'), order: v.array(IdSchema) }),
   v.strictObject({ type: v.literal('takeover'), instanceId: IdSchema }),

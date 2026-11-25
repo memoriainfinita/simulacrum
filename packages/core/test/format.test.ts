@@ -4,7 +4,7 @@ import fixture from '../fixtures/v1/llamada-de-marta.json' with { type: 'json' }
 import { loadProject, loadSystemPack } from '../src/format/load.ts';
 import { checkChain, type Migration, type MigrationChain } from '../src/format/migrate.ts';
 import { newLog, parseLog, serializeLog } from '../src/log/inputLog.ts';
-import { structuredCloneJson } from './helpers.ts';
+import { Driver, phone, structuredCloneJson } from './helpers.ts';
 
 const doc = () => structuredCloneJson(fixture) as unknown as Record<string, unknown>;
 
@@ -61,6 +61,16 @@ describe('loadProject', () => {
     const r = loadProject(bad);
     expect(r.status === 'ok' && r.notices.map((n) => n.code)).toEqual(['messageWrongSender']);
   });
+
+  it('warns about an impossible fiction date, a slate nobody draws and a reserved variable id', () => {
+    const bad = structuredCloneJson(fixture);
+    const scene = bad.scenes[0]!;
+    scene.fiction.start = '2026-02-30T21:47:00';
+    scene.slate.deviceIds = [];
+    (scene.variables as unknown[]).push({ id: 'system:mine', name: 'mine', type: 'number', initial: 0, showInOperator: false });
+    const r = loadProject(bad);
+    expect(r.status === 'ok' && r.notices.map((n) => n.code)).toEqual(['invalidFictionDate', 'slateWithoutDevices', 'reservedId']);
+  });
 });
 
 describe('migrations', () => {
@@ -96,7 +106,7 @@ describe('migrations', () => {
   });
 
   it('migrates input logs with the project', () => {
-    const log = newLog('scene-1', 'take-1', 'dev-phone');
+    const log = newLog(new Driver(phone()).state);
     log.inputs.push({ type: 'pointer', gesture: 'click', target: { kind: 'screen' }, x: 1, y: 2, centralUs: 10 });
     const r = parseLog(serializeLog(log), chain);
     expect(r.status).toBe('ok');
@@ -113,7 +123,7 @@ describe('migrations', () => {
 
 describe('input log', () => {
   it('round-trips and leaves out advance ticks', () => {
-    const log = newLog('scene-1', null, 'dev-phone');
+    const log = newLog(new Driver(phone(), { takeId: null }).state);
     log.inputs.push({ type: 'advance', centralUs: 1 }, { type: 'key', key: 'a', ctrl: false, alt: false, shift: false, meta: false, centralUs: 2 });
     const text = serializeLog(log);
     expect(text.trim().split('\n')).toHaveLength(2);
@@ -123,7 +133,7 @@ describe('input log', () => {
 
   it('refuses a log from a later version and points at a bad line', () => {
     expect(parseLog('{"kind":"header","formatVersion":9}\n')).toEqual({ status: 'newer', version: 9 });
-    const log = serializeLog(newLog('s', null, 'd')) + '{"type":"jump","centralUs":1}\n';
+    const log = serializeLog(newLog(new Driver(phone()).state)) + '{"type":"jump","centralUs":1}\n';
     expect(parseLog(log)).toMatchObject({ status: 'invalid', line: 2 });
   });
 });

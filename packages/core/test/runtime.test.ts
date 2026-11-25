@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDeviceState } from '../src/engine/step.ts';
 import type { Effect } from '../src/engine/types.ts';
-import { parseLog, replay } from '../src/log/inputLog.ts';
+import { initialState, parseLog, replay } from '../src/log/inputLog.ts';
 import type { Snapshot } from '../src/log/snapshot.ts';
 import type { Clock, MediaOutput, Storage, Transport } from '../src/ports.ts';
 import type { Wire } from '../src/protocol/wire.ts';
@@ -51,12 +51,12 @@ class MemoryStorage implements Storage {
     return null;
   }
   async saveProject() {}
-  async appendLog(projectId: string, takeId: string, deviceId: string, lines: string) {
-    const key = `${projectId}/${takeId}/${deviceId}`;
+  async appendLog(projectId: string, takeId: string, run: number, deviceId: string, lines: string) {
+    const key = `${projectId}/${takeId}#${run}/${deviceId}`;
     this.logs.set(key, (this.logs.get(key) ?? '') + lines);
   }
-  async readLog(projectId: string, takeId: string, deviceId: string) {
-    return this.logs.get(`${projectId}/${takeId}/${deviceId}`) ?? null;
+  async readLog(projectId: string, takeId: string, run: number, deviceId: string) {
+    return this.logs.get(`${projectId}/${takeId}#${run}/${deviceId}`) ?? null;
   }
   async saveSnapshot(s: Snapshot) {
     this.snapshot = JSON.parse(JSON.stringify(s));
@@ -122,7 +122,7 @@ describe('DeviceRuntime', () => {
     r.wake();
     await r.flushLog();
 
-    const parsed = parseLog((await io.storage.readLog('p', 'take-1', 'dev-phone'))!);
+    const parsed = parseLog((await io.storage.readLog('p', 'take-1', 0, 'dev-phone'))!);
     expect(parsed.status).toBe('ok');
     if (parsed.status !== 'ok') return;
     const replayed = replay(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), [
@@ -148,12 +148,132 @@ describe('DeviceRuntime', () => {
 
     // Off for 25 s; the monotonic clock starts from zero again.
     const after = new FakeClock(0, clock.wallUs + 25 * S);
-    const resumed = DeviceRuntime.resume(ctx, io.storage.snapshot!, { ...ports(after, bus.endpoint('phone2'), io.storage) }, 'p');
+    const out = ports(after, bus.endpoint('phone2'), io.storage);
+    const resumed = DeviceRuntime.resume(ctx, io.storage.snapshot!, out, 'p');
     expect(resumed).not.toBeNull();
     // The missed-call signal (3 s + 20 s) fell in the gap.
     expect(resumed!.state.screen.id).toBe('s-lock');
     expect(resumed!.state.sounds).toHaveLength(0);
     expect(resumed!.centralNow()).toBe(29 * S);
+    // The ring that ended in the gap is not played and stopped again; the screen change is not replayed.
+    expect(out.output.effects.filter((e) => e.type === 'playSound' || e.type === 'stopSound' || e.type === 'navigate')).toEqual([]);
+  });
+
+  it('a snapshot saved while idle resumes at the right scene time', async () => {
+    const bus = new Bus();
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, bus.endpoint('phone'));
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    clock.tick(10 * S);
+    r.wake();
+    // Nothing happens for 5 s, then the snapshot is saved.
+    clock.tick(5 * S);
+    await r.saveSnapshot();
+    const before = r.centralNow();
+    const after = new FakeClock(0, clock.wallUs);
+    const resumed = DeviceRuntime.resume(ctx, io.storage.snapshot!, ports(after, bus.endpoint('phone2'), io.storage), 'p');
+    expect(resumed!.centralNow()).toBe(before);
+  });
+
+  it('puts the ringing sound back from its position when resuming', async () => {
+    const bus = new Bus();
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, bus.endpoint('phone'));
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    clock.tick(5 * S);
+    r.wake();
+    await r.saveSnapshot();
+    const out = ports(new FakeClock(0, clock.wallUs + 2 * S), bus.endpoint('phone2'), io.storage);
+    DeviceRuntime.resume(ctx, io.storage.snapshot!, out, 'p');
+    // Scene 00:00 is central 0.5 s: at central 7 s the ring started at 3 s has played 3.5 s.
+    expect(out.output.effects.filter((e) => e.type === 'playSound')).toEqual([{ type: 'playSound', key: 1, mediaId: 'm-ring', offsetUs: 3_500_000, loop: true }]);
+  });
+
+  it('a sound that started while the device was off plays from its position', async () => {
+    const bus = new Bus();
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, bus.endpoint('phone'));
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    clock.tick(2 * S);
+    r.wake();
+    await r.saveSnapshot();
+    const out = ports(new FakeClock(0, clock.wallUs + 5 * S), bus.endpoint('phone2'), io.storage);
+    const resumed = DeviceRuntime.resume(ctx, io.storage.snapshot!, out, 'p');
+    expect(resumed!.state.screen.id).toBe('s-call');
+    // Central 7 s is scene 6.5 s; the ring began at scene 3 s.
+    expect(out.output.effects.filter((e) => e.type === 'playSound')).toEqual([{ type: 'playSound', key: 1, mediaId: 'm-ring', offsetUs: 3_500_000, loop: true }]);
+    // What other devices must know still goes out.
+    expect(bus.sent.some((m) => m.type === 'variableOp')).toBe(true);
+  });
+
+  it('replays the same take after the offset is corrected backwards', async () => {
+    const bus = new Bus();
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, bus.endpoint('phone'));
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    clock.tick(4 * S);
+    r.wake();
+    // The missed call takes the phone back to the lock screen at scene 23 s.
+    clock.tick(19_500_000);
+    r.wake();
+    expect(r.state.screen.id).toBe('s-lock');
+    // A new offset measure moves central time back 0.5 s; the actor taps "accept".
+    r.setOffset(-500_000);
+    r.input({ type: 'pointer', gesture: 'tap', target: { kind: 'element', elementId: 'e-accept' }, x: 0, y: 0 });
+    await r.flushLog();
+    const parsed = parseLog((await io.storage.readLog('p', 'take-1', 0, 'dev-phone'))!);
+    if (parsed.status !== 'ok') throw new Error('log');
+    const replayed = replay(ctx, initialState(ctx, parsed.log.header), parsed.log.inputs);
+    expect(replayed.state.screen.id).toBe('s-lock');
+    expect(replayed.state).toEqual(r.state);
+  });
+
+  it('a reset to another take starts that take’s log with its own header', async () => {
+    const bus = new Bus();
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, bus.endpoint('phone'));
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    clock.tick(4 * S);
+    r.wake();
+    bus.endpoint('operator').send({ type: 'clock', command: { kind: 'reset', run: 1, takeId: 'take-2' } });
+    clock.tick(2 * S);
+    r.input({ type: 'pointerMove', x: 1, y: 1 });
+    await r.flushLog();
+    const first = parseLog((await io.storage.readLog('p', 'take-1', 0, 'dev-phone'))!);
+    const second = parseLog((await io.storage.readLog('p', 'take-2', 1, 'dev-phone'))!);
+    if (first.status !== 'ok' || second.status !== 'ok') throw new Error('logs');
+    expect(first.log.inputs.map((i) => i.type)).toEqual(['clock']);
+    expect(second.log.header).toMatchObject({ takeId: 'take-2', origin: { run: 1, centralUs: 4 * S } });
+    expect(second.log.inputs.map((i) => i.type)).toEqual(['pointerMove']);
+    const replayed = replay(ctx, initialState(ctx, second.log.header), second.log.inputs);
+    expect(replayed.state).toEqual(r.state);
+  });
+
+  it('recording the same take again opens a new log and keeps the earlier attempt', async () => {
+    const bus = new Bus();
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, bus.endpoint('phone'));
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    clock.tick(4 * S);
+    r.input({ type: 'pointerMove', x: 1, y: 1 });
+    bus.endpoint('operator').send({ type: 'clock', command: { kind: 'reset', run: 1, takeId: 'take-1' } });
+    clock.tick(2 * S);
+    r.input({ type: 'pointerMove', x: 2, y: 2 });
+    await r.flushLog();
+    const first = parseLog((await io.storage.readLog('p', 'take-1', 0, 'dev-phone'))!);
+    const second = parseLog((await io.storage.readLog('p', 'take-1', 1, 'dev-phone'))!);
+    if (first.status !== 'ok' || second.status !== 'ok') throw new Error('logs');
+    expect(first.log.inputs.map((i) => i.type)).toEqual(['pointerMove', 'clock']);
+    expect(second.log.header).toMatchObject({ takeId: 'take-1', origin: { run: 1 } });
+    expect(second.log.inputs.map((i) => i.type)).toEqual(['pointerMove']);
+    const replayed = replay(ctx, initialState(ctx, second.log.header), second.log.inputs);
+    expect(replayed.state).toEqual(r.state);
   });
 
   it('applies operator commands addressed to it and ignores the rest', () => {
@@ -166,9 +286,9 @@ describe('DeviceRuntime', () => {
     clock.tick(5 * S);
     r.wake();
     expect(r.state.screen.id).toBe('s-call');
-    operator.send({ type: 'command', deviceId: 'dev-laptop', commandId: 'cmd-hangup', atCentralUs: 5 * S });
+    operator.send({ type: 'command', deviceId: 'dev-laptop', commandId: 'cmd-hangup' });
     expect(r.state.screen.id).toBe('s-call');
-    operator.send({ type: 'command', deviceId: 'dev-phone', commandId: 'cmd-hangup', atCentralUs: 5 * S });
+    operator.send({ type: 'command', deviceId: 'dev-phone', commandId: 'cmd-hangup' });
     expect(r.state.screen.id).toBe('s-lock');
   });
 });

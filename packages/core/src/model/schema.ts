@@ -42,8 +42,15 @@ export const ConditionSchema: v.GenericSchema<Condition> = v.variant('type', [
   v.strictObject({ type: v.literal('any'), of: v.array(v.lazy(() => ConditionSchema)) }),
 ]);
 
+/**
+ * `key` is the character (KeyboardEvent.key); `code` the physical key
+ * (KeyboardEvent.code). With modifiers the character depends on the keyboard
+ * layout (Shift+2 is "@" or '"'), so a combo with modifiers and a code is
+ * matched by the code.
+ */
 export const KeyComboSchema = v.strictObject({
   key: v.string(),
+  code: v.exactOptional(v.string()),
   ctrl: v.boolean(),
   alt: v.boolean(),
   shift: v.boolean(),

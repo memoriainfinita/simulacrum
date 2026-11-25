@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Timeline of one device, derived by running the engine itself with no input:
 // what follows from time signals alone is exact (conditions included), and
-// whatever waits for the actor ends in "hasta toque".
+// whatever waits for the actor ends in "hasta toque". For a whole scene, with
+// the messages and variables the devices send each other, see scene.ts.
 import type { EngineContext } from '../engine/context.ts';
 import { createDeviceState, nextWake, step } from '../engine/step.ts';
-import type { DeviceState } from '../engine/types.ts';
+import type { DeviceState, Effect } from '../engine/types.ts';
 
 export interface ScreenSpan {
   screenId: string;
@@ -27,26 +28,68 @@ export interface Timeline {
   truncated: boolean;
 }
 
-export function deriveTimeline(ctx: EngineContext, takeId: string | null, horizonUs: number): Timeline {
-  let state: DeviceState = {
-    ...createDeviceState(ctx, { takeId, autoStart: false, centralUs: 0 }),
-    clock: { running: true, baseUs: 0, anchorUs: 0 },
-  };
-  const screens: ScreenSpan[] = [];
-  const sounds = new Map<number, SoundSpan>();
-  const open = { base: null as ScreenSpan | null, overlay: null as ScreenSpan | null };
+/** Initial state on a virtual timebase where central time equals scene time, already running. */
+export function virtualStart(ctx: EngineContext, takeId: string | null): DeviceState {
+  return { ...createDeviceState(ctx, { takeId, autoStart: false, centralUs: 0 }), clock: { running: true, baseUs: 0, anchorUs: 0 } };
+}
 
-  const openSpan = (screenId: string, overlay: boolean, at: number) => {
+/** Builds the screen and sound spans of one device from its successive steps. */
+export class TimelineBuilder {
+  private readonly screens: ScreenSpan[] = [];
+  private readonly sounds = new Map<number, SoundSpan>();
+  private readonly open = { base: null as ScreenSpan | null, overlay: null as ScreenSpan | null };
+
+  /**
+   * Each step covers one instant, `atUs` (both callers step to the next wake):
+   * a sound played in the step that is no longer playing after it started and
+   * ended at that instant (zero length, or stopped at once).
+   */
+  observe(before: DeviceState, after: DeviceState, effects: readonly Effect[], atUs: number): void {
+    if (!before.started && after.started) this.openSpan(after.screen.id, false, 0);
+    for (const e of effects) {
+      if (e.type === 'navigate') {
+        this.close(this.open.overlay, e.atUs);
+        if (e.overlay) this.openSpan(e.to, true, e.atUs);
+        else {
+          this.open.overlay = null;
+          this.close(this.open.base, e.atUs);
+          this.openSpan(e.to, false, e.atUs);
+        }
+      } else if (e.type === 'closePopup') {
+        this.close(this.open.overlay, e.atUs);
+        this.open.overlay = null;
+      }
+    }
+    const keysNow = new Set(after.sounds.map((x) => x.key));
+    for (const e of effects) {
+      if (e.type === 'playSound' && !keysNow.has(e.key) && !this.sounds.has(e.key)) this.sounds.set(e.key, { mediaId: e.mediaId, fromUs: atUs, toUs: atUs });
+    }
+    for (const sound of after.sounds) {
+      if (!this.sounds.has(sound.key)) this.sounds.set(sound.key, { mediaId: sound.mediaId, fromUs: sound.startedAtUs, toUs: null });
+    }
+    for (const [key, span] of this.sounds) if (span.toUs === null && !keysNow.has(key)) span.toUs = atUs;
+  }
+
+  finish(last: DeviceState, truncated: boolean): Timeline {
+    if (!last.started && this.screens.length === 0) this.openSpan(last.screen.id, false, 0);
+    return { screens: this.screens, sounds: [...this.sounds.values()], truncated };
+  }
+
+  private openSpan(screenId: string, overlay: boolean, at: number): void {
     const span: ScreenSpan = { screenId, overlay, fromUs: at, toUs: null };
-    screens.push(span);
-    if (overlay) open.overlay = span;
-    else open.base = span;
-  };
-  const close = (span: ScreenSpan | null, at: number) => {
-    if (span && span.toUs === null) span.toUs = at;
-  };
+    this.screens.push(span);
+    if (overlay) this.open.overlay = span;
+    else this.open.base = span;
+  }
 
-  let at = 0;
+  private close(span: ScreenSpan | null, at: number): void {
+    if (span && span.toUs === null) span.toUs = at;
+  }
+}
+
+export function deriveTimeline(ctx: EngineContext, takeId: string | null, horizonUs: number): Timeline {
+  let state = virtualStart(ctx, takeId);
+  const builder = new TimelineBuilder();
   let truncated = false;
   for (let guard = 0; guard < 100_000; guard++) {
     const wake = nextWake(ctx, state);
@@ -58,30 +101,7 @@ export function deriveTimeline(ctx: EngineContext, takeId: string | null, horizo
     const before = state;
     const r = step(ctx, state, { type: 'advance', centralUs: wake });
     state = r.state;
-    at = wake;
-    if (!before.started && state.started) openSpan(state.screen.id, false, 0);
-    for (const e of r.effects) {
-      if (e.type === 'navigate') {
-        if (e.overlay) {
-          close(open.overlay, e.atUs);
-          openSpan(e.to, true, e.atUs);
-        } else {
-          close(open.overlay, e.atUs);
-          open.overlay = null;
-          close(open.base, e.atUs);
-          openSpan(e.to, false, e.atUs);
-        }
-      } else if (e.type === 'closePopup') {
-        close(open.overlay, e.atUs);
-        open.overlay = null;
-      }
-    }
-    const keysNow = new Set(state.sounds.map((x) => x.key));
-    for (const sound of state.sounds) {
-      if (!sounds.has(sound.key)) sounds.set(sound.key, { mediaId: sound.mediaId, fromUs: sound.startedAtUs, toUs: null });
-    }
-    for (const [key, span] of sounds) if (span.toUs === null && !keysNow.has(key)) span.toUs = at;
+    builder.observe(before, state, r.effects, wake);
   }
-  if (!state.started && screens.length === 0) openSpan(state.screen.id, false, 0);
-  return { screens, sounds: [...sounds.values()], truncated };
+  return builder.finish(state, truncated);
 }

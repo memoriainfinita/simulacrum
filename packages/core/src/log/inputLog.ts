@@ -7,8 +7,9 @@ import { frameTimeUs, sceneTimeAt } from '../clock/sceneClock.ts';
 import { migrateLogLine, versionOf, type Json, type MigrationChain } from '../format/migrate.ts';
 import { ENGINE_VERSION, FORMAT_VERSION, projectChain } from '../format/versions.ts';
 import type { EngineContext } from '../engine/context.ts';
-import { step } from '../engine/step.ts';
-import type { DeviceState, Effect, EngineInput } from '../engine/types.ts';
+import { createDeviceState, step } from '../engine/step.ts';
+import type { DeviceState, Effect, EngineInput, TakeOrigin } from '../engine/types.ts';
+import { IdSchema, MicrosSchema } from '../model/schema.ts';
 import { EngineInputSchema } from './schema.ts';
 
 export interface LogHeader {
@@ -18,12 +19,18 @@ export interface LogHeader {
   sceneId: string;
   takeId: string | null;
   deviceId: string;
+  mode: 'simulation' | 'preview';
+  autoStart: boolean;
+  /** How the take began: with the inputs, enough to rebuild it exactly. */
+  origin: TakeOrigin;
 }
 
 export interface InputLog {
   header: LogHeader;
   inputs: EngineInput[];
 }
+
+const count = v.pipe(v.number(), v.integer(), v.minValue(0));
 
 const HeaderSchema = v.strictObject({
   kind: v.literal('header'),
@@ -32,10 +39,48 @@ const HeaderSchema = v.strictObject({
   sceneId: v.string(),
   takeId: v.nullable(v.string()),
   deviceId: v.string(),
+  mode: v.picklist(['simulation', 'preview']),
+  autoStart: v.boolean(),
+  origin: v.strictObject({
+    centralUs: MicrosSchema,
+    startScreenId: v.nullable(IdSchema),
+    run: count,
+    varSeq: count,
+    messageSeq: count,
+    soundSeq: count,
+  }),
 });
 
-export function newLog(sceneId: string, takeId: string | null, deviceId: string): InputLog {
-  return { header: { kind: 'header', formatVersion: FORMAT_VERSION, engineVersion: ENGINE_VERSION, sceneId, takeId, deviceId }, inputs: [] };
+/** A new log for the take the state is in, starting from the state's origin. */
+export function newLog(state: DeviceState): InputLog {
+  return {
+    header: {
+      kind: 'header',
+      formatVersion: FORMAT_VERSION,
+      engineVersion: ENGINE_VERSION,
+      sceneId: state.sceneId,
+      takeId: state.takeId,
+      deviceId: state.deviceId,
+      mode: state.mode,
+      autoStart: state.autoStart,
+      origin: { ...state.origin },
+    },
+    inputs: [],
+  };
+}
+
+/** The state the take began in, rebuilt from a log header: replay starts from here. */
+export function initialState(ctx: EngineContext, header: LogHeader): DeviceState {
+  const o = header.origin;
+  return createDeviceState(ctx, {
+    takeId: header.takeId,
+    mode: header.mode,
+    autoStart: header.autoStart,
+    centralUs: o.centralUs,
+    run: o.run,
+    ...(o.startScreenId !== null ? { startScreenId: o.startScreenId } : {}),
+    counters: { varSeq: o.varSeq, messageSeq: o.messageSeq, soundSeq: o.soundSeq },
+  });
 }
 
 /** Advance ticks carry no information and are left out. */
@@ -45,7 +90,11 @@ export function serializeLog(log: InputLog): string {
   return [log.header, ...log.inputs.filter(isRecorded)].map((x) => JSON.stringify(x)).join('\n') + '\n';
 }
 
-export type ParsedLog = { status: 'ok'; log: InputLog } | { status: 'newer'; version: number } | { status: 'invalid'; line: number; message: string };
+export type ParsedLog =
+  /** `engineDiffers`: recorded with another engine version; replay may not match the take. */
+  | { status: 'ok'; log: InputLog; engineDiffers: boolean }
+  | { status: 'newer'; version: number }
+  | { status: 'invalid'; line: number; message: string };
 
 export function parseLog(text: string, chain: MigrationChain = projectChain): ParsedLog {
   const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
@@ -70,7 +119,7 @@ export function parseLog(text: string, chain: MigrationChain = projectChain): Pa
     if (!parsed.success) return { status: 'invalid', line: i + 1, message: parsed.issues[0]?.message ?? 'entry' };
     inputs.push(parsed.output as EngineInput);
   }
-  return { status: 'ok', log: { header: header.output, inputs } };
+  return { status: 'ok', log: { header: header.output, inputs }, engineDiffers: header.output.engineVersion !== ENGINE_VERSION };
 }
 
 /** Replays every input in order. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { directionOf, fictionInstant, formatDuration, formatFictionTime } from '../src/clock/fiction.ts';
+import { directionOf, fictionInstant, fictionStart, formatDuration, formatFictionTime } from '../src/clock/fiction.ts';
 import { estimateOffset } from '../src/clock/offset.ts';
 import { frameTimeUs, inSlate, pauseClock, sceneTimeAt, startClock, stoppedClock } from '../src/clock/sceneClock.ts';
 import type { Fiction } from '../src/model/schema.ts';
@@ -42,6 +42,13 @@ describe('fiction time', () => {
     expect(new Date(fictionInstant(fiction, -1)).toISOString()).toBe('2026-03-14T23:59:30.000Z');
     expect(new Date(fictionInstant(fiction, 45_000_000)).toISOString()).toBe('2026-03-15T00:00:15.000Z');
     expect(fictionInstant({ ...fiction, mode: 'fixed' }, 45_000_000)).toBe(fictionInstant(fiction, 0));
+  });
+
+  it('keeps years below 100 as written and rejects dates that do not exist', () => {
+    expect(new Date(fictionInstant({ ...fiction, start: '0050-06-01T12:00:00' }, 0)).getUTCFullYear()).toBe(50);
+    expect(fictionStart('2026-02-30T10:00:00')).toBeNull();
+    expect(fictionStart('2026-03-14T25:00:00')).toBeNull();
+    expect(fictionStart('2028-02-29T23:59:59')).not.toBeNull();
   });
 
   it('formats with the locale of the fiction', () => {

@@ -5,16 +5,19 @@ import type { Condition, Element, TextSegment } from '../model/schema.ts';
 import { directionOf, fictionInstant, formatDuration, formatFictionDate, formatFictionTime, formatNumber } from '../clock/fiction.ts';
 import { inSlate, sceneTimeAt } from '../clock/sceneClock.ts';
 import type { EngineContext } from './context.ts';
-import type { DeviceState } from './types.ts';
+import type { DeviceState, Effect } from './types.ts';
 import { typedText } from './typing.ts';
 
 export interface FrameView {
   sceneUs: number;
-  /** Before 00:00 with the slate showing. Never part of the clean video. */
+  /** Between "Iniciar" and 00:00, common to the whole scene. */
+  preRoll: boolean;
+  /** In the pre-roll on a device that draws the slate; the others show their idle screen. Never part of the clean video. */
   slate: boolean;
   screenId: string;
   screenTimeUs: number;
   popupId: string | null;
+  popupTimeUs: number | null;
   direction: 'ltr' | 'rtl';
   locale: string;
   fiction: { instantMs: number; time: string; date: string };
@@ -30,12 +33,15 @@ export function frameView(ctx: EngineContext, s: DeviceState, centralUs: number)
   const sceneUs = sceneTimeAt(s.clock, centralUs);
   const instantMs = fictionInstant(ctx.scene.fiction, sceneUs);
   const n = s.notification;
+  const preRoll = s.mode !== 'preview' && inSlate(s.clock, centralUs, ctx.preRollUs);
   return {
     sceneUs,
-    slate: inSlate(s.clock, centralUs, ctx.slateUs),
+    preRoll,
+    slate: preRoll && ctx.showsSlate,
     screenId: s.screen.id,
     screenTimeUs: Math.max(0, sceneUs - s.screen.enteredAtUs),
     popupId: s.popup?.id ?? null,
+    popupTimeUs: s.popup ? Math.max(0, sceneUs - s.popup.enteredAtUs) : null,
     direction: directionOf(ctx.locale),
     locale: ctx.locale,
     fiction: { instantMs, time: formatFictionTime(instantMs, ctx.locale), date: formatFictionDate(instantMs, ctx.locale) },
@@ -55,9 +61,14 @@ export function frameView(ctx: EngineContext, s: DeviceState, centralUs: number)
   };
 }
 
-/** Text with markers, formatted with the fiction's locale (digits included). */
-export function renderText(ctx: EngineContext, s: DeviceState, segments: readonly TextSegment[], centralUs: number): string {
+/**
+ * Text with markers, formatted with the fiction's locale (digits included).
+ * `screenId` is the screen the text is on: in a popup, {tiempo en pantalla}
+ * counts from the popup's entry, not from the screen below.
+ */
+export function renderText(ctx: EngineContext, s: DeviceState, segments: readonly TextSegment[], centralUs: number, screenId?: string): string {
   const sceneUs = sceneTimeAt(s.clock, centralUs);
+  const enteredAtUs = s.popup && s.popup.id === screenId ? s.popup.enteredAtUs : s.screen.enteredAtUs;
   let out = '';
   for (const seg of segments) {
     if ('text' in seg) out += seg.text;
@@ -78,7 +89,7 @@ export function renderText(ctx: EngineContext, s: DeviceState, segments: readonl
           break;
         }
         case 'screenTime':
-          out += formatDuration(sceneUs - s.screen.enteredAtUs, ctx.locale);
+          out += formatDuration(sceneUs - enteredAtUs, ctx.locale);
           break;
         case 'sceneTime':
           out += formatDuration(sceneUs, ctx.locale);
@@ -147,6 +158,23 @@ export function conversationView(ctx: EngineContext, s: DeviceState, elementId: 
     typing: pending !== null && pending !== undefined && sceneUs >= pending.typingFromUs && sceneUs < pending.atUs,
     scroll: st?.scroll[elementId] ?? 0,
   };
+}
+
+/**
+ * Effects that put the output where the state is: sounds and videos from their
+ * position, theme, brightness and the notification. The runtime applies them
+ * after resuming from a snapshot or jumping to an instant, instead of the
+ * effects that led there.
+ */
+export function presentation(s: DeviceState, centralUs: number): Effect[] {
+  const sceneUs = sceneTimeAt(s.clock, centralUs);
+  const out: Effect[] = [];
+  if (s.theme !== null) out.push({ type: 'theme', theme: s.theme });
+  if (s.brightness !== 1) out.push({ type: 'brightness', level: s.brightness });
+  for (const x of s.sounds) out.push({ type: 'playSound', key: x.key, mediaId: x.mediaId, offsetUs: Math.max(0, sceneUs - x.startedAtUs), loop: x.loop });
+  for (const v of s.videos) out.push({ type: 'playVideo', elementId: v.elementId, mediaId: v.mediaId, offsetUs: Math.max(0, sceneUs - v.startedAtUs), loop: v.loop });
+  if (s.notification) out.push({ type: 'notify', atUs: s.notification.shownAtUs });
+  return out;
 }
 
 /** Playback position of sounds and videos, for drawing and for resuming. */

@@ -13,7 +13,24 @@ export type NoticeCode =
   | 'messageDropped'
   | 'variableTypeMismatch'
   | 'vibrateUnsupported'
-  | 'blockedWhileClockRunning';
+  | 'blockedWhileClockRunning'
+  /** A variable write or message from another run of the take. */
+  | 'otherRun'
+  /** "Parar" arrived after its instant: applied on arrival. */
+  | 'clockCommandLate'
+  | 'invalidValue'
+  | 'overlayStartScreen'
+  | 'mediaKindMismatch'
+  /** The rule's event does not exist on this type of device. */
+  | 'eventNotForDevice'
+  /** The fiction start is not a real date or time (2026-02-30, 25:00). */
+  | 'invalidFictionDate'
+  /** The slate is enabled but no device draws it: the pre-roll runs with only idle screens. */
+  | 'slateWithoutDevices'
+  /** A user id uses a prefix the system keeps for itself (`system:`). */
+  | 'reservedId'
+  /** The scene time passed the take's duration; the take goes on. */
+  | 'takeOverrun';
 
 export interface Notice {
   code: NoticeCode;

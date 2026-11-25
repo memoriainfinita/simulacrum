@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pure decisions of the network layer: versions, succession, assignment,
-// what each device receives, and what is blocked while the clock runs.
-import type { Project, Scene } from '../model/schema.ts';
+// what each device receives, what is blocked while the clock runs, and the
+// warning when a take runs past its duration.
+import type { Project, Scene, Take } from '../model/schema.ts';
 import { actionsOf, rulesOf } from '../model/walk.ts';
 import { notice, type Notice } from '../notice.ts';
 
@@ -91,7 +92,14 @@ export function projectForActor(project: Project, deviceId: string, sceneIds: re
       // Messages it sends or receives; the slate only for itself.
       messages: s.messages.filter((m) => m.from === deviceId || m.to === deviceId),
       slate: { ...s.slate, deviceIds: s.slate.deviceIds.filter((id) => id === deviceId) },
-      takes: s.takes.map((t) => ({ ...t, recordings: t.recordings.filter((r) => r.deviceId === deviceId) })),
+      takes: s.takes.map((t) => ({
+        ...t,
+        initial: {
+          ...t.initial,
+          startScreens: Object.fromEntries(Object.entries(t.initial.startScreens).filter(([id]) => id === deviceId)),
+        },
+        recordings: t.recordings.filter((r) => r.deviceId === deviceId),
+      })),
     }))
     .filter((s) => s.participants.length > 0);
   const device = project.devices.filter((d) => d.id === deviceId);
@@ -125,4 +133,14 @@ export function projectForActor(project: Project, deviceId: string, sceneIds: re
 /** With the clock running, nothing is sent and the active scene does not change. */
 export function guardWhileRunning(clockRunning: boolean, action: 'push' | 'activateScene'): Notice | null {
   return clockRunning ? notice('blockedWhileClockRunning', { action }) : null;
+}
+
+/**
+ * The operator is warned once the scene time passes the take's duration. The
+ * take is never cut: the scene goes on until the operator stops it. Null
+ * without a duration or before reaching it.
+ */
+export function takeOverrun(take: Pick<Take, 'id' | 'durationUs'>, sceneUs: number): Notice | null {
+  if (take.durationUs === undefined || sceneUs <= take.durationUs) return null;
+  return notice('takeOverrun', { takeId: take.id, durationUs: take.durationUs, overUs: sceneUs - take.durationUs });
 }

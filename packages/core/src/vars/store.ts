@@ -13,6 +13,8 @@ export interface VarOp {
   atUs: number;
   /** Per-device counter: makes the order total and repeated deliveries harmless. */
   seq: number;
+  /** Run of the take it was written in; another run's writes are dropped. */
+  run: number;
   kind: 'set' | 'increment';
   value: Value;
 }
@@ -66,16 +68,39 @@ export interface ApplyResult {
   duplicate: boolean;
 }
 
+/** Puts some variables back to their initial value, dropping their operations. */
+export function resetVariables(store: VarStore, ids: readonly string[]): VarStore {
+  const ops = { ...store.ops };
+  const values = { ...store.values };
+  for (const id of ids) {
+    if (!(id in store.initial)) continue;
+    ops[id] = [];
+    values[id] = store.initial[id]!;
+  }
+  return { initial: store.initial, ops, values };
+}
+
+/**
+ * The list keeps only the operations from the last `set` on: what came before
+ * it no longer counts, so it is dropped and the list stays short in a long
+ * take. A late operation older than that `set` would be overwritten by it, so
+ * it is ignored, and so is a repeated delivery of a dropped one. The value is
+ * the same as with the whole list.
+ */
 export function applyOp(store: VarStore, op: VarOp): ApplyResult {
   const list = store.ops[op.variableId];
   const initial = store.initial[op.variableId];
   if (list === undefined || initial === undefined) return { store, changed: false, duplicate: false };
   if (list.some((o) => o.deviceId === op.deviceId && o.seq === op.seq)) return { store, changed: false, duplicate: true };
+  const first = list[0];
+  if (first !== undefined && first.kind === 'set' && compareOps(op, first) < 0) return { store, changed: false, duplicate: false };
 
   const before = store.values[op.variableId]!;
   let i = list.length;
   while (i > 0 && compareOps(list[i - 1]!, op) > 0) i--;
-  const ops = [...list.slice(0, i), op, ...list.slice(i)];
+  const inserted = [...list.slice(0, i), op, ...list.slice(i)];
+  const lastSet = inserted.findLastIndex((o) => o.kind === 'set');
+  const ops = lastSet > 0 ? inserted.slice(lastSet) : inserted;
   // Appended in order: apply on top. Arrived late: recompute from the start.
   const after = i === list.length ? applyOne(before, op) : fold(initial, ops);
   return {

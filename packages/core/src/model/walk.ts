@@ -22,15 +22,22 @@ export function* rulesOf(participant: Participant): Generator<RuleSite> {
   for (const rule of participant.rules) yield { rule, level: 'device' };
 }
 
+export interface ActionSite {
+  action: Action;
+  branch: 'then' | 'else' | null;
+  /** Inside a notification's "al tocarla": runs when it is touched, on whatever screen is showing. */
+  onNotificationTap: boolean;
+}
+
 /** Every action, including the ones nested in conditionals and notification taps. */
-export function* actionsOf(actions: readonly Action[], branch: 'then' | 'else' | null = null): Generator<{ action: Action; branch: 'then' | 'else' | null }> {
+export function* actionsOf(actions: readonly Action[], branch: 'then' | 'else' | null = null, onNotificationTap = false): Generator<ActionSite> {
   for (const action of actions) {
-    yield { action, branch };
+    yield { action, branch, onNotificationTap };
     if (action.type === 'if') {
-      yield* actionsOf(action.then, 'then');
-      yield* actionsOf(action.else, 'else');
+      yield* actionsOf(action.then, 'then', onNotificationTap);
+      yield* actionsOf(action.else, 'else', onNotificationTap);
     } else if (action.type === 'notify') {
-      yield* actionsOf(action.onTap, branch);
+      yield* actionsOf(action.onTap, branch, true);
     }
   }
 }

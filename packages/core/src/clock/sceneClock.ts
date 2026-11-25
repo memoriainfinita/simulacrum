@@ -30,7 +30,11 @@ export function startClock(clock: SceneClock, atCentralUs: Micros, slateUs: Micr
   return { running: true, baseUs: clock.baseUs, anchorUs: atCentralUs + preRoll };
 }
 
-/** "Parar" pauses: Iniciar continues from the same scene time. */
+/**
+ * "Parar" pauses: Iniciar continues from the same scene time. The engine only
+ * pauses at the current instant or later, never in the past, so scene time
+ * does not go back over signals that already fired.
+ */
 export function pauseClock(clock: SceneClock, atCentralUs: Micros): SceneClock {
   if (!clock.running) return clock;
   // A pause during the slate goes back to zero, so the slate shows again.
@@ -38,7 +42,7 @@ export function pauseClock(clock: SceneClock, atCentralUs: Micros): SceneClock {
   return { running: false, baseUs: at, anchorUs: atCentralUs };
 }
 
-/** Within the pre-roll before 00:00. */
+/** Within the pre-roll before 00:00 (the slate's length, common to the scene). */
 export function inSlate(clock: SceneClock, centralUs: Micros, slateUs: Micros): boolean {
   if (!clock.running || slateUs === 0) return false;
   const t = sceneTimeAt(clock, centralUs);

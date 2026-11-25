@@ -7,6 +7,7 @@ const op = (deviceId: string, atUs: number, seq: number, kind: 'set' | 'incremen
   deviceId,
   atUs,
   seq,
+  run: 0,
   kind,
   value,
 });
@@ -45,6 +46,19 @@ describe('variables as operations', () => {
     const late = applyOp(first.store, op('b', 0, 1, 'set', 9));
     expect(late.changed).toBe(false);
     expect(late.store.values['n']).toBe(3);
+  });
+
+  it('drops what comes before the last write and still reaches the same value in any order', () => {
+    const ops = [op('a', 1, 1, 'increment', 1), op('a', 2, 2, 'set', 4), op('b', 3, 1, 'increment', 2), op('a', 4, 3, 'set', 10), op('b', 5, 2, 'increment', 1)];
+    const orders = [ops, [...ops].reverse(), [ops[3]!, ops[0]!, ops[4]!, ops[2]!, ops[1]!]];
+    for (const o of orders) {
+      const s = applyAll(createStore({ n: 0 }), o);
+      expect(s.values['n']).toBe(11);
+      expect(s.ops['n']!.map((x) => x.seq)).toEqual([3, 2]);
+    }
+    // A late repeat of a dropped operation changes nothing.
+    const s = applyAll(createStore({ n: 0 }), ops);
+    expect(applyOp(s, ops[2]!)).toMatchObject({ changed: false, store: s });
   });
 
   it('checks values against the variable type', () => {

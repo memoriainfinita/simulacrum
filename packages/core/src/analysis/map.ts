@@ -50,8 +50,6 @@ function screensOf(condition: Condition | undefined): string[] | null {
   return null;
 }
 
-const NAVIGATION = new Set(['goTo', 'back', 'closePopup']);
-
 export function flowMap(participant: Participant): FlowMap {
   const edges: MapEdge[] = [];
   const badges: Badge[] = [];
@@ -59,15 +57,18 @@ export function flowMap(participant: Participant): FlowMap {
     const { rule, level } = site;
     const elementId = site.element?.id;
     const sources = level === 'device' ? screensOf(rule.condition) ?? [ANY_SCREEN] : [site.screen!.id];
-    let navigates = false;
-    for (const { action, branch } of actionsOf(rule.actions)) {
-      if (NAVIGATION.has(action.type)) navigates = true;
+    // A rule without an arrow of its own ("volver", "cerrar popup", a
+    // notification) is a badge, so every rule is visible on the map.
+    let hasEdge = false;
+    for (const { action, branch, onNotificationTap } of actionsOf(rule.actions)) {
       if (action.type !== 'goTo') continue;
-      for (const from of sources) {
+      // The notification is touched on whatever screen is showing by then.
+      for (const from of onNotificationTap ? [ANY_SCREEN] : sources) {
         edges.push({ from, to: action.screenId, ruleId: rule.id, level, branch, ...(elementId !== undefined ? { elementId } : {}) });
       }
+      if (!onNotificationTap) hasEdge = true;
     }
-    if (!navigates) {
+    if (!hasEdge) {
       badges.push({
         screenId: level === 'device' ? null : site.screen!.id,
         ruleId: rule.id,

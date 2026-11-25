@@ -57,6 +57,19 @@ export interface TimeCursor {
   fired: string[];
 }
 
+/**
+ * How the take began on this device, for the log header: with it and the
+ * logged inputs, the take replays exactly. A full reset starts a new origin.
+ */
+export interface TakeOrigin {
+  centralUs: number;
+  startScreenId: string | null;
+  run: number;
+  varSeq: number;
+  messageSeq: number;
+  soundSeq: number;
+}
+
 export interface DeviceState {
   engineVersion: number;
   sceneId: string;
@@ -64,9 +77,17 @@ export interface DeviceState {
   takeId: string | null;
   mode: 'simulation' | 'preview';
   autoStart: boolean;
+  /**
+   * Run of the take, set by the operator on each full reset. Variable writes
+   * and messages carry it; those of another run are dropped.
+   */
+  run: number;
+  origin: TakeOrigin;
   /** Last central-time instant processed. */
   centralUs: number;
   clock: SceneClock;
+  /** "Parar" scheduled at a central instant in the future. */
+  pauseAtCentralUs: number | null;
   cursor: TimeCursor;
   /** The take has reached 00:00 and shown its first screen. */
   started: boolean;
@@ -79,6 +100,8 @@ export interface DeviceState {
   varSeq: number;
   messageSeq: number;
   receivedMessages: string[];
+  /** Envelopes already applied, as "from:seq": a repeated delivery is ignored. */
+  seenEnvelopes: string[];
   sounds: PlayingSound[];
   soundSeq: number;
   videos: PlayingVideo[];
@@ -111,12 +134,16 @@ export interface MessageEnvelope {
   /** Central-time instant of sending. */
   sentAtUs: number;
   seq: number;
+  /** Run of the take it was sent in. */
+  run: number;
 }
 
 export type ClockCommand =
   | { kind: 'start'; atCentralUs: number }
+  /** Like start, a pause is scheduled a little ahead so every device stops at the same scene time. */
   | { kind: 'pause'; atCentralUs: number }
-  | { kind: 'reset' };
+  /** Full reset of the take on every device: new run, optionally another take. */
+  | { kind: 'reset'; run: number; takeId?: string | null };
 
 export type InputBody =
   | { type: 'advance' }
@@ -125,12 +152,13 @@ export type InputBody =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right'; target: PointerTarget; x: number; y: number }
   | { type: 'wheel'; direction: 'up' | 'down'; target: PointerTarget; x: number; y: number }
   | { type: 'scroll'; elementId: string; offset: number }
-  | { type: 'key'; key: string; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }
+  | { type: 'key'; key: string; code?: string; ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }
   | { type: 'back' }
   | { type: 'command'; commandId: string }
   | { type: 'message'; envelope: MessageEnvelope }
   | { type: 'variableOp'; op: VarOp }
   | { type: 'clock'; command: ClockCommand }
+  /** This device only: its flow starts again and joins the running scene clock. */
   | { type: 'restartTake' };
 
 export type EngineInput = InputBody & {

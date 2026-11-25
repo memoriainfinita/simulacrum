@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { seek } from '../src/engine/seek.ts';
 import { createDeviceState, step } from '../src/engine/step.ts';
 import type { DeviceState, EngineInput } from '../src/engine/types.ts';
-import { newLog, parseLog, replay, replayFrames, serializeLog } from '../src/log/inputLog.ts';
+import { initialState, newLog, parseLog, replay, replayFrames, serializeLog } from '../src/log/inputLog.ts';
 import { resumeSnapshot, takeSnapshot } from '../src/log/snapshot.ts';
 import { Driver, phone, S } from './helpers.ts';
 
@@ -20,8 +20,8 @@ function recordTake(): Driver {
   d.tap(Z + 7 * S + 1, 'e-conv');
   for (let i = 0; i < 9; i++) d.key(Z + 8 * S + i * 120_000, 'k');
   d.key(Z + 10 * S, 'Enter');
-  d.send(Z + 11 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 11 * S - 4000, seq: 1 } });
-  d.send(Z + 12 * S, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: Z + 12 * S - 3000, seq: 1, kind: 'increment', value: 5 } });
+  d.send(Z + 11 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 11 * S - 4000, seq: 1, run: 0 } });
+  d.send(Z + 12 * S, { type: 'variableOp', op: { variableId: 'v-count', deviceId: 'dev-laptop', atUs: Z + 12 * S - 3000, seq: 1, run: 0, kind: 'increment', value: 5 } });
   d.send(Z + 13 * S, { type: 'scroll', elementId: 'e-conv', offset: 300 });
   d.at(Z + 40 * S);
   return d;
@@ -43,12 +43,14 @@ describe('determinism', () => {
 
   it('replays through the text log', () => {
     const d = recordTake();
-    const log = newLog('scene-1', 'take-1', 'dev-phone');
+    const log = newLog(createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }));
     log.inputs = recorded(d);
     const parsed = parseLog(serializeLog(log));
     expect(parsed.status).toBe('ok');
     if (parsed.status !== 'ok') return;
-    const init = createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: true });
+    expect(parsed.engineDiffers).toBe(false);
+    // The header alone rebuilds the state the take began in.
+    const init = initialState(d.ctx, parsed.log.header);
     const r = replay(d.ctx, init, [...parsed.log.inputs, { type: 'advance', centralUs: Z + 40 * S }]);
     expect(r.state).toEqual(d.state);
   });
@@ -77,7 +79,7 @@ describe('determinism', () => {
     const cut = inputs.findIndex((i) => i.centralUs >= Z + 9 * S);
     const first = replay(d.ctx, init, inputs.slice(0, cut));
     // Saved at wall 1 000 s; the phone reboots and opens 3 s later in wall time.
-    const snap = JSON.parse(JSON.stringify(takeSnapshot(first.state, 1_000 * S)));
+    const snap = JSON.parse(JSON.stringify(takeSnapshot(first.state, 1_000 * S, first.state.centralUs)));
     const resumed = resumeSnapshot(snap, 1_003 * S);
     expect(resumed.status).toBe('ok');
     if (resumed.status !== 'ok') return;
@@ -89,7 +91,7 @@ describe('determinism', () => {
   it('keeps playing sounds in the snapshot with their position', () => {
     const d = new Driver(phone());
     d.at(Z + 4 * S);
-    const snap = takeSnapshot(d.state, 0);
+    const snap = takeSnapshot(d.state, 0, d.state.centralUs);
     expect(snap.state.sounds).toEqual([{ key: 1, mediaId: 'm-ring', startedAtUs: 3 * S, loop: true }]);
   });
 

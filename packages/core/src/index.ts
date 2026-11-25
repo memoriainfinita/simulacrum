@@ -24,6 +24,7 @@ export * from './log/inputLog.ts';
 export * from './log/snapshot.ts';
 export * from './analysis/map.ts';
 export * from './analysis/timeline.ts';
+export * from './analysis/scene.ts';
 export * from './analysis/conversation.ts';
 export * from './protocol/wire.ts';
 export * from './protocol/control.ts';

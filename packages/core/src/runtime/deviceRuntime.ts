@@ -4,7 +4,8 @@
 import type { EngineContext } from '../engine/context.ts';
 import { nextWake, step } from '../engine/step.ts';
 import type { DeviceState, Effect, EngineInput, InputBody } from '../engine/types.ts';
-import { isRecorded, newLog } from '../log/inputLog.ts';
+import { presentation } from '../engine/view.ts';
+import { isRecorded, newLog, type LogHeader } from '../log/inputLog.ts';
 import { resumeSnapshot, takeSnapshot, type Snapshot } from '../log/snapshot.ts';
 import type { Clock, MediaOutput, Storage, Transport } from '../ports.ts';
 import type { Wire } from '../protocol/wire.ts';
@@ -22,28 +23,42 @@ export interface RuntimeOptions {
   offsetUs: number;
 }
 
+/** Log of one attempt at a take on this device: lines wait here until flushLog() writes them. */
+interface TakeLog {
+  takeId: string;
+  run: number;
+  header: LogHeader;
+  headerWritten: boolean;
+  pending: string[];
+}
+
 export class DeviceRuntime {
-  private pendingLog: string[] = [];
-  private logStarted = false;
+  private readonly logs = new Map<string, TakeLog>();
   private readonly unsubscribe: () => void;
 
+  /** `headerWritten`: the log of the current take already exists (resuming). */
   constructor(
     readonly ctx: EngineContext,
     private current: DeviceState,
     private readonly ports: RuntimePorts,
     private options: RuntimeOptions,
+    headerWritten = false,
   ) {
+    this.openLog(current, headerWritten);
     this.unsubscribe = ports.transport.onReceive((m) => this.receive(m));
   }
 
-  /** Reopens after a close: the instant comes from the wall clock, then the new monotonic clock is mapped onto it. */
+  /**
+   * Reopens after a close: the instant comes from the wall clock, then the new
+   * monotonic clock is mapped onto it. The engine first catches up with what
+   * fell due while it was off; then sounds, videos, theme, brightness and the
+   * notification are put where the state is now.
+   */
   static resume(ctx: EngineContext, snapshot: Snapshot, ports: RuntimePorts, projectId: string): DeviceRuntime | null {
     const r = resumeSnapshot(snapshot, ports.clock.wall());
     if (r.status !== 'ok') return null;
-    const runtime = new DeviceRuntime(ctx, r.state, ports, { projectId, offsetUs: r.centralNowUs - ports.clock.monotonic() });
-    // The log of this take already has its header.
-    runtime.logStarted = true;
-    runtime.wake();
+    const runtime = new DeviceRuntime(ctx, r.state, ports, { projectId, offsetUs: r.centralNowUs - ports.clock.monotonic() }, true);
+    runtime.catchUp();
     return runtime;
   }
 
@@ -60,12 +75,12 @@ export class DeviceRuntime {
   }
 
   input(body: InputBody): Effect[] {
-    return this.run({ ...body, centralUs: this.centralNow() } as EngineInput);
+    return this.run({ ...body, centralUs: this.stamp() } as EngineInput);
   }
 
   /** Called by the host when nextWakeMonotonic() is due. */
   wake(): Effect[] {
-    return this.run({ type: 'advance', centralUs: this.centralNow() });
+    return this.run({ type: 'advance', centralUs: this.stamp() });
   }
 
   /** Local monotonic instant of the next scheduled thing, or null. */
@@ -91,42 +106,71 @@ export class DeviceRuntime {
         this.input({ type: 'clock', command: message.command });
         break;
       case 'restartTake':
-        if (message.deviceId === null || message.deviceId === me) this.input({ type: 'restartTake' });
+        if (message.deviceId === me) this.input({ type: 'restartTake' });
         break;
       default:
         break;
     }
   }
 
-  /** Writes the inputs recorded since the last call to the take's log. */
+  /** Writes the inputs recorded since the last call to each take's log. */
   async flushLog(): Promise<void> {
-    const s = this.current;
-    if (s.takeId === null) {
-      this.pendingLog = [];
-      return;
+    for (const log of this.logs.values()) {
+      const lines: string[] = [];
+      if (!log.headerWritten) {
+        lines.push(JSON.stringify(log.header));
+        log.headerWritten = true;
+      }
+      lines.push(...log.pending);
+      log.pending = [];
+      if (lines.length) await this.ports.storage.appendLog(this.options.projectId, log.takeId, log.run, this.current.deviceId, lines.join('\n') + '\n');
     }
-    const lines: string[] = [];
-    if (!this.logStarted) {
-      lines.push(JSON.stringify(newLog(s.sceneId, s.takeId, s.deviceId).header));
-      this.logStarted = true;
-    }
-    lines.push(...this.pendingLog);
-    this.pendingLog = [];
-    if (lines.length) await this.ports.storage.appendLog(this.options.projectId, s.takeId, s.deviceId, lines.join('\n') + '\n');
   }
 
   async saveSnapshot(): Promise<void> {
-    await this.ports.storage.saveSnapshot(takeSnapshot(this.current, this.ports.clock.wall()));
+    await this.ports.storage.saveSnapshot(takeSnapshot(this.current, this.ports.clock.wall(), this.centralNow()));
   }
 
   dispose(): void {
     this.unsubscribe();
   }
 
+  /**
+   * The engine never goes back in time: an input stamped earlier than what it
+   * already processed (the offset was corrected backwards) is taken at that
+   * instant. The log records the instant the engine used, so replay matches.
+   */
+  private stamp(): number {
+    return Math.max(this.centralNow(), this.current.centralUs);
+  }
+
+  /**
+   * After resuming: what happened during the gap is not played out (a sound
+   * that ended, a screen already left); only what other devices must know and
+   * the notices go out, then the output is set from the state reached.
+   */
+  private catchUp(): void {
+    const r = step(this.ctx, this.current, { type: 'advance', centralUs: this.stamp() });
+    this.current = r.state;
+    for (const effect of r.effects) {
+      if (effect.type === 'sendMessage' || effect.type === 'broadcastVariable' || effect.type === 'notice') this.apply(effect);
+    }
+    for (const effect of presentation(this.current, this.centralNow())) this.ports.output.apply(effect);
+  }
+
+  private openLog(state: DeviceState, headerWritten: boolean): void {
+    const key = logKey(state);
+    if (state.takeId === null || key === null || this.logs.has(key)) return;
+    this.logs.set(key, { takeId: state.takeId, run: state.run, header: newLog(state).header, headerWritten, pending: [] });
+  }
+
   private run(input: EngineInput): Effect[] {
+    const before = logKey(this.current);
     const r = step(this.ctx, this.current, input);
     this.current = r.state;
-    if (isRecorded(input) && this.current.takeId !== null) this.pendingLog.push(JSON.stringify(input));
+    // The input belongs to the attempt it happened in, also a reset that starts another.
+    if (isRecorded(input) && before !== null) this.logs.get(before)?.pending.push(JSON.stringify(input));
+    if (logKey(this.current) !== before) this.openLog(this.current, false);
     for (const effect of r.effects) this.apply(effect);
     return r.effects;
   }
@@ -136,4 +180,9 @@ export class DeviceRuntime {
     else if (effect.type === 'broadcastVariable') this.ports.transport.send({ type: 'variableOp', op: effect.op });
     else this.ports.output.apply(effect);
   }
+}
+
+/** One log per take and run: a full reset starts another attempt with its own log. */
+function logKey(state: DeviceState): string | null {
+  return state.takeId === null ? null : `${state.takeId}#${state.run}`;
 }

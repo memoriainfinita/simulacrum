@@ -16,3 +16,6 @@ spikes/results/**/*.flac
 spikes/results/**/*.m4a
 spikes/results/**/*.wav
 .backups/
+
+# App build output
+packages/app/dist/

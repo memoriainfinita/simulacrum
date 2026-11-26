@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Browser test of the actor runtime on the built-in example, in Chrome and
+// Firefox, silent. Needs the dev server (pnpm --dir packages/app dev).
+//   node packages/app/e2e/actor.e2e.mjs [chrome|firefox ...]
+// FIREFOX_PATH overrides the Firefox executable (Playwright's own build).
+import { chromium, firefox } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
+
+function firefoxPath() {
+  if (process.env.FIREFOX_PATH) return process.env.FIREFOX_PATH;
+  const root = join(process.env.LOCALAPPDATA ?? '', 'ms-playwright');
+  if (!existsSync(root)) return undefined;
+  const dir = readdirSync(root).filter((d) => d.startsWith('firefox-')).sort().pop();
+  return dir ? join(root, dir, 'firefox', 'firefox.exe') : undefined;
+}
+
+const BROWSERS = {
+  chrome: () => chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }),
+  firefox: () => firefox.launch({ executablePath: firefoxPath(), firefoxUserPrefs: { 'media.volume_scale': '0.0' } }),
+};
+
+const screenId = (page) => page.evaluate(() => globalThis.simHost.state.screen.id);
+const waitScreen = (page, id) => page.waitForFunction((id) => globalThis.simHost?.state.screen.id === id && document.querySelector(`[data-screen="${id}"]`) !== null, id, { timeout: 8000 });
+
+/** The composer's text reaches this length (the drawing follows the input within a frame). */
+async function composerLength(page, n) {
+  try {
+    await page.waitForFunction((n) => document.querySelector('[data-composer]')?.textContent?.length === n, n, { timeout: 3000 });
+  } catch {
+    const s = await page.evaluate(() => ({ text: document.querySelector('[data-composer]')?.textContent, focus: globalThis.simHost.state.focus, typed: globalThis.simHost.state.screenStates }));
+    assert.fail(`composer should have ${n} letters: ${JSON.stringify(s)}`);
+  }
+}
+
+async function run(name) {
+  const browser = await BROWSERS[name]();
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  const step = (label) => console.log(`  ${name}: ${label}`);
+  try {
+    await page.goto(`${BASE}?mute`);
+    // Slate first (0.5 s), then the first screen of the take.
+    await waitScreen(page, 's-call');
+    // The call is the pack's component, placed by the author and filled from the flow.
+    await page.getByRole('group', { name: /Marta, Llamada entrante/ }).waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-role="call"] img')?.naturalWidth > 0, null, { timeout: 5000 });
+    step('slate, then the call screen with the call component and its photo');
+
+    // Accessible controls: the button has its label as name.
+    const accept = page.getByRole('button', { name: 'Aceptar' });
+    await accept.click();
+    await waitScreen(page, 's-chat');
+    step('tap on Aceptar goes to the chat');
+
+    // Marta's message arrives 1 s after entering (with 0.5 s of "typing…"); only then is there a reply to type.
+    await page.getByRole('log').getByText(/D.nde est.s/).waitFor({ timeout: 5000 });
+    // Focus the conversation: the emulated keyboard appears; typing follows the script.
+    await page.locator('[data-composer]').click();
+    await page.locator('[data-system="keyboard"]').waitFor();
+    await page.keyboard.press('x');
+    await page.keyboard.press('y');
+    await page.locator('[data-key="1:0"]').click();
+    await composerLength(page, 3);
+    await page.getByRole('button', { name: 'borrar' }).click(); // the keys are buttons with names
+    await composerLength(page, 2);
+    step('scripted typing from the hardware and the emulated keyboard, delete');
+
+    // System Back stays in the page and goes back in the flow.
+    await page.evaluate(() => history.back());
+    await waitScreen(page, 's-call');
+    assert.ok(page.url().startsWith(BASE));
+    step('Back goes to the previous screen, the page stays');
+
+    // Hidden gesture: hold the top-right corner for 2 s.
+    // Full screen may have changed the window (Firefox headless goes to 1366x768): find the device's corner.
+    const box = await page.locator('[data-device]').boundingBox();
+    await page.evaluate(() => {
+      const h = globalThis.simHost;
+      const original = h.input.bind(h);
+      globalThis.simSent = [];
+      h.input = (b) => (globalThis.simSent.push(`${b.type}:${b.gesture ?? ''}`), original(b));
+    });
+    await page.mouse.move(box.x + box.width - 8, box.y + 8);
+    await page.mouse.down();
+    await page.waitForTimeout(2300);
+    await page.mouse.up();
+    const menu = page.getByRole('dialog');
+    await menu.waitFor();
+    assert.ok(!(await page.evaluate(() => globalThis.simSent)).includes('pointer:longPress'), 'holding the corner sends no longPress');
+    // While the menu is open, touches do not reach the flow.
+    const before = await screenId(page);
+    await page.getByRole('button', { name: /Reiniciar toma|Restart take/ }).click();
+    await menu.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => globalThis.simHost.state.started && globalThis.simHost.state.history.length === 0, null, { timeout: 8000 });
+    step(`hidden gesture opens the menu; restart take (from ${before})`);
+
+    // Undefined tap on the screen background gives the flash (this device's setting).
+    const b2 = await page.locator('[data-device]').boundingBox();
+    await page.mouse.click(b2.x + b2.width * 0.15, b2.y + b2.height * 0.7);
+    await page.waitForFunction(() => globalThis.simHost.flash.value !== null, null, { timeout: 3000 });
+    // The flash fades out in 300 ms.
+    await page.waitForFunction(() => ![...document.querySelectorAll('[aria-hidden="true"]')].some((e) => e.style.borderRadius === '50%'), null, { timeout: 2000 });
+    step('undefined tap answers with the flash, which fades');
+
+    assert.deepEqual(errors, [], 'no page errors');
+    console.log(`${name}: phone ok`);
+  } finally {
+    await browser.close();
+  }
+  await runPc(name);
+}
+
+/** The example's laptop: mouse, hover, drawn cursor, keys held for the hidden gesture. */
+async function runPc(name) {
+  const browser = await BROWSERS[name]();
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const step = (label) => console.log(`  ${name} pc: ${label}`);
+  try {
+    await page.goto(`${BASE}?device=dev-laptop&mute`);
+    await waitScreen(page, 's-desk');
+    const at = async (x, y) => {
+      const b = await page.locator('[data-device]').boundingBox();
+      return { x: b.x + (x / 1920) * b.width, y: b.y + (y / 1080) * b.height };
+    };
+    // e-send is at 800,500 (200 x 60) in the laptop's 1920 x 1080.
+    let p = await at(900, 530);
+    await page.mouse.move(p.x - 200, p.y - 200);
+    await page.mouse.move(p.x, p.y, { steps: 4 });
+    await page.waitForFunction(() => globalThis.simHost.state.hover === 'e-send', null, { timeout: 3000 });
+    await page.locator('[data-cursor="hand"]').waitFor();
+    step('hover over Enviar, drawn cursor is the hand');
+
+    const sent = await page.evaluate(() => globalThis.simHost.state.messageSeq);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForFunction((n) => globalThis.simHost.state.messageSeq > n, sent, { timeout: 3000 });
+    step('click on Enviar sends the message');
+
+    p = await at(300, 300);
+    await page.mouse.move(p.x, p.y);
+    await page.locator('[data-cursor="arrow"]').waitFor();
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    await page.mouse.wheel(0, 120);
+    step('arrow cursor off the button, right click and wheel');
+
+    await page.keyboard.down('Control');
+    await page.keyboard.down('Alt');
+    await page.keyboard.down('Shift');
+    await page.waitForTimeout(2300);
+    await page.getByRole('dialog').waitFor({ timeout: 2000 });
+    await page.keyboard.up('Shift');
+    await page.keyboard.up('Alt');
+    await page.keyboard.up('Control');
+    await page.getByRole('button', { name: /Volver|Back/ }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    step('Ctrl+Alt+Shift held 2 s opens the menu');
+
+    assert.deepEqual(errors, [], 'no page errors');
+    console.log(`${name}: pc ok`);
+  } finally {
+    await browser.close();
+  }
+}
+
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(BROWSERS);
+let failed = false;
+for (const n of names) {
+  try {
+    await run(n);
+  } catch (e) {
+    failed = true;
+    console.error(`${n}: FAILED\n`, e);
+  }
+}
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,27 @@
+{
+  "name": "@simulacrum/app",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "simulacrum PWA: editor, operator, actor and export modes",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "node e2e/actor.e2e.mjs",
+    "media": "python -I scripts/example_media.py"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "@simulacrum/core": "workspace:*",
+    "preact": "11.1.1"
+  },
+  "devDependencies": {
+    "playwright-core": "1.64.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}

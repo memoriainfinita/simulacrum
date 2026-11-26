@@ -1,13 +1,13 @@
 ---
 created: 2026-11-04
-last_updated: 2026-11-25
+last_updated: 2026-11-26
 ---
 
 # simulacrum — state
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: la capa de dock y el runtime del dispositivo.
+Siguiente paso: decidir cómo evitar que el primer Atrás saque al actor de pantalla completa (ver TODO); después, la capa de dock (orden decidido por mykl el 2026-11-26).
 
 ## Project
 
@@ -18,14 +18,23 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Draft creado el 2026-11-04
 - Núcleo sin interfaz en `packages/core/` (2026-11-25), con el diseño aprobado por mykl ese día:
   - Contenido: modelo y validación (valibot), migraciones, reloj de escena, desfase con el central, hora de la ficción, variables como operaciones, motor de flujo (reductor puro con `step`, `nextWake` y `seek`), registro de entradas JSONL, instantánea para reanudar, análisis (mapa, línea de tiempo, Conversación) y lógica del protocolo.
-  - Tests: 138 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`. `DeviceRuntime` conecta el motor con los puertos.
+  - Tests: 140 en Vitest, con la escena de ejemplo `fixtures/v1/llamada-de-marta.json`. `DeviceRuntime` conecta el motor con los puertos.
   - Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que mykl aceptó ese día (reinicio por dispositivo que se suma al reloj, número de ejecución de la toma, "Parar" con instante futuro, entradas ignoradas antes de 00:00, foco que se queda con todas las teclas, 00:00 común a la escena con la claqueta, un registro por intento de toma, tecla física con modificadores, compactación de variables). Commiteado el 2026-11-25. Detalle en `docs/nucleo.md`.
   - Duración de la toma: al pasarla se avisa al operador, sin cortar (decidido por mykl el 2026-11-25).
   - Edición (`edit/`, 2026-11-25, diseño aprobado por mykl): transacción con parches e inversos, historial de sesión con gestos, papelera con planificación de restauración, `usages`, y huella del flujo en el registro para avisar si se exporta una toma con el flujo cambiado. Commiteado el 2026-11-25.
   - Diseño y decisiones de implementación, confirmadas por mykl el 2026-11-25: `docs/nucleo.md`.
   - Comandos: `pnpm test` y `pnpm typecheck` desde la raíz.
+- Runtime del dispositivo (modo actor) en `packages/app/` (2026-11-26, diseño aprobado por mykl ese día; sin commit):
+  - Puertos del navegador (reloj, BroadcastChannel, IndexedDB, OPFS), `ActorHost` (despierta el motor, dibuja desde el estado, sonidos reconciliados, guarda cada 2 s y al ocultarse), escenario con encaje y bandas, los nueve elementos, marcas de texto, transiciones contra el reloj de escena, ventana superpuesta, notificación, barra de estado, navegación, teclado emulado (la pantalla sube sobre él), claqueta, pantalla de reposo, capa de brillo y cursor dibujado en PC.
+  - Entrada: toque, doble toque (300 ms, el segundo toque sustituye al toque), pulsación larga (500 ms), deslizar (24 px), arrastre que desplaza listas y Conversación, clic, doble clic, clic derecho, rueda y hover en PC, teclas con `code`, trampa de Atrás y gesto oculto (esquina o teclas) con menú "Reiniciar toma" y "Salir".
+  - Servicios: pantalla completa, Wake Lock, orientación y, en PC, Keyboard Lock, pedidos en el primer toque y de nuevo si el sistema los quita. `?mute` deja todo en silencio.
+  - Formato de componentes del paquete de sistema en el núcleo (árbol de partes con tokens, estados y huecos). Elemento "componente del sistema" para colocar en una pantalla llamada, bloqueo, diálogo, etc.; el ejemplo lo usa en la llamada. Un paquete puede traer los colores del otro tema; si falta el rol o el tema, aviso `componentMissing` o `themeUnavailable`, que viaja al operador con el mensaje `notice`. La pulsación larga que empieza en la esquina del gesto oculto no llega al flujo. Decisiones del 2026-11-26 en `docs/captura-2026-11-26.md`.
+  - "Móvil oscuro" integrado (barra de estado, navegación, notificación, teclado, llamada y bloqueo), aprobado por mykl el 2026-11-26; muestrario en `packages/app/gallery.html`, captura en `docs/movil-oscuro-muestra.jpg`.
+  - Medios del ejemplo generados por `packages/app/scripts/example_media.py` (ffmpeg y Pillow, sin material ajeno): `pnpm --dir packages/app media`.
+  - Probado en el Xiaomi el 2026-11-26 (Chrome, por cable con `adb reverse`, toques de adb): claqueta, llamada con su componente y foto, tono, Aceptar, chat, teclado emulado con escritura guionizada y la pantalla subiendo sobre él, envío, Atrás, gesto oculto en la esquina (sin pulsación larga al flujo) y "Reiniciar toma"; pantalla completa, orientación fija y Wake Lock concedidos. Arreglos que salieron: en Android el toque del dedo solo cuenta como gesto del usuario al soltar (`pointerup`), y el destello del toque sin definir no se borraba. Vite escucha en `127.0.0.1` para que `adb reverse` llegue por IPv4.
+  - Pruebas: 16 en Vitest (paquete, tokens, temas, gestos con reloj falso, encaje, teclado) y `pnpm --dir packages/app e2e` con el servidor de desarrollo levantado, en Chrome y Firefox, en silencio: el móvil (claqueta, toque, escritura, Atrás, gesto oculto, toque sin definir) y el portátil (hover, cursor dibujado, clic, clic derecho, rueda, teclas del gesto oculto). El host no tiene test unitario con reloj falso: lo cubre el e2e. Firefox es el build 1543 de Playwright con playwright-core 1.64.1, que espera el 1555: funciona, sin garantía.
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
-- Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` y `captura-2026-11-25.md` (llevada al spec el 2026-11-25); `captura-2026-11-04.md` se conserva
+- Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva
 - Modelo del núcleo decidido el 2026-11-08: proyecto con varias escenas, reglas (evento + condición + acciones) como único concepto de lógica, pantallas normales y superpuestas, dos eventos de tiempo, reloj inyectado, `formatVersion` con migraciones; red siempre con central e intermediario de señalización. Mejoras aceptadas ese día: hora de la ficción, componente Conversación, reanudar tras un cierre, claqueta visual y escritura RTL y de Asia oriental (entran en el núcleo); hoja de escena, comprobaciones del rodaje y batería real (después). Detalle en `docs/captura-2026-11-08.md`, también la tercera revisión (móvil físico y dispositivo del proyecto, encaje en pantalla, texto dinámico, varias escenas enviadas por adelantado)
 - Nombre `simulacrum` elegido por mykl el 2026-11-04 frente a fenestra y tabula; libre en `memoriainfinita`
 - `spikes/` creada el 2026-11-04 con pnpm 11.1.1: mediabunny 1.65.1, @ffmpeg/ffmpeg 0.12.15, @ffmpeg/core 0.12.10, @ffmpeg/util 0.12.2, preact 11.1.1, @xyflow/react 12.12.1, playwright-core 1.64.1. Servidor de pruebas: `PORT=5180 node server.mjs` (el 5173 lo ocupa otro proceso); tests en `spikes/tests/`, resultados en `spikes/results/`
@@ -51,6 +60,13 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 ## TODO
 
+- [ ] Capa de color de la calibración (temperatura de color y corrección): va con la calibración (decidido el 2026-11-26)
+- [ ] "Móvil oscuro" aún no tiene diálogo ni icono de app (ni los de PC: ventana, menú, escritorio, barra de tareas)
+- [ ] Atrás en pantalla completa (Xiaomi, Chrome, 2026-11-26): el primer Atrás lo consume Chrome para salir de pantalla completa y no llega al flujo; el segundo sí. Probar la PWA instalada con `display: fullscreen`, donde Atrás debería llegar a la página
+- [ ] Al entrar en pantalla completa, Chrome de Android muestra unos segundos un aviso abajo ("para salir, arrastra desde arriba") que se come los toques en esa zona: entrar en pantalla completa en la preparación, antes de la toma
+- [ ] Probar el modo actor en Firefox de Android y con el dedo de verdad (la prueba del 2026-11-26 fue con toques de adb)
+
+- [ ] Lienzo: actualizar AE (varios intentos por toma, numerados) y el operador E y R (aviso de duración pasada) antes de construir esas pantallas (decidido el 2026-11-26)
 - [ ] Limpiar en el Chrome del móvil lo que dejaron las pruebas del 2026-11-04 (service worker de `localhost:5180/pwa/` y pestañas de prueba, 22 en total entonces); comprobar antes qué sigue ahí
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
 - [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor

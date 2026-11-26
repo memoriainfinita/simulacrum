@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Host of one device: owns the DeviceRuntime, wakes it when the engine asks,
+// draws one frame per animation frame from the state, keeps sounds in step
+// with the state, and saves the log and the snapshot.
+import { signal } from '@preact/signals';
+import {
+  createContext,
+  createDeviceState,
+  DeviceRuntime,
+  frameView,
+  mediaPositions,
+  sceneTimeAt,
+  type Clock,
+  type DeviceState,
+  type Effect,
+  type EngineContext,
+  type FrameView,
+  type InputBody,
+  type Notice,
+  type Project,
+  type Storage,
+  type Transport,
+} from '@simulacrum/core';
+import type { MediaFiles } from '../ports/mediaFiles.ts';
+import { SoundPlayer } from './sounds.ts';
+
+export interface Frame {
+  state: DeviceState;
+  view: FrameView;
+  centralUs: number;
+}
+
+/** The last navigation, kept to draw its transition against the scene clock. */
+export interface Transition {
+  from: string;
+  to: string;
+  overlay: boolean;
+  /** A popup closing: `from` is the popup going away. */
+  closing: boolean;
+  transition: Extract<Effect, { type: 'navigate' }>['transition'];
+  /** Scene time it started. */
+  atUs: number;
+}
+
+export interface HostOptions {
+  project: Project;
+  sceneId: string;
+  deviceId: string;
+  takeId: string | null;
+  /** Without operator the clock starts by itself (AH "arranque sin operador"). */
+  autoStart: boolean;
+  mode?: 'simulation' | 'preview';
+  clock: Clock;
+  transport: Transport;
+  storage: Storage;
+  files: MediaFiles;
+  /** Resume from the saved snapshot if it is of this scene and device. */
+  resume?: boolean;
+}
+
+const SAVE_EVERY_MS = 2000;
+
+export class ActorHost {
+  readonly ctx: EngineContext;
+  readonly frame;
+  readonly transition = signal<Transition | null>(null);
+  readonly flash = signal<{ x: number; y: number; atMs: number } | null>(null);
+  readonly notices = signal<Notice[]>([]);
+  readonly sounds: SoundPlayer;
+  private runtime!: DeviceRuntime;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private raf = 0;
+  private saver: ReturnType<typeof setInterval> | null = null;
+  private stopped = false;
+
+  private constructor(private readonly options: HostOptions) {
+    this.ctx = createContext(options.project, options.sceneId, options.deviceId);
+    this.sounds = new SoundPlayer(this.ctx.media, options.files);
+    this.frame = signal<Frame | null>(null);
+  }
+
+  static async start(options: HostOptions): Promise<ActorHost> {
+    const host = new ActorHost(options);
+    const ports = { clock: options.clock, transport: options.transport, storage: options.storage, output: { apply: (e: Effect) => host.apply(e) } };
+    const projectId = options.project.id;
+    let runtime: DeviceRuntime | null = null;
+    if (options.resume) {
+      const snapshot = await options.storage.loadSnapshot();
+      const s = snapshot?.state;
+      if (snapshot && s && s.sceneId === options.sceneId && s.deviceId === options.deviceId) {
+        runtime = DeviceRuntime.resume(host.ctx, snapshot, ports, projectId);
+      }
+    }
+    if (!runtime) {
+      const centralUs = options.clock.monotonic();
+      const state = createDeviceState(host.ctx, { centralUs, takeId: options.takeId, autoStart: options.autoStart, mode: options.mode ?? 'simulation' });
+      runtime = new DeviceRuntime(host.ctx, state, ports, { projectId, offsetUs: 0 });
+    }
+    host.runtime = runtime;
+    host.schedule();
+    host.loop();
+    host.saver = setInterval(() => void host.save(), SAVE_EVERY_MS);
+    addEventListener('pagehide', host.onHide);
+    document.addEventListener('visibilitychange', host.onHide);
+    return host;
+  }
+
+  get state(): DeviceState {
+    return this.runtime.state;
+  }
+
+  centralNow(): number {
+    return this.runtime.centralNow();
+  }
+
+  input(body: InputBody): void {
+    this.runtime.input(body);
+    this.schedule();
+    this.draw();
+  }
+
+  async save(): Promise<void> {
+    await this.runtime.flushLog();
+    await this.runtime.saveSnapshot();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+    if (this.saver) clearInterval(this.saver);
+    cancelAnimationFrame(this.raf);
+    removeEventListener('pagehide', this.onHide);
+    document.removeEventListener('visibilitychange', this.onHide);
+    this.sounds.stopAll();
+    this.runtime.dispose();
+  }
+
+  /** A notice for this device's panel and for the operator's. */
+  raise(notice: Notice): void {
+    this.notices.value = [...this.notices.value.slice(-49), notice];
+    this.options.transport.send({ type: 'notice', deviceId: this.options.deviceId, code: notice.code, params: notice.params });
+  }
+
+  private readonly onHide = () => {
+    if (document.visibilityState === 'hidden') void this.save();
+  };
+
+  /** One timer for the next thing the engine scheduled; inputs reschedule it. */
+  private schedule(): void {
+    if (this.stopped) return;
+    if (this.timer) clearTimeout(this.timer);
+    const at = this.runtime.nextWakeMonotonic();
+    if (at === null) return;
+    const delayMs = Math.max(0, (at - this.options.clock.monotonic()) / 1000);
+    this.timer = setTimeout(() => {
+      this.runtime.wake();
+      this.schedule();
+      // The state changed: draw now, without waiting for the next animation frame.
+      this.draw();
+    }, delayMs);
+  }
+
+  private loop = () => {
+    if (this.stopped) return;
+    this.draw();
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  private draw(): void {
+    const centralUs = this.runtime.centralNow();
+    const state = this.runtime.state;
+    const view = frameView(this.ctx, state, centralUs);
+    const playing = state.clock.running && sceneTimeAt(state.clock, centralUs) >= 0;
+    this.sounds.sync(mediaPositions(state, centralUs).sounds, playing);
+    this.frame.value = { state, view, centralUs };
+  }
+
+  private apply(effect: Effect): void {
+    switch (effect.type) {
+      case 'navigate':
+        this.transition.value = { from: effect.from, to: effect.to, overlay: effect.overlay, closing: false, transition: effect.transition, atUs: effect.atUs };
+        break;
+      case 'closePopup':
+        this.transition.value = { from: effect.screenId, to: this.runtime.state.screen.id, overlay: true, closing: true, transition: 'system', atUs: effect.atUs };
+        break;
+      case 'undefinedTap':
+        if (effect.response === 'flash') this.flash.value = { x: effect.x, y: effect.y, atMs: performance.now() };
+        else navigator.vibrate?.(60);
+        break;
+      case 'vibrate':
+        navigator.vibrate?.(effect.patternUs.map((us) => Math.round(us / 1000)));
+        break;
+      case 'notice':
+        this.raise(effect.notice);
+        break;
+      default:
+        // Sounds, videos, theme, brightness and the notification are drawn from the state each frame.
+        break;
+    }
+  }
+}

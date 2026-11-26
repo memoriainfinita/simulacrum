@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Entry point. For now only the actor mode: the device plays its flow.
+// Query: ?scene=<id>&device=<id>&take=<id>&operator (waits for the operator
+// instead of starting the clock by itself) &resume (from the saved snapshot)
+// &mute (no sound at all: tests, rehearsing on a shared machine).
+import { render } from 'preact';
+import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
+import example from '../../core/fixtures/v1/llamada-de-marta.json';
+import { ActorHost } from './actor/host.ts';
+import { ActorApp } from './actor/ActorApp.tsx';
+import { browserClock } from './ports/clock.ts';
+import { httpMediaFiles } from './ports/mediaFiles.ts';
+import { browserStorage } from './ports/storage.ts';
+import { broadcastTransport } from './ports/transport.ts';
+import { builtinPack } from './system/packs.ts';
+import { t } from './i18n.ts';
+import { DeviceServices } from './actor/deviceServices.ts';
+
+const root = document.getElementById('app')!;
+
+function packFor(project: Project, systemId: string): SystemPack | null {
+  const ref = project.systems.find((s) => s.id === systemId);
+  const r = ref ? builtinPack(ref.path) : null;
+  return r?.status === 'ok' ? r.value : null;
+}
+
+async function main() {
+  const loaded = loadProject(example);
+  if (loaded.status !== 'ok') {
+    render(<pre style={{ color: '#fff' }}>{JSON.stringify(loaded, null, 2)}</pre>, root);
+    return;
+  }
+  const project = loaded.value;
+  const q = new URLSearchParams(location.search);
+  const scene = project.scenes.find((s) => s.id === q.get('scene')) ?? project.scenes[0]!;
+  const participant = scene.participants.find((p) => p.deviceId === q.get('device')) ?? scene.participants[0]!;
+  const device = project.devices.find((d) => d.id === participant.deviceId)!;
+  const take = scene.takes.find((t) => t.id === q.get('take')) ?? scene.takes[0] ?? null;
+  const files = httpMediaFiles(new URL('example/', location.href).href);
+  const host = await ActorHost.start({
+    project,
+    sceneId: scene.id,
+    deviceId: device.id,
+    takeId: take?.id ?? null,
+    autoStart: !q.has('operator'),
+    clock: browserClock,
+    transport: broadcastTransport(`simulacrum:${project.id}`),
+    storage: browserStorage(device.id),
+    files,
+    resume: q.has('resume'),
+  });
+  host.sounds.muted = q.has('mute');
+  const services = new DeviceServices({ orientation: device.profile.orientation, pc: device.type === 'pc', unlockSound: () => host.sounds.unlock() });
+  // Inspection from the console and from the browser tests.
+  if (import.meta.env.DEV) Object.assign(globalThis, { simHost: host, simServices: services });
+  const exit = async () => {
+    await host.save();
+    host.stop();
+    services.dispose();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    render(
+      <main style={{ color: '#eef0f4', font: '16px system-ui, sans-serif', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'flex-start' }}>
+        <p>{t.exited}</p>
+        <button type="button" onClick={() => location.reload()} style={{ font: 'inherit', padding: '12px 16px' }}>
+          {t.enterAgain}
+        </button>
+      </main>,
+      root,
+    );
+  };
+  render(<ActorApp host={host} pack={packFor(project, device.profile.systemId)} files={files} onExit={() => void exit()} />, root);
+}
+
+void main();

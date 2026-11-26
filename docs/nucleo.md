@@ -103,6 +103,9 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
 ## Modelo y formato
 
 - Esquemas en valibot con los tipos inferidos (`model/schema.ts`). El paquete de sistema tiene su propio `formatVersion` (`model/system.ts`).
+- Componentes del paquete de sistema (2026-11-26): cada uno es un árbol de partes (caja, texto, icono, imagen) con un conjunto cerrado de propiedades de estilo, referencias a los tokens (`color.*`, `shape.*`, `typography.*`), estados (pulsado, descartado, hover), huecos que rellena el runtime (hora, batería, título...) y una entrada opcional ("desde arriba, 200 ms"). Solo datos: el runtime pasa cada valor por un filtro de CSS que rechaza `url(`, `image(`, `expression`, `@import` y escapes. La paleta tiene seis roles fijos y admite roles propios del paquete. Un paquete puede traer los colores del otro tema (`theme`, `otherColor`).
+- Elemento `system` (2026-11-26): coloca en una pantalla un componente del paquete del dispositivo (llamada, bloqueo, diálogo...), con textos que rellenan sus huecos y un icono opcional (`iconMediaId`, comprobado como imagen). Es un único objetivo para las reglas.
+- Mensaje `notice` del protocolo: un aviso de un dispositivo (del motor o del runtime) para el panel del operador. Avisos nuevos del runtime: `themeUnavailable` y `componentMissing`.
 - Texto con marcadores: segmentos `{text}`, `{marker}` o `{variable}`.
 - Condiciones: comparar una variable, "si está en X", "todas" y "alguna".
 - `loadProject` migra, valida y comprueba referencias. Devuelve `ok` con avisos, `newer` o `invalid` con la ruta del error. Para la porción que recibe un actor se usa la opción `actorSlice`.
@@ -146,6 +149,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - El "ir a pantalla" de "al tocarla" de una notificación sale de "Cualquier pantalla": se toca en la que haya entonces.
   - Las reglas sin flecha propia (no navegan, solo vuelven o cierran popup, o solo lanzan una notificación) van como insignias.
   - También señala las pantallas inalcanzables.
+- `mapPositions`: la posición guardada de cada pantalla (`Screen.map`, decidido el 2026-11-26), o, sin ella, a un paso a la derecha de la anterior de la lista. La posición no entra en la huella del flujo.
 - `deriveTimeline`: ejecuta el motor sin entradas hasta un horizonte. Da las pantallas (la última abierta queda "hasta toque") y los tramos de sonido, también los que empiezan y acaban en el mismo instante (duración 0 o parados al momento).
 - `deriveSceneTimeline` y `seekScene` (`analysis/scene.ts`): toda la escena a la vez, sin entradas. Los mensajes y las variables que mandan las señales de tiempo llegan a los demás dispositivos en su instante. Dan la línea de tiempo de cada dispositivo, la pista de variables y el salto a un instante con los efectos de `presentation`. `seek` sigue sirviendo para un dispositivo solo.
 - `conversationRules`: la vista de solo lectura del grupo "De Conversación".
@@ -181,6 +185,7 @@ Diseño aprobado por mykl el 2026-11-25.
   - Escenas, pantallas, dispositivos, medios y paquetes no se quitan con `remove`: van a la papelera (`useTrash`).
   - Duplicar pantalla, elemento o regla da ids nuevos a todo lo copiado y apunta a las copias las referencias internas; una escena copiada conserva los ids de dentro, que son únicos por escena, salvo los de sus tomas, que son nuevos y sin grabaciones (los registros se guardan por id de toma). Un nombre repetido pasa a «(2)» (`uniqueName`).
   - `createScene` (AT): cada dispositivo con mapa vacío o con su flujo copiado de otra escena; variables y mensajes copiados de otra escena si se pide.
+  - `createDevice` (AF): el dispositivo y su flujo en la escena que se edita, con mapa vacío o copiando el flujo de otro dispositivo en cada escena donde esté; un solo paso.
 - Historial (`history.ts`, AL): lineal y solo de la sesión; no se guarda, y tras la toma de control el nuevo central empieza vacío. Deshacer, rehacer y «Volver a este punto» (`jumpTo`). Los cambios con la misma clave de gesto (arrastrar, escribir en un campo) se funden en un paso. Una edición nueva borra lo que había para rehacer.
 - Papelera (`trash.ts`, BC):
   - `moveToTrash` es un paso del historial. Un dispositivo se lleva su flujo de cada escena; los mensajes, la claqueta y las tomas que lo nombran se quedan y dan `brokenReference` hasta restaurarlo. La pantalla de inicio no se elimina hasta elegir otra (`startScreenInUse`).
@@ -193,9 +198,9 @@ Diseño aprobado por mykl el 2026-11-25.
 
 ## Tests
 
-- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 138 tests.
+- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 140 tests.
 - Comandos desde la raíz: `pnpm test` y `pnpm typecheck`.
 
 ## Siguiente
 
-- La capa de dock y el runtime del dispositivo.
+- El runtime del dispositivo (modo actor) está en `packages/app` (2026-11-26); su estado, en `state.md`. Después, la capa de dock (decidido el 2026-11-26).

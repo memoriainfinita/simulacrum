@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The actor's page: the stage with its input, and the menu the hidden gesture opens.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { SystemPack } from '@simulacrum/core';
+import { t } from '../i18n.ts';
+import type { MediaFiles } from '../ports/mediaFiles.ts';
+import type { ActorHost } from './host.ts';
+import { InputController } from './input.ts';
+import { Stage } from './stage.tsx';
+
+export function ActorApp({ host, pack, files, onExit }: { host: ActorHost; pack: SystemPack | null; files: MediaFiles; onExit: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [input, setInput] = useState<InputController | null>(null);
+  useEffect(() => {
+    const c = new InputController(host, root.current!);
+    setInput(c);
+    return () => c.dispose();
+  }, [host]);
+  return (
+    <div ref={root} style={{ position: 'fixed', inset: 0 }}>
+      <Stage
+        host={host}
+        pack={pack}
+        files={files}
+        pressed={input?.pressed.value ?? null}
+        pressedKey={input?.pressedKey.value ?? null}
+        notificationPressed={input?.notificationPressed.value ?? false}
+      />
+      {input?.menuOpen.value && (
+        <ActorMenu
+          onRestart={() => {
+            input.closeMenu();
+            host.input({ type: 'restartTake' });
+          }}
+          onExit={() => {
+            input.closeMenu();
+            onExit();
+          }}
+          onCancel={() => input.closeMenu()}
+        />
+      )}
+    </div>
+  );
+}
+
+function ActorMenu({ onRestart, onExit, onCancel }: { onRestart: () => void; onExit: () => void; onCancel: () => void }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  const button = { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', textAlign: 'start', width: '100%', padding: '16px 18px', borderRadius: '12px', border: '1px solid #3a4560', background: '#1b2337', color: '#eef0f4', font: '600 17px system-ui, sans-serif', cursor: 'pointer' } as const;
+  const hint = { font: '400 13px system-ui, sans-serif', color: '#b4bccb' } as const;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="actor-menu-title"
+      onKeyDown={(e) => e.key === 'Escape' && onCancel()}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 10 }}
+    >
+      <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h2 id="actor-menu-title" style={{ margin: '0 0 4px', font: '600 15px system-ui, sans-serif', color: '#b4bccb' }}>
+          {t.menuTitle}
+        </h2>
+        <button ref={first} type="button" style={button} onClick={onRestart}>
+          {t.restartTake}
+          <span style={hint}>{t.restartTakeHint}</span>
+        </button>
+        <button type="button" style={button} onClick={onExit}>
+          {t.exit}
+          <span style={hint}>{t.exitHint}</span>
+        </button>
+        <button type="button" style={{ ...button, background: 'transparent', alignItems: 'center' }} onClick={onCancel}>
+          {t.cancel}
+        </button>
+      </div>
+    </div>
+  );
+}

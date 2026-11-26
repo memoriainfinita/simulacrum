@@ -142,6 +142,7 @@ Pantallas y reglas (2026-11-08):
 - Regla = evento + condición opcional + lista de acciones; es el único concepto de lógica del núcleo
 - Una regla vive en un elemento o zona, en una pantalla o en el dispositivo (activa en cualquier pantalla)
 - La conexión del mapa no se guarda: el mapa la dibuja desde cada regla que contiene "Ir a pantalla"; un condicional con dos destinos da dos flechas
+- La posición de cada pantalla en el mapa sí se guarda en el proyecto; moverla se deshace como cualquier edición; una pantalla sin posición se coloca junto a la anterior (2026-11-26)
 - Las reglas que no navegan se ven como insignias en el nodo de su pantalla; las del dispositivo, en el inspector del dispositivo
 - Una regla del dispositivo con "Ir a pantalla" dibuja su flecha desde X si tiene la condición "si está en X"; sin ella, desde un nodo "Cualquier pantalla"
 - Varias reglas ante un mismo evento se evalúan de lo concreto a lo general: elemento, pantalla, dispositivo; dentro de cada nivel, en el orden de la lista, que se cambia arrastrando en el panel. Se ejecutan todas las que cumplen su condición; si una navega, las siguientes de ese evento no se ejecutan (2026-11-25)
@@ -277,6 +278,8 @@ Paquete de sistema:
 
 - Tokens por rol: color (fondo, superficie, texto, acento, peligro, éxito), tipografía, forma y movimiento
 - Componentes por rol: barra de estado, navegación, icono de app, notificación, diálogo, teclado, llamada y pantalla de bloqueo
+- Barra de estado, navegación, notificación y teclado los dibuja el runtime; el resto (llamada, bloqueo, diálogo, icono de app y, en PC, ventana, menú, escritorio y barra de tareas) los coloca el autor con el elemento "componente del sistema", que rellena sus textos desde el flujo; si el paquete no tiene ese rol, se avisa al operador (2026-11-26)
+- Un paquete puede traer los colores del otro tema; sin ellos, "cambiar tema" lo deja como está y se avisa al operador (2026-11-26)
 - Componentes de escritorio (2026-11-25): ventana (barra de título y botones), barra de tareas o dock, menú de barra y contextual, escritorio con iconos, cursor con forma por estado (flecha, mano, texto, espera)
 - Cada componente declara en qué tipos se usa: Navegación y Teclado en móvil y tableta; Ventana y Cursor en PC; el resto en todos. La lista de componentes se filtra por tipo (2026-11-25)
 - Modo libre fuera de los roles
@@ -331,7 +334,7 @@ Entrada y preparación:
 
 - Inicio: proyectos recientes, nuevo proyecto, abrir archivo, importar, y unirse a una escena como actor o como operador (con código, QR o pegado)
 - Tipos de dispositivo: móvil, tableta, PC y monitor (2026-11-25; hasta entonces tele y PC eran "Monitor"). PC es un PC o portátil interactivo, con teclado y ratón, y la casilla "Pantalla táctil" que añade los eventos táctiles; monitor es salida sin interacción
-- Añadir dispositivo (2026-11-25): resoluciones predefinidas por tipo (PC y monitor: 1920 × 1080, 2560 × 1440 y 1366 × 768, horizontal por defecto; ancho y alto siguen libres); "Empezar con" es un desplegable: "Mapa vacío" o copiar de cualquier dispositivo del proyecto
+- Añadir dispositivo (2026-11-25): resoluciones predefinidas por tipo (PC y monitor: 1920 × 1080, 2560 × 1440 y 1366 × 768, horizontal por defecto; ancho y alto siguen libres); "Empezar con" es un desplegable: "Mapa vacío" o copiar de cualquier dispositivo del proyecto; copiar lleva su flujo de cada escena donde esté (2026-11-26)
 - Preparar el dispositivo (actor): elegir qué dispositivo de la escena es (2026-11-08); comprobaciones (instalada como app, pantalla completa, mantener encendida, encaje de pantalla, orientación fija, sonido, funciona sin conexión), comprobaciones del rodaje marcadas a mano (modo no molestar, notificaciones del sistema real, brillo automático desactivado; 2026-11-08), almacenamiento persistente (2026-11-08; sin probar en Android) y entrada a calibrar; para un monitor, la preparación de AI; termina en un botón "Entrar en simulación", que da el gesto de usuario que exigen la pantalla completa y el audio
 - Preparar en PC (tablero N2, 2026-11-25): sin "Orientación fija"; "Instalada como app" opcional; "Sin apagado de pantalla ni salvapantallas" (en Windows) en lugar de depender del Wake Lock; "Bloqueo del puntero y del teclado" con "Probar", no disponible en Firefox; siguen pantalla completa, encaje de pantalla, sonido, almacenamiento persistente, calibración y funciona sin conexión
 - Comprobaciones del rodaje a mano por tipo; en PC y monitor: No molestar de Windows, notificaciones de Windows silenciadas, actualizaciones de Windows en pausa, otras aplicaciones cerradas (2026-11-25)

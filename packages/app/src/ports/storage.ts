@@ -61,3 +61,13 @@ export function browserStorage(deviceKey: string): Storage {
     loadSnapshot: () => request<Snapshot | undefined>('snapshots', 'readonly', (s) => s.get(deviceKey)).then((x) => x ?? null),
   };
 }
+
+/** Keeps nothing: the editor's previews must not touch the snapshot or the logs of the real device. */
+export const noStorage: Storage = {
+  loadProject: async () => null,
+  saveProject: async () => {},
+  appendLog: async () => {},
+  readLog: async () => null,
+  saveSnapshot: async () => {},
+  loadSnapshot: async () => null,
+};

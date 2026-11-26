@@ -11,13 +11,14 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
-    "e2e": "node e2e/actor.e2e.mjs",
+    "e2e": "node e2e/actor.e2e.mjs && node e2e/editor.e2e.mjs",
     "media": "python -I scripts/example_media.py",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "@preact/signals": "2.11.4",
     "@simulacrum/core": "workspace:*",
+    "dockview-core": "8.9.0",
     "preact": "11.1.1"
   },
   "devDependencies": {

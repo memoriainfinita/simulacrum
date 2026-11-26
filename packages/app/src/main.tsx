@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Entry point. For now only the actor mode: the device plays its flow.
+// Entry point: the actor mode (the device plays its flow) or, with ?editor, the editor.
 // Query: ?scene=<id>&device=<id>&take=<id>&operator (waits for the operator
 // instead of starting the clock by itself) &resume (from the saved snapshot)
 // &mute (no sound at all: tests, rehearsing on a shared machine)
@@ -39,6 +39,12 @@ async function main() {
   const project = loaded.value;
   const q = new URLSearchParams(location.search);
   const scene = project.scenes.find((s) => s.id === q.get('scene')) ?? project.scenes[0]!;
+  if (q.has('editor')) {
+    // Before anything of the actor's: no full screen, wake lock or Back trap in the editor.
+    const { startEditor } = await import('./editor/start.tsx');
+    await startEditor(root, { project, scene, files: httpMediaFiles(new URL('example/', location.href).href), packFor: (id) => packFor(project, id) });
+    return;
+  }
   const participant = scene.participants.find((p) => p.deviceId === q.get('device')) ?? scene.participants[0]!;
   const device = project.devices.find((d) => d.id === participant.deviceId)!;
   const take = scene.takes.find((t) => t.id === q.get('take')) ?? scene.takes[0] ?? null;

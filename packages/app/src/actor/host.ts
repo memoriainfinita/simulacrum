@@ -56,6 +56,8 @@ export interface HostOptions {
   files: MediaFiles;
   /** Resume from the saved snapshot if it is of this scene and device. */
   resume?: boolean;
+  /** Frames drawn per second at most (the editor's previews); the screen's own rate when absent. */
+  fps?: number;
 }
 
 const SAVE_EVERY_MS = 2000;
@@ -72,6 +74,10 @@ export class ActorHost {
   private raf = 0;
   private saver: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
+  private drawing = true;
+  private lastDrawMs = -Infinity;
+  /** Frames drawn so far: the tests read it to know drawing stopped. */
+  draws = 0;
 
   private constructor(private readonly options: HostOptions) {
     this.ctx = createContext(options.project, options.sceneId, options.deviceId);
@@ -156,17 +162,38 @@ export class ActorHost {
       this.runtime.wake();
       this.schedule();
       // The state changed: draw now, without waiting for the next animation frame.
-      this.draw();
+      if (this.drawing) this.draw();
     }, delayMs);
   }
 
-  private loop = () => {
-    if (this.stopped) return;
-    this.draw();
+  /**
+   * Stops drawing, and the sounds drawing keeps in step, while nobody sees it
+   * (a hidden preview); the engine keeps its time and wakes as before.
+   */
+  setDrawing(on: boolean): void {
+    if (on === this.drawing || this.stopped) return;
+    this.drawing = on;
+    if (on) {
+      this.loop();
+    } else {
+      cancelAnimationFrame(this.raf);
+      this.sounds.stopAll();
+    }
+  }
+
+  private loop = (now: number = performance.now()) => {
+    if (this.stopped || !this.drawing) return;
+    const fps = this.options.fps;
+    // A few ms of slack so 30 fps on a 60 Hz screen takes every other frame, not every third.
+    if (!fps || now - this.lastDrawMs >= 1000 / fps - 4) {
+      this.lastDrawMs = now;
+      this.draw();
+    }
     this.raf = requestAnimationFrame(this.loop);
   };
 
   private draw(): void {
+    this.draws++;
     const centralUs = this.runtime.centralNow();
     const state = this.runtime.state;
     const view = frameView(this.ctx, state, centralUs);

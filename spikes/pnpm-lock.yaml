@@ -21,8 +21,8 @@ importers:
         specifier: 12.12.1
         version: 12.12.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       dockview-core:
-        specifier: 8.6.1
-        version: 8.6.1
+        specifier: 8.9.0
+        version: 8.9.0
       mediabunny:
         specifier: 1.65.1
         version: 1.65.1
@@ -242,8 +242,8 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
-  dockview-core@8.6.1:
-    resolution: {integrity: sha512-DayOT2iM66kwlhxUYgP490UE1moxL8yZD6DVIXcX+LPowE7x537S6gwF/K8iWog+XR+aRvgwI3FJhLn90FJHTQ==}
+  dockview-core@8.9.0:
+    resolution: {integrity: sha512-qsXM+9wFik5WSEBq8x4KP041v19iM6cgSKVFrQpIgkJSXTM00+zEb66hI1kG3e+O7L4IKUfSziMUyZrofwetlg==}
 
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
@@ -603,7 +603,7 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  dockview-core@8.6.1: {}
+  dockview-core@8.9.0: {}
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:

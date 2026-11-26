@@ -120,9 +120,10 @@ try {
     prev = cur;
   }
 
-  // 4. Redimensionar con el tirador entre grupos
+  // 4. Redimensionar con el tirador entre grupos. A un cuarto de su altura: a media altura se cruza
+  // con el tirador horizontal de la columna derecha y el dedo caería en ese (así falló hasta el 2026-11-26).
   const sash = await page.evaluate(() => {
-    const e = [...document.querySelectorAll('.dv-sash')].map((s) => { const r = s.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; }).filter((r) => r.h > r.w).sort((a, b) => b.h - a.h)[0];
+    const e = [...document.querySelectorAll('.dv-sash')].map((s) => { const r = s.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width, h: r.height }; }).filter((r) => r.h > r.w).sort((a, b) => b.h - a.h)[0];
     return e || null;
   });
   if (sash) {

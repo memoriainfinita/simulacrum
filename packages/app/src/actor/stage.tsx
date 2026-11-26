@@ -27,15 +27,27 @@ export interface StageProps {
   pressedKey?: string | null;
   /** The notification is held down. */
   notificationPressed?: boolean;
+  /** Fits the box it is put in (a preview in the editor), not the whole window. */
+  contained?: boolean;
 }
 
 const noFile = async () => null;
 const isTypingElement = (el: { type: string }) => el.type === 'field' || el.type === 'conversation';
 
-/** Size of the real screen in CSS pixels, kept up to date. */
-function useViewport(): { w: number; h: number } {
-  const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
+/** Size of the real screen in CSS pixels, kept up to date; or of the box, when contained. */
+function useViewport(box: { current: HTMLElement | null }, contained: boolean): { w: number; h: number } {
+  const [size, setSize] = useState({ w: contained ? 0 : innerWidth, h: contained ? 0 : innerHeight });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!contained || !el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [contained]);
   useEffect(() => {
+    if (contained) return;
     const on = () => setSize({ w: innerWidth, h: innerHeight });
     addEventListener('resize', on);
     screen.orientation?.addEventListener?.('change', on);
@@ -43,7 +55,7 @@ function useViewport(): { w: number; h: number } {
       removeEventListener('resize', on);
       screen.orientation?.removeEventListener?.('change', on);
     };
-  }, []);
+  }, [contained]);
   return size;
 }
 
@@ -56,13 +68,14 @@ export function Stage(props: StageProps) {
   useEffect(() => {
     if (!themed.available && theme !== null) host.raise(notice('themeUnavailable', { theme, systemId: host.ctx.device.profile.systemId }));
   }, [themed.available, theme]);
-  const vp = useViewport();
+  const box = useRef<HTMLDivElement>(null);
+  const vp = useViewport(box, props.contained ?? false);
   const device = host.ctx.device;
   const { width: W, height: H } = device.profile;
   const f = fit(W, H, vp.w, vp.h);
   const letterbox = device.profile.letterbox === 'system' ? role(pack, 'color.background', '#000') : '#000';
   return (
-    <div data-stage style={{ position: 'fixed', inset: 0, background: letterbox, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
+    <div ref={box} data-stage style={{ position: props.contained ? 'absolute' : 'fixed', inset: 0, background: letterbox, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
       <div
         data-device={device.id}
         dir={frame?.view.direction ?? 'ltr'}

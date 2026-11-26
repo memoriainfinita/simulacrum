@@ -1,0 +1,363 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The editor's frame and dockview's colours, from the brand's dark tokens. */
+:root {
+  --sim-bg: #101216;
+  --sim-surface: #171a1f;
+  --sim-raised: #1f232a;
+  --sim-line: #2a2e36;
+  --sim-text: #e6e8ec;
+  --sim-muted: #9ba1ab;
+  --sim-accent: #b183f0;
+  --sim-on-accent: #100d1a;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  background: var(--sim-bg);
+  color: var(--sim-text);
+  font: 14px system-ui, sans-serif;
+}
+
+.sim-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sim-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+  flex: none;
+}
+.sim-brand {
+  font-weight: 600;
+}
+.sim-scene {
+  color: var(--sim-muted);
+}
+.sim-spacer {
+  flex: 1;
+}
+.sim-button,
+.sim-menu-item,
+.sim-link {
+  font: inherit;
+  color: var(--sim-text);
+  background: var(--sim-raised);
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  padding: 6px 12px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.sim-menu-item {
+  display: block;
+  width: 100%;
+  text-align: start;
+  background: transparent;
+  border-color: transparent;
+}
+.sim-menu-item:hover,
+.sim-menu-item:focus-visible {
+  background: var(--sim-raised);
+}
+.sim-link {
+  background: transparent;
+  border-color: transparent;
+  color: var(--sim-muted);
+  min-height: 0;
+  padding: 2px 6px;
+}
+:where(.sim-editor) :focus-visible {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: -2px;
+}
+.sim-notice {
+  margin: 0;
+  padding: 6px 12px;
+  background: #3a2a12;
+  color: #f2d9a6;
+  flex: none;
+}
+
+.sim-popover {
+  position: fixed;
+  z-index: 2000;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  padding: 8px;
+}
+.sim-panels-menu {
+  top: 48px;
+  right: 8px;
+  width: min(300px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-panels-menu fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.sim-panels-menu legend {
+  color: var(--sim-muted);
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.sim-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+.sim-check input {
+  accent-color: var(--sim-accent);
+  margin: 0;
+}
+.sim-layout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sim-layout-row input:not([type]) {
+  flex: 1;
+  font: inherit;
+  color: var(--sim-text);
+  background: var(--sim-bg);
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.sim-tab-menu {
+  min-width: 220px;
+  max-width: 300px;
+}
+
+/* The dock */
+.sim-dock-area {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.sim-dock.dockview-theme-dark {
+  --dv-group-view-background-color: var(--sim-surface);
+  --dv-tabs-and-actions-container-background-color: var(--sim-bg);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--sim-surface);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--sim-bg);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--sim-surface);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--sim-bg);
+  --dv-tab-divider-color: var(--sim-line);
+  --dv-activegroup-visiblepanel-tab-color: var(--sim-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--sim-muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--sim-muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: #6b717b;
+  --dv-separator-border: var(--sim-line);
+  --dv-paneview-header-border-color: var(--sim-line);
+  --dv-active-sash-color: var(--sim-accent);
+  --dv-drag-over-background-color: rgba(177, 131, 240, 0.18);
+  --dv-drag-over-border-color: var(--sim-accent);
+  --dv-tabs-and-actions-container-height: 34px;
+  --dv-tabs-and-actions-container-font-size: 13px;
+  background: var(--sim-bg);
+}
+.sim-dock .dv-tab {
+  padding: 0 12px;
+}
+.sim-dock .dv-active-tab {
+  box-shadow: inset 0 -2px 0 var(--sim-accent);
+}
+.sim-tab {
+  white-space: nowrap;
+}
+/* A splitter has a wider grip for a finger than its line shows. */
+@media (pointer: coarse) {
+  .sim-dock .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -10px;
+    right: -10px;
+  }
+  .sim-dock .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -10px;
+    bottom: -10px;
+  }
+  .sim-dock {
+    --dv-tabs-and-actions-container-height: 44px;
+  }
+}
+.sim-dock .dv-sash:focus-visible {
+  background: var(--sim-accent);
+}
+
+/* Panels */
+.sim-panel-slot,
+.sim-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.sim-placeholder,
+.sim-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  color: var(--sim-muted);
+}
+.sim-stage-panel {
+  padding: 8px;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.sim-stage-tiles {
+  position: relative;
+}
+.sim-preview {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.sim-preview figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  flex: none;
+  color: var(--sim-muted);
+  font-size: 12px;
+}
+.sim-preview figcaption span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-preview figcaption button {
+  font: inherit;
+  color: var(--sim-text);
+  background: transparent;
+  border: 1px solid var(--sim-line);
+  border-radius: 4px;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.sim-preview figcaption button:focus-visible {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: 1px;
+}
+.sim-preview[data-enlarged] figcaption {
+  color: var(--sim-text);
+}
+.sim-preview-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #000;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Phone */
+.sim-phone {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.sim-phone-view {
+  flex: 1;
+  min-height: 0;
+  background: var(--sim-surface);
+}
+.sim-phone-nav {
+  display: flex;
+  border-top: 1px solid var(--sim-line);
+  background: var(--sim-bg);
+  flex: none;
+}
+.sim-phone-nav button {
+  flex: 1;
+  min-height: 52px;
+  font: inherit;
+  color: var(--sim-muted);
+  background: transparent;
+  border: 0;
+}
+.sim-phone-nav button[aria-current='page'] {
+  color: var(--sim-text);
+  box-shadow: inset 0 2px 0 var(--sim-accent);
+}
+.sim-sheet-handle {
+  flex: none;
+  min-height: 40px;
+  font: inherit;
+  color: var(--sim-text);
+  background: var(--sim-raised);
+  border: 0;
+  border-top: 1px solid var(--sim-line);
+}
+.sim-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 92px;
+  height: 55%;
+  background: var(--sim-surface);
+  border-top: 1px solid var(--sim-line);
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.sim-more {
+  position: absolute;
+  right: 8px;
+  bottom: 60px;
+  width: 220px;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  padding: 6px;
+  z-index: 10;
+}
+.sim-more .sim-menu-item[aria-checked='true'] {
+  color: var(--sim-accent);
+}
+@media (pointer: coarse) {
+  /* The enlarge button keeps its look; its touch target reaches 44 px. */
+  .sim-preview figcaption button {
+    position: relative;
+  }
+  .sim-preview figcaption button::after {
+    content: '';
+    position: absolute;
+    inset: -10px -6px;
+  }
+}

@@ -216,7 +216,7 @@ Prueba de dockview-core 8.6.1 (MIT, sin dependencias), fijada en 8.6.1; la 8.8.3
 - El paquete ESM no incluye el CSS; se usó la build UMD. La página completa pesa 542 KB (104 KB comprimido)
 - Xiaomi (Chrome 156, toques inyectados por CDP): tocar una pestaña la activa y arrastrarla al otro grupo funciona sin recargar. Tocar una pestaña inactiva cerró su panel en una ejecución (hipótesis: el botón de cierre aparece bajo el dedo). El tirador entre grupos recibió los eventos y no cambió de tamaño
 - Sin probar: teclado y accesibilidad, ventana emergente con vídeo y contador, tableta, gestos reales de dedo
-- Dock: dockview-core 8.6.1 con capa propia (pestaña sin cierre accidental, tirador táctil si hace falta, interruptor de preview por dispositivo, guardado del layout por usuario con `reuseExistingPanels`)
+- Dock: dockview-core 8.9.0 con capa propia (pestaña sin cierre accidental, tirador táctil si hace falta, interruptor de preview por dispositivo, guardado del layout por usuario con `reuseExistingPanels`, teclado propio). 8.6.1 hasta el 2026-11-26; la navegación y el acoplado por teclado de dockview son de pago (dockview-enterprise) y no se usan
 
 ## Modo simulación, operador y emparejamiento
 

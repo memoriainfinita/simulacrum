@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The editor's frame: the top bar with the Panels menu, and under it the dock
+// or, on a phone, one panel at a time with a bar along the bottom and the
+// inspector as a sheet. Both show the same panel nodes.
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { signal, useSignal } from '@preact/signals';
+import { t } from '../i18n.ts';
+import { writePref } from '../ports/userPrefs.ts';
+import { DockShell, type MoveTarget, type TabMenuRequest } from './dock.ts';
+import { activeLayout, deleteLayout, isBuiltIn, PANELS, replaceActiveDock, resetLayout, saveAs, setActive, setPreviewShown, type Layouts, type PanelId } from './layouts.ts';
+import { PanelSlot, panelName, type EditorContext } from './panels.tsx';
+
+export const LAYOUTS_KEY = 'layouts';
+const PHONE = '(max-width: 767px)';
+
+/** The dock in use, for the browser tests. */
+export const currentDock = signal<DockShell | null>(null);
+
+function store(ctx: EditorContext, next: Layouts): void {
+  ctx.layouts.value = next;
+  // Without IndexedDB the layouts last for this visit only.
+  void writePref(LAYOUTS_KEY, next).catch(() => {});
+}
+
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
+  useEffect(() => {
+    const m = matchMedia(PHONE);
+    const on = () => setPhone(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+export function EditorApp({ ctx }: { ctx: EditorContext }) {
+  const phone = usePhone();
+  const [dock, setDock] = useState<DockShell | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const tabMenu = useSignal<TabMenuRequest | null>(null);
+  const panelsButton = useRef<HTMLButtonElement>(null);
+  return (
+    <div class="sim-editor">
+      <header class="sim-topbar">
+        <span class="sim-brand">simulacrum</span>
+        <span class="sim-scene">{ctx.scene.name}</span>
+        <span class="sim-spacer" />
+        <button ref={panelsButton} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          {t.panelsButton}
+        </button>
+      </header>
+      {dock?.failed.value && (
+        <p role="status" class="sim-notice">
+          {t.layoutFailed}
+        </p>
+      )}
+      {phone ? <PhoneShell ctx={ctx} /> : <DockArea ctx={ctx} onDock={setDock} onTabMenu={(r) => (tabMenu.value = r)} />}
+      {menuOpen && (
+        <PanelsMenu
+          ctx={ctx}
+          dock={phone ? null : dock}
+          onClose={() => {
+            setMenuOpen(false);
+            panelsButton.current?.focus();
+          }}
+        />
+      )}
+      {tabMenu.value && dock && !phone && <TabMenu request={tabMenu.value} dock={dock} onClose={() => (tabMenu.value = null)} />}
+    </div>
+  );
+}
+
+function DockArea({ ctx, onDock, onTabMenu }: { ctx: EditorContext; onDock: (d: DockShell | null) => void; onTabMenu: (r: TabMenuRequest) => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const shell = new DockShell(root.current!, ctx, {
+      onChange: (dock) => store(ctx, replaceActiveDock(ctx.layouts.value, dock)),
+      openTabMenu: onTabMenu,
+    });
+    shell.load(activeLayout(ctx.layouts.value));
+    currentDock.value = shell;
+    onDock(shell);
+    return () => {
+      onDock(null);
+      if (currentDock.value === shell) currentDock.value = null;
+      shell.dispose();
+    };
+  }, []);
+  return <div ref={root} class="sim-dock-area" />;
+}
+
+// The phone (board M1): the views most used along the bottom, the rest under "More".
+const PHONE_TABS: { id: PanelId | 'more'; label: () => string }[] = [
+  { id: 'map', label: () => t.panels.map },
+  { id: 'screen', label: () => t.panels.screen },
+  { id: 'timeline', label: () => t.timelineShort },
+  { id: 'more', label: () => t.more },
+];
+const PHONE_MORE: PanelId[] = PANELS.filter((p) => p !== 'map' && p !== 'screen' && p !== 'timeline' && p !== 'inspector');
+
+function PhoneShell({ ctx }: { ctx: EditorContext }) {
+  const [view, setView] = useState<PanelId>('map');
+  const [more, setMore] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => {
+    ctx.visible.value = new Set<PanelId>(sheet ? [view, 'inspector'] : [view]);
+  }, [view, sheet]);
+  const tabFor = PHONE_MORE.includes(view) ? 'more' : view;
+  return (
+    <div class="sim-phone">
+      <main class="sim-phone-view" aria-label={panelName(view)}>
+        <PanelSlot key={view} id={view} ctx={ctx} />
+      </main>
+      <button type="button" class="sim-sheet-handle" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+        {t.panels.inspector}
+      </button>
+      {sheet && (
+        <section class="sim-sheet" aria-label={t.panels.inspector} onKeyDown={(e) => e.key === 'Escape' && setSheet(false)}>
+          <PanelSlot id="inspector" ctx={ctx} />
+        </section>
+      )}
+      {more && (
+        <div class="sim-more" role="menu" aria-label={t.more}>
+          {PHONE_MORE.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="menuitemradio"
+              aria-checked={view === p}
+              class="sim-menu-item"
+              onClick={() => {
+                setView(p);
+                setMore(false);
+              }}
+            >
+              {panelName(p)}
+            </button>
+          ))}
+        </div>
+      )}
+      <nav class="sim-phone-nav">
+        {PHONE_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-current={tabFor === tab.id ? 'page' : undefined}
+            aria-expanded={tab.id === 'more' ? more : undefined}
+            onClick={() => {
+              if (tab.id === 'more') setMore(!more);
+              else {
+                setView(tab.id);
+                setMore(false);
+              }
+            }}
+          >
+            {tab.label()}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+/** Closes on Escape or a press outside, and gives the focus back. */
+function usePopover(ref: { current: HTMLElement | null }, onClose: () => void): void {
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('button, input')?.focus();
+    const down = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('keydown', key, true);
+    };
+  }, []);
+}
+
+function PanelsMenu({ ctx, dock, onClose }: { ctx: EditorContext; dock: DockShell | null; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePopover(ref, onClose);
+  const [, redraw] = useState(0);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const layouts = ctx.layouts.value;
+  const shown = new Set(dock?.shown() ?? []);
+  const devices = ctx.scene.participants.map((p) => ctx.project.devices.find((d) => d.id === p.deviceId)).filter((d) => d !== undefined);
+  const open = (id: string) => {
+    const next = setActive(ctx.layouts.value, id);
+    store(ctx, next);
+    dock?.load(activeLayout(next));
+    redraw((n) => n + 1);
+  };
+  const layoutName = (id: string, n: string) => (isBuiltIn(id) ? t.layouts[id] : n);
+  return (
+    <div ref={ref} role="dialog" aria-label={t.panelsHeading} class="sim-popover sim-panels-menu">
+      {dock && (
+        <fieldset>
+          <legend>{t.panelsHeading}</legend>
+          {PANELS.map((p) => (
+            <label key={p} class="sim-check">
+              <input
+                type="checkbox"
+                checked={shown.has(p)}
+                onChange={(e) => {
+                  dock.setShown(p, (e.target as HTMLInputElement).checked);
+                  redraw((n) => n + 1);
+                }}
+              />
+              {panelName(p)}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <fieldset>
+        <legend>{t.previewsHeading}</legend>
+        {devices.map((d) => (
+          <label key={d.id} class="sim-check">
+            <input type="checkbox" checked={!layouts.hiddenPreviews.includes(d.id)} onChange={(e) => store(ctx, setPreviewShown(ctx.layouts.value, d.id, (e.target as HTMLInputElement).checked))} />
+            {d.name}
+          </label>
+        ))}
+      </fieldset>
+      {dock && (
+        <fieldset>
+          <legend>{t.layoutsHeading}</legend>
+          {layouts.list.map((l) => (
+            <div key={l.id} class="sim-layout-row">
+              <label class="sim-check">
+                <input type="radio" name="sim-layout" checked={layouts.active === l.id} onChange={() => open(l.id)} />
+                {layoutName(l.id, l.name)}
+              </label>
+              {!isBuiltIn(l.id) && (
+                <button
+                  type="button"
+                  class="sim-link"
+                  aria-label={t.deleteLayoutNamed(l.name)}
+                  onClick={() => {
+                    const wasActive = ctx.layouts.value.active === l.id;
+                    const next = deleteLayout(ctx.layouts.value, l.id);
+                    store(ctx, next);
+                    if (wasActive) dock.load(activeLayout(next));
+                    redraw((n) => n + 1);
+                  }}
+                >
+                  {t.deleteLayout}
+                </button>
+              )}
+            </div>
+          ))}
+          {naming ? (
+            <form
+              class="sim-layout-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const current = dock.current();
+                const next = current && saveAs(ctx.layouts.value, name, current, `user-${Date.now().toString(36)}`);
+                if (next) {
+                  store(ctx, next);
+                  setNaming(false);
+                  setName('');
+                }
+              }}
+            >
+              <input aria-label={t.layoutName} value={name} maxLength={40} onInput={(e) => setName((e.target as HTMLInputElement).value)} autoFocus />
+              <button type="submit" class="sim-button">
+                {t.save}
+              </button>
+            </form>
+          ) : (
+            <button type="button" class="sim-menu-item" onClick={() => setNaming(true)}>
+              {t.saveLayout}
+            </button>
+          )}
+          {isBuiltIn(layouts.active) && (
+            <button
+              type="button"
+              class="sim-menu-item"
+              onClick={() => {
+                const next = resetLayout(ctx.layouts.value, ctx.layouts.value.active);
+                store(ctx, next);
+                dock.load(activeLayout(next));
+                redraw((n) => n + 1);
+              }}
+            >
+              {t.resetLayout}
+            </button>
+          )}
+        </fieldset>
+      )}
+      <button type="button" class="sim-button" onClick={onClose}>
+        {t.close}
+      </button>
+    </div>
+  );
+}
+
+function TabMenu({ request, dock, onClose }: { request: TabMenuRequest; dock: DockShell; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = () => {
+    onClose();
+    request.returnTo?.focus();
+  };
+  usePopover(ref, close);
+  const id = request.panel;
+  const act = (target: MoveTarget) => {
+    onClose();
+    dock.move(id, target);
+  };
+  // Inside the window, whatever the size of the menu.
+  const x = Math.min(request.x, innerWidth - 280);
+  const y = Math.min(request.y, innerHeight - 220);
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={t.panelOptions(panelName(id))}
+      class="sim-popover sim-tab-menu"
+      style={{ left: `${Math.max(8, x)}px`, top: `${Math.max(8, y)}px` }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const items = [...ref.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      }}
+    >
+      {dock.moveTargets(id).map((g) => (
+        <button key={g.group} type="button" role="menuitem" class="sim-menu-item" onClick={() => act({ group: g.group })}>
+          {t.moveNextTo(g.names)}
+        </button>
+      ))}
+      {dock.canSplit(id) && (
+        <>
+          <button type="button" role="menuitem" class="sim-menu-item" onClick={() => act({ side: 'right' })}>
+            {t.moveRight}
+          </button>
+          <button type="button" role="menuitem" class="sim-menu-item" onClick={() => act({ side: 'below' })}>
+            {t.moveBelow}
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        role="menuitem"
+        class="sim-menu-item"
+        onClick={() => {
+          onClose();
+          dock.setShown(id, false);
+        }}
+      >
+        {t.hidePanel}
+      </button>
+    </div>
+  );
+}

@@ -15,6 +15,19 @@ export interface ServicesStatus {
   orientation: boolean;
   keyboardLock: boolean;
   sound: boolean;
+  /** Opened as the installed app, not in a browser tab. Read once at start, before any full screen of ours. */
+  installed: boolean;
+  /** The browser has CloseWatcher (a way to receive Back). */
+  closeWatcher: boolean;
+}
+
+/** Full screen given by the installed app's display mode, not by requestFullscreen. */
+function systemFullscreen(): boolean {
+  return document.fullscreenElement === null && matchMedia('(display-mode: fullscreen)').matches;
+}
+
+function startedInstalled(): boolean {
+  return matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 }
 
 interface WakeLockSentinelLike {
@@ -24,7 +37,15 @@ interface WakeLockSentinelLike {
 }
 
 export class DeviceServices {
-  readonly status = signal<ServicesStatus>({ fullscreen: false, wakeLock: false, orientation: false, keyboardLock: false, sound: false });
+  readonly status = signal<ServicesStatus>({
+    fullscreen: false,
+    wakeLock: false,
+    orientation: false,
+    keyboardLock: false,
+    sound: false,
+    installed: startedInstalled(),
+    closeWatcher: 'CloseWatcher' in globalThis,
+  });
   private wake: WakeLockSentinelLike | null = null;
   private readonly off: (() => void)[] = [];
 
@@ -40,7 +61,7 @@ export class DeviceServices {
     const visible = () => {
       if (document.visibilityState === 'visible' && this.status.value.wakeLock && (!this.wake || this.wake.released)) void this.keepAwake();
     };
-    const fs = () => this.set({ fullscreen: document.fullscreenElement !== null });
+    const fs = () => this.set({ fullscreen: document.fullscreenElement !== null || systemFullscreen() });
     addEventListener('pointerup', gesture, { capture: true });
     addEventListener('keydown', gesture, { capture: true });
     document.addEventListener('visibilitychange', visible);
@@ -69,7 +90,13 @@ export class DeviceServices {
       () => this.set({ sound: true }),
       () => {},
     );
-    if (document.fullscreenElement === null && document.fullscreenEnabled) {
+    // Only on phones and tablets opened as the installed app: on PC, F11 also matches the display
+    // mode, and Keyboard Lock needs the browser's own full screen.
+    if (!this.options.pc && this.status.value.installed && systemFullscreen()) {
+      // Installed with display "fullscreen": the system already hides its bars. Asking the
+      // browser for its own full screen on top would make the first Back leave it, not reach the flow.
+      this.set({ fullscreen: true });
+    } else if (document.fullscreenElement === null && document.fullscreenEnabled) {
       try {
         await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
         this.set({ fullscreen: true });

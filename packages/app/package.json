@@ -8,10 +8,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
     "e2e": "node e2e/actor.e2e.mjs",
-    "media": "python -I scripts/example_media.py"
+    "media": "python -I scripts/example_media.py",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "@preact/signals": "2.11.4",
@@ -19,6 +21,7 @@
     "preact": "11.1.1"
   },
   "devDependencies": {
+    "@types/node": "24.9.1",
     "playwright-core": "1.64.1",
     "typescript": "7.0.2",
     "vite": "8.3.5",

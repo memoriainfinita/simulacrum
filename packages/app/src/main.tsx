@@ -2,8 +2,10 @@
 // Entry point. For now only the actor mode: the device plays its flow.
 // Query: ?scene=<id>&device=<id>&take=<id>&operator (waits for the operator
 // instead of starting the clock by itself) &resume (from the saved snapshot)
-// &mute (no sound at all: tests, rehearsing on a shared machine).
+// &mute (no sound at all: tests, rehearsing on a shared machine)
+// &closewatcher (trial: Back through Chrome's CloseWatcher).
 import { render } from 'preact';
+import { signal } from '@preact/signals';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { ActorHost } from './actor/host.ts';
@@ -15,8 +17,12 @@ import { broadcastTransport } from './ports/transport.ts';
 import { builtinPack } from './system/packs.ts';
 import { t } from './i18n.ts';
 import { DeviceServices } from './actor/deviceServices.ts';
+import { startServiceWorker, type ApplyUpdate } from './sw/register.ts';
 
 const root = document.getElementById('app')!;
+// A new version waits here until it is accepted with the scene clock stopped.
+const update = signal<ApplyUpdate | null>(null);
+void startServiceWorker((apply) => (update.value = apply)).catch(() => {});
 
 function packFor(project: Project, systemId: string): SystemPack | null {
   const ref = project.systems.find((s) => s.id === systemId);
@@ -58,17 +64,22 @@ async function main() {
     host.stop();
     services.dispose();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    render(
-      <main style={{ color: '#eef0f4', font: '16px system-ui, sans-serif', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'flex-start' }}>
-        <p>{t.exited}</p>
-        <button type="button" onClick={() => location.reload()} style={{ font: 'inherit', padding: '12px 16px' }}>
-          {t.enterAgain}
-        </button>
-      </main>,
-      root,
-    );
+    render(<Exited />, root);
   };
-  render(<ActorApp host={host} pack={packFor(project, device.profile.systemId)} files={files} onExit={() => void exit()} />, root);
+  render(<ActorApp host={host} pack={packFor(project, device.profile.systemId)} files={files} onExit={() => void exit()} update={update} closeWatcher={q.has('closewatcher')} />, root);
+}
+
+/** After leaving: the take is over, so a waiting version can be taken in on the way back. */
+function Exited() {
+  const apply = update.value;
+  return (
+    <main style={{ color: '#eef0f4', font: '16px system-ui, sans-serif', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'flex-start' }}>
+      <p>{t.exited}</p>
+      <button type="button" onClick={() => (apply ? apply() : location.reload())} style={{ font: 'inherit', padding: '12px 16px' }}>
+        {apply ? t.enterAgainUpdated : t.enterAgain}
+      </button>
+    </main>
+  );
 }
 
 void main();

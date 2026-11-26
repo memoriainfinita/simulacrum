@@ -1,21 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The actor's page: the stage with its input, and the menu the hidden gesture opens.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ReadonlySignal } from '@preact/signals';
 import type { SystemPack } from '@simulacrum/core';
+import { mayOfferUpdate } from '../sw/logic.ts';
+import type { ApplyUpdate } from '../sw/register.ts';
 import { t } from '../i18n.ts';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import type { ActorHost } from './host.ts';
 import { InputController } from './input.ts';
 import { Stage } from './stage.tsx';
 
-export function ActorApp({ host, pack, files, onExit }: { host: ActorHost; pack: SystemPack | null; files: MediaFiles; onExit: () => void }) {
+export function ActorApp({
+  host,
+  pack,
+  files,
+  onExit,
+  update,
+  closeWatcher = false,
+}: {
+  host: ActorHost;
+  pack: SystemPack | null;
+  files: MediaFiles;
+  onExit: () => void;
+  /** A new version waiting to be accepted. */
+  update: ReadonlySignal<ApplyUpdate | null>;
+  closeWatcher?: boolean;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState<InputController | null>(null);
   useEffect(() => {
-    const c = new InputController(host, root.current!);
+    const c = new InputController(host, root.current!, { closeWatcher });
     setInput(c);
     return () => c.dispose();
-  }, [host]);
+  }, [host, closeWatcher]);
+  const apply = update.value;
   return (
     <div ref={root} style={{ position: 'fixed', inset: 0 }}>
       <Stage
@@ -37,13 +56,14 @@ export function ActorApp({ host, pack, files, onExit }: { host: ActorHost; pack:
             onExit();
           }}
           onCancel={() => input.closeMenu()}
+          onUpdate={apply && mayOfferUpdate(true, host.frame.value?.state.clock.running ?? false) ? apply : null}
         />
       )}
     </div>
   );
 }
 
-function ActorMenu({ onRestart, onExit, onCancel }: { onRestart: () => void; onExit: () => void; onCancel: () => void }) {
+function ActorMenu({ onRestart, onExit, onCancel, onUpdate }: { onRestart: () => void; onExit: () => void; onCancel: () => void; onUpdate: (() => void) | null }) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
   const button = { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', textAlign: 'start', width: '100%', padding: '16px 18px', borderRadius: '12px', border: '1px solid #3a4560', background: '#1b2337', color: '#eef0f4', font: '600 17px system-ui, sans-serif', cursor: 'pointer' } as const;
@@ -68,6 +88,12 @@ function ActorMenu({ onRestart, onExit, onCancel }: { onRestart: () => void; onE
           {t.exit}
           <span style={hint}>{t.exitHint}</span>
         </button>
+        {onUpdate && (
+          <button type="button" style={button} onClick={onUpdate}>
+            {t.update}
+            <span style={hint}>{t.updateHint}</span>
+          </button>
+        )}
         <button type="button" style={{ ...button, background: 'transparent', alignItems: 'center' }} onClick={onCancel}>
           {t.cancel}
         </button>

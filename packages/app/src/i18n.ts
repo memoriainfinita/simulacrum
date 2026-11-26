@@ -11,6 +11,9 @@ const es = {
   cancel: 'Volver',
   exited: 'Simulación detenida en este dispositivo',
   enterAgain: 'Volver a entrar',
+  update: 'Actualizar simulacrum',
+  updateHint: 'Hay una versión nueva. Se recarga la app; el reloj de escena está parado',
+  enterAgainUpdated: 'Volver a entrar con la versión nueva',
 };
 
 export type Texts = typeof es;
@@ -24,6 +27,9 @@ const en: Texts = {
   cancel: 'Back',
   exited: 'Simulation stopped on this device',
   enterAgain: 'Enter again',
+  update: 'Update simulacrum',
+  updateHint: 'A new version is ready. The app reloads; the scene clock is stopped',
+  enterAgainUpdated: 'Enter again with the new version',
 };
 
 export const t: Texts = navigator.language.toLowerCase().startsWith('es') ? es : en;

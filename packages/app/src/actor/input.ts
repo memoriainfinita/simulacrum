@@ -55,6 +55,7 @@ export class InputController {
   constructor(
     private readonly host: ActorHost,
     private readonly root: HTMLElement,
+    private readonly options: { closeWatcher?: boolean } = {},
   ) {
     this.touch = new TouchGestures((g) => this.gesture(g), timers);
     this.bind();
@@ -138,10 +139,51 @@ export class InputController {
     this.on(window, 'keyup', (e) => this.keyUp(e));
     this.on(window, 'blur', () => this.held.clear());
     // Back trap: the system's Back goes to the flow, not out of the page.
-    history.pushState({ simulacrum: true }, '');
+    // The trap's entry is added on the first touch or key, not on load: browsers skip, on
+    // Back, an entry that added another before the user touched the page (Firefox for
+    // Android left the page on the first Back), so the page must have been touched first.
+    let armed = false;
+    const arm = () => {
+      if (armed) return;
+      armed = true;
+      history.pushState({ simulacrum: true }, '');
+    };
+    this.on(window, 'pointerup', arm, { capture: true });
+    this.on(window, 'keydown', arm, { capture: true });
     this.on(window, 'popstate', () => {
       history.pushState({ simulacrum: true }, '');
       this.send({ type: 'back' });
+    });
+    if (this.options.closeWatcher) this.watchClose();
+  }
+
+  /**
+   * Trial (?closewatcher): Chrome's CloseWatcher gets Back before the history
+   * does, maybe even the first Back in full screen, which Chrome otherwise
+   * spends leaving it. One watcher at a time, armed again after each Back.
+   */
+  private watchClose(): void {
+    const W = (globalThis as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy(): void } }).CloseWatcher;
+    if (!W) return;
+    let watcher: InstanceType<typeof W> | null = null;
+    const arm = () => {
+      try {
+        watcher = new W();
+        watcher.onclose = () => {
+          watcher = null;
+          this.send({ type: 'back' });
+          arm();
+        };
+      } catch {
+        watcher = null;
+      }
+    };
+    arm();
+    this.off.push(() => {
+      if (watcher) {
+        watcher.onclose = null;
+        watcher.destroy();
+      }
     });
   }
 

@@ -219,7 +219,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
 
 const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallback);
 
-function ScreenView({ screen, d, style }: { screen: Screen; d: DrawContext; style?: CSSProperties }) {
+export function ScreenView({ screen, d, style }: { screen: Screen; d: DrawContext; style?: CSSProperties }) {
   const bg = useMediaUrl(d.ctx, d.files, screen.backgroundMediaId);
   const overlay = screen.kind === 'overlay';
   return (

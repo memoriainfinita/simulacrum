@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The editor's frame: the top bar with the Panels menu, and under it the dock
-// or, on a phone, one panel at a time with a bar along the bottom and the
-// inspector as a sheet. Both show the same panel nodes.
+// The editor's frame: the top bar (the scene's devices, undo, redo, the
+// history and the Panels menu), and under it the dock or, on a phone, one
+// panel at a time with a bar along the bottom and the inspector as a sheet.
+// Both show the same panel nodes.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signal, useSignal } from '@preact/signals';
 import { t } from '../i18n.ts';
@@ -9,6 +10,8 @@ import { writePref } from '../ports/userPrefs.ts';
 import { DockShell, type MoveTarget, type TabMenuRequest } from './dock.ts';
 import { activeLayout, deleteLayout, isBuiltIn, PANELS, replaceActiveDock, resetLayout, saveAs, setActive, setPreviewShown, type Layouts, type PanelId } from './layouts.ts';
 import { PanelSlot, panelName, type EditorContext } from './panels.tsx';
+import type { EditorStore } from './store.ts';
+import { describeStep } from './words.ts';
 
 export const LAYOUTS_KEY = 'layouts';
 const PHONE = '(max-width: 767px)';
@@ -39,12 +42,17 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const tabMenu = useSignal<TabMenuRequest | null>(null);
   const panelsButton = useRef<HTMLButtonElement>(null);
+  useUndoKeys(ctx.store);
   return (
     <div class="sim-editor">
       <header class="sim-topbar">
         <span class="sim-brand">simulacrum</span>
-        <span class="sim-scene">{ctx.scene.name}</span>
+        <span class="sim-scene">{ctx.store.scene.value.name}</span>
+        <DeviceTabs store={ctx.store} />
         <span class="sim-spacer" />
+        <SaveState store={ctx.store} />
+        <UndoButtons store={ctx.store} />
+        <HistoryButton store={ctx.store} />
         <button ref={panelsButton} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           {t.panelsButton}
         </button>
@@ -102,6 +110,12 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
   const [view, setView] = useState<PanelId>('map');
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // Selecting a screen opens its inspector as a sheet (board M1).
+  const selection = ctx.store.selection.value;
+  const selected = selection?.kind === 'screen' ? selection.screenId : null;
+  useEffect(() => {
+    if (selected) setSheet(true);
+  }, [selected]);
   useEffect(() => {
     ctx.visible.value = new Set<PanelId>(sheet ? [view, 'inspector'] : [view]);
   }, [view, sheet]);
@@ -191,7 +205,7 @@ function PanelsMenu({ ctx, dock, onClose }: { ctx: EditorContext; dock: DockShel
   const [name, setName] = useState('');
   const layouts = ctx.layouts.value;
   const shown = new Set(dock?.shown() ?? []);
-  const devices = ctx.scene.participants.map((p) => ctx.project.devices.find((d) => d.id === p.deviceId)).filter((d) => d !== undefined);
+  const devices = ctx.store.scene.value.participants.map((p) => ctx.store.project.value.devices.find((d) => d.id === p.deviceId)).filter((d) => d !== undefined);
   const open = (id: string) => {
     const next = setActive(ctx.layouts.value, id);
     store(ctx, next);
@@ -357,6 +371,137 @@ function TabMenu({ request, dock, onClose }: { request: TabMenuRequest; dock: Do
         }}
       >
         {t.hidePanel}
+      </button>
+    </div>
+  );
+}
+
+const editable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+/** Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere but in a text field, which keeps its own undo. */
+function useUndoKeys(store: EditorStore): void {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || editable(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) store.undo();
+      else if ((k === 'z' && e.shiftKey) || k === 'y') store.redo();
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+}
+
+/** The scene's devices: the tab chosen is the flow the map and the inspector edit (board A). */
+function DeviceTabs({ store }: { store: EditorStore }) {
+  const project = store.project.value;
+  const devices = store.scene.value.participants.map((p) => project.devices.find((d) => d.id === p.deviceId)).filter((d) => d !== undefined);
+  const current = store.deviceId.value;
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const i = devices.findIndex((d) => d.id === current);
+    const next = devices[(i + (e.key === 'ArrowRight' ? 1 : -1) + devices.length) % devices.length];
+    if (!next) return;
+    store.setDevice(next.id);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-device-tab="${CSS.escape(next.id)}"]`)?.focus());
+  };
+  return (
+    <div role="tablist" aria-label={t.devices} class="sim-device-tabs" onKeyDown={onKey}>
+      {devices.map((d) => (
+        <button key={d.id} type="button" role="tab" data-device-tab={d.id} aria-selected={d.id === current} tabIndex={d.id === current ? 0 : -1} class="sim-device-tab" onClick={() => store.setDevice(d.id)}>
+          {d.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SaveState({ store }: { store: EditorStore }) {
+  const state = store.saveState.value;
+  return (
+    <span class="sim-save-state" role="status" data-save={state}>
+      {state === 'saved' ? t.saved : state === 'pending' ? t.saving : t.saveFailed}
+    </span>
+  );
+}
+
+function UndoButtons({ store }: { store: EditorStore }) {
+  const h = store.history.value;
+  const last = h.done.at(-1);
+  const next = h.undone.at(-1);
+  return (
+    <>
+      <button type="button" class="sim-button" disabled={!last} title={last ? t.undoNamed(describeStep(last.label, t)) : t.undo} aria-keyshortcuts="Control+Z" onClick={() => store.undo()}>
+        {t.undo}
+      </button>
+      <button type="button" class="sim-button" disabled={!next} title={next ? t.redoNamed(describeStep(next.label, t)) : t.redo} aria-keyshortcuts="Control+Shift+Z" onClick={() => store.redo()}>
+        {t.redo}
+      </button>
+    </>
+  );
+}
+
+/** Board AL: the session's steps, newest first, and "Volver a este punto" on any of them. */
+function HistoryButton({ store }: { store: EditorStore }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={button} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t.history}
+      </button>
+      {open && (
+        <HistoryPanel
+          store={store}
+          onClose={() => {
+            setOpen(false);
+            button.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function HistoryPanel({ store, onClose }: { store: EditorStore; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePopover(ref, onClose);
+  const h = store.history.value;
+  // Every step with its place: done ones first, then the undone, which can be gone back to too.
+  const rows = [...h.done.map((s, i) => ({ step: s, count: i + 1, undone: false })), ...[...h.undone].reverse().map((s, i) => ({ step: s, count: h.done.length + i + 1, undone: true }))].reverse();
+  const current = h.done.length;
+  return (
+    <div ref={ref} role="dialog" aria-label={t.history} class="sim-popover sim-history">
+      <p class="sim-hint">{t.historyHint}</p>
+      {rows.length === 0 && <p class="sim-hint">{t.historyEmpty}</p>}
+      <ol class="sim-history-list">
+        {rows.map((r) => (
+          <li key={r.count} data-step={r.count} data-current={r.count === current || undefined} data-undone={r.undone || undefined}>
+            <span>
+              {describeStep(r.step.label, t)}
+              {r.undone && <span class="sim-hint"> · {t.undoneStep}</span>}
+            </span>
+            {r.count !== current && (
+              <button type="button" class="sim-link" onClick={() => store.jumpTo(r.count)}>
+                {t.backToPoint}
+              </button>
+            )}
+          </li>
+        ))}
+        <li data-step={0} data-current={current === 0 || undefined}>
+          <span>{t.historyOpened}</span>
+          {current !== 0 && rows.length > 0 && (
+            <button type="button" class="sim-link" onClick={() => store.jumpTo(0)}>
+              {t.backToPoint}
+            </button>
+          )}
+        </li>
+      </ol>
+      <button type="button" class="sim-button" onClick={onClose}>
+        {t.close}
       </button>
     </div>
   );

@@ -217,6 +217,172 @@ async function run(name) {
     assert.deepEqual((await groups(page))[0], ['map', 'screen', 'system']);
     step('a layout that fails to open falls back to the built-in one');
 
+    // The map of the phone's flow: a node per screen with its thumbnail, arrows from the rules.
+    const store = (fn) => page.evaluate(fn);
+    const node = (id) => page.locator(`[data-screen-node="${id}"]`);
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 4);
+    await page.waitForFunction(() => document.querySelector('[data-screen-node="s-call"] .sim-still [data-screen]') !== null, null, { timeout: 5000 });
+    assert.ok((await page.locator('.react-flow__edge').count()) >= 6, 'arrows drawn');
+    assert.ok(await page.getByText('Cualquier pantalla').isVisible());
+    assert.equal(await page.locator('[data-screen-node="s-battery"][data-overlay]').count(), 1);
+    assert.equal(await page.locator('[data-screen-node="s-lock"][data-start]').count(), 1);
+    assert.equal(await page.locator('.sim-map-counts').textContent(), '4 pantallas · 6 conexiones');
+    step('map: nodes with thumbnails, arrows, start and overlay marked');
+
+    // Moving a node is one step; undo puts it back.
+    const hostsBefore = await store(() => (globalThis.__mapHosts = [...globalThis.simEditor.previews.values()]).length);
+    const n0 = await node('s-chat').boundingBox();
+    await page.mouse.move(n0.x + n0.width / 2, n0.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(n0.x + n0.width / 2 + 10, n0.y + 40, { steps: 4 });
+    await page.mouse.move(n0.x + n0.width / 2 + 40, n0.y + 120, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForFunction(() => globalThis.simEditor.store.history.value.done.length === 1);
+    const placed = await store(() => globalThis.simEditor.store.participant.value.screens.map((s) => s.map ?? null));
+    assert.ok(placed.every((m) => m !== null), 'first move saves every position');
+    assert.ok(placed[2].y > 50, `chat moved down (${JSON.stringify(placed[2])})`);
+    await page.waitForTimeout(600);
+    assert.ok(await store(() => [...globalThis.simEditor.previews.values()].every((h, i) => h === globalThis.__mapHosts[i])), 'a move on the map leaves the previews alone');
+    assert.equal(hostsBefore, 2);
+    await page.locator('body').press('Control+z');
+    await page.waitForFunction(() => globalThis.simEditor.store.participant.value.screens.every((s) => s.map === undefined));
+    await page.waitForFunction((y) => Math.abs(document.querySelector('[data-screen-node="s-chat"]').getBoundingClientRect().y - y) < 2, n0.y);
+    step('node dragged in one step and put back with Ctrl+Z');
+
+    // A click that moves a pixel is a click, not a move.
+    const bat = await node('s-battery').boundingBox();
+    await page.mouse.move(bat.x + bat.width / 2, bat.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(bat.x + bat.width / 2 + 1, bat.y + 21);
+    await page.mouse.up();
+    await page.waitForFunction(() => globalThis.simEditor.store.selection.value?.screenId === 's-battery');
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), 0, 'no step for a still click');
+    assert.ok(await store(() => globalThis.simEditor.store.participant.value.screens.every((s) => s.map === undefined)));
+    step('a click with a pixel of jitter selects and records nothing');
+
+    // Duplicating (Ctrl+D and the inspector's button) leaves the other screens where they are.
+    // Where React Flow draws each screen, in map coordinates.
+    const boxes = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.react-flow__node')].map((e) => [e.dataset.id, e.style.transform])));
+    const xs0 = await boxes();
+    await node('s-call').focus();
+    await page.keyboard.press('Control+d');
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
+    const xs1 = await boxes();
+    for (const id of ['s-lock', 's-call', 's-chat', 's-battery']) assert.equal(xs1[id], xs0[id], `${id} stays after Ctrl+D`);
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), 1, 'duplicate is one step');
+    assert.equal(await page.evaluate(() => location.href.includes('editor')), true, 'Ctrl+D did not leave the page');
+    await page.locator('body').press('Control+z');
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 4);
+    assert.ok(await store(() => globalThis.simEditor.store.participant.value.screens.every((s) => s.map === undefined)));
+    await node('s-call').click();
+    await page.locator('.sim-inspector').getByRole('button', { name: 'Duplicar' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
+    assert.equal((await boxes())['s-chat'], xs0['s-chat'], 'chat stays after Duplicar');
+    await page.locator('body').press('Control+z');
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 4);
+    step('Ctrl+D and Duplicar copy a screen without moving the others; undo');
+
+    // A screen other rules lead to: deleting asks first.
+    await node('s-chat').click();
+    await page.locator('.sim-inspector').getByRole('button', { name: 'Borrar' }).click();
+    const confirm = page.getByRole('alertdialog');
+    await confirm.getByText('1 regla lleva a esta pantalla y se quedará sin destino.').waitFor();
+    await confirm.getByRole('button', { name: 'Enviar a la papelera' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 3);
+    assert.equal((await boxes())['s-battery'], xs0['s-battery'], 'battery stays after deleting chat');
+    await page.locator('body').press('Control+z');
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 4);
+    assert.equal(await store(() => globalThis.simEditor.store.project.value.trash.length), 0);
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), 0);
+    step('deleting a screen rules lead to asks first; undo');
+
+    // Focusing a node half out of view scrolls no container (the view pans, the page does not).
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Acercar' }).click();
+    await page.waitForTimeout(300);
+    await node('s-battery').focus();
+    await page.waitForTimeout(100);
+    const scrolled = await page.evaluate(() => {
+      const out = [];
+      for (let e = document.activeElement; e; e = e.parentElement) if (e.scrollTop || e.scrollLeft) out.push(`${e.className}:${e.scrollLeft},${e.scrollTop}`);
+      return out;
+    });
+    assert.deepEqual(scrolled, [], 'no container scrolled by the focus');
+    await page.getByRole('button', { name: 'Ajustar' }).click();
+    step('focus on a node out of view scrolls nothing');
+
+    // Keyboard: arrows move the focused node, one step per burst; Shift moves 10 px.
+    await node('s-chat').focus();
+    await page.waitForFunction(() => globalThis.simEditor.store.selection.value?.screenId === 's-chat');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.waitForFunction(() => {
+      const s = globalThis.simEditor.store.participant.value.screens[2];
+      return s.map?.x === 403 && s.map?.y === 10;
+    });
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), 1, 'arrow presses in a burst are one step');
+    step('arrows move the node 1 px, Shift 10 px, in one step');
+
+    // N: a new screen, selected and focused; the inspector renames it in one step.
+    await page.keyboard.press('n');
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
+    await page.waitForFunction(() => document.activeElement?.dataset.screenNode && document.activeElement.dataset.screenNode === globalThis.simEditor.store.selection.value?.screenId);
+    const nameField = page.locator('.sim-inspector').getByLabel('Nombre');
+    assert.equal(await nameField.inputValue(), 'Pantalla');
+    await nameField.fill('Ajustes');
+    await nameField.press('Tab');
+    await page.waitForFunction(() => [...document.querySelectorAll('.sim-map-name')].some((e) => e.textContent === 'Ajustes'));
+    const steps = await store(() => globalThis.simEditor.store.history.value.done.map((s) => s.label.code));
+    assert.deepEqual(steps, ['moveMap', 'create', 'rename']);
+    assert.equal(await page.locator('[data-screen-node][data-unreachable]').count(), 1, 'the new screen is not reached yet');
+    step('N creates a screen; the inspector renames it in one step');
+
+    // The previews start again a moment after a change to the flow.
+    await page.waitForFunction(() => [...globalThis.simEditor.previews.values()].some((h, i) => h !== globalThis.__mapHosts[i]), null, { timeout: 3000 });
+    step('previews start again after a change to the flow');
+
+    // Delete to the trash, then undo; the start screen cannot go.
+    await page.locator('.sim-inspector').getByRole('button', { name: 'Borrar' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 4);
+    assert.equal(await store(() => globalThis.simEditor.store.project.value.trash.length), 1);
+    await page.locator('body').press('Control+z');
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
+    await page.getByRole('button', { name: 'Ajustar' }).click();
+    await page.waitForTimeout(300);
+    await node('s-lock').click();
+    await page.locator('.sim-inspector').getByRole('button', { name: 'Borrar' }).click();
+    await page.getByRole('alert').filter({ hasText: 'La pantalla de inicio no se puede borrar' }).waitFor();
+    assert.equal(await page.locator('[data-screen-node]').count(), 5);
+    step('delete to the trash and undo; the start screen is refused with a notice');
+
+    // History: back to a point.
+    await page.getByRole('button', { name: 'Historial' }).click();
+    const history = page.getByRole('dialog', { name: 'Historial' });
+    await history.locator('[data-step="2"]').getByRole('button', { name: 'Volver a este punto' }).click();
+    await page.waitForFunction(() => globalThis.simEditor.store.history.value.done.length === 2);
+    await page.waitForFunction(() => [...document.querySelectorAll('.sim-map-name')].some((e) => e.textContent === 'Pantalla'), null, { timeout: 2000 });
+    await history.locator('[data-step="3"]').getByRole('button', { name: 'Volver a este punto' }).click();
+    await page.waitForFunction(() => globalThis.simEditor.store.history.value.done.length === 3);
+    await page.keyboard.press('Escape');
+    step('history: back to a point and forward again');
+
+    // Another device: its own flow.
+    await page.getByRole('tab', { name: 'Portátil de Marta' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 1);
+    assert.equal(await page.locator('[data-screen-node="s-desk"]').count(), 1);
+    await page.getByRole('tab', { name: 'Móvil de Ana' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
+    step('device tabs switch the flow');
+
+    // Everything is kept in this browser across a reload.
+    await page.waitForFunction(() => globalThis.simEditor.store.saveState.value === 'saved');
+    await page.reload();
+    await ready(page);
+    await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
+    assert.ok(await page.locator('.sim-map-name', { hasText: 'Ajustes' }).isVisible());
+    assert.equal(await store(() => globalThis.simEditor.store.participant.value.screens[2].map.x), 403);
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), 0, 'the history is the session');
+    step('project kept across a reload');
+
     // Phone: one panel at a time, bottom bar, the inspector as a sheet.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.sim-phone-nav').waitFor();
@@ -229,6 +395,13 @@ async function run(name) {
     await page.locator('.sim-phone-nav').getByRole('button', { name: 'Mapa' }).click();
     await page.locator('.sim-phone-view [data-panel="map"]').waitFor();
     step('phone layout');
+    // Selecting a screen on the map opens its inspector as a sheet.
+    await page.getByRole('button', { name: 'Inspector', expanded: true }).click();
+    await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+    await page.locator('.sim-phone-view [data-screen-node="s-call"]').click();
+    await page.locator('.sim-sheet .sim-inspector').getByText('Pantalla', { exact: true }).waitFor();
+    assert.equal(await page.locator('.sim-sheet').getByLabel('Nombre').inputValue(), 'Llamada');
+    step('phone: a screen selected on the map opens the inspector sheet');
     await page.setViewportSize({ width: 1280, height: 800 });
     await ready(page);
 

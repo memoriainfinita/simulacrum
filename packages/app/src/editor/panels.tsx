@@ -2,12 +2,12 @@
 // The editor's panels. Each one is rendered once, into a node of its own, and
 // the dock or the phone layout only moves that node around: hiding a panel,
 // changing layout or crossing to the phone width keeps what is half typed,
-// scrolled or playing in it. The panels the editor's later steps fill are, for
+// scrolled or playing in it. The panels the editor's later blocks fill are, for
 // now, only their name.
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Signal } from '@preact/signals';
-import type { Device, Project, Scene, SystemPack } from '@simulacrum/core';
+import type { Device, SystemPack } from '@simulacrum/core';
 import { ActorHost } from '../actor/host.ts';
 import { Stage } from '../actor/stage.tsx';
 import { browserClock } from '../ports/clock.ts';
@@ -16,6 +16,9 @@ import { noStorage } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
 import { t } from '../i18n.ts';
 import type { Layouts, PanelId } from './layouts.ts';
+import { InspectorPanel } from './InspectorPanel.tsx';
+import { MapPanel } from './MapPanel.tsx';
+import type { EditorStore } from './store.ts';
 import { previewLayout, type Rect } from './previewGrid.ts';
 
 export interface EditorSettings {
@@ -25,8 +28,8 @@ export interface EditorSettings {
 }
 
 export interface EditorContext {
-  project: Project;
-  scene: Scene;
+  /** The project being edited, its history and what is selected. */
+  store: EditorStore;
   files: MediaFiles;
   packFor(systemId: string): SystemPack | null;
   layouts: Signal<Layouts>;
@@ -68,6 +71,8 @@ export function PanelSlot({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
 
 function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'stage') return <StagePanel ctx={ctx} />;
+  if (id === 'map') return <MapPanel ctx={ctx} />;
+  if (id === 'inspector') return <InspectorPanel ctx={ctx} />;
   return (
     <div class="sim-placeholder" aria-label={panelName(id)}>
       {panelName(id)}
@@ -82,7 +87,8 @@ function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
  * resizing the panel moves the previews and never rebuilds them.
  */
 function StagePanel({ ctx }: { ctx: EditorContext }) {
-  const { project, scene } = ctx;
+  const project = ctx.store.project.value;
+  const scene = ctx.store.scene.value;
   const hidden = ctx.layouts.value.hiddenPreviews;
   const seen = ctx.visible.value.has('stage');
   const active = seen || ctx.settings.value.hiddenPreviews === 'active';
@@ -138,15 +144,19 @@ interface TileProps {
 function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProps) {
   const [host, setHost] = useState<ActorHost | null>(null);
   const fps = ctx.settings.value.previewFps;
+  // A while after each change to what the device shows, the preview starts again with it.
+  const version = ctx.store.previewVersion.value;
   useEffect(() => {
+    const project = ctx.store.project.peek();
+    const scene = ctx.store.scene.peek();
     let started: ActorHost | null = null;
     let gone = false;
     // A preview of its own: no snapshot, no log and no messages, so the real device and the operator never see it.
     void ActorHost.start({
-      project: ctx.project,
-      sceneId: ctx.scene.id,
+      project,
+      sceneId: scene.id,
       deviceId: device.id,
-      takeId: ctx.scene.takes[0]?.id ?? null,
+      takeId: scene.takes[0]?.id ?? null,
       autoStart: true,
       mode: 'preview',
       clock: browserClock,
@@ -171,7 +181,7 @@ function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProp
         if (previews.get(device.id) === started) previews.delete(device.id);
       }
     };
-  }, [device.id, fps]);
+  }, [device.id, fps, version]);
   useEffect(() => host?.setDrawing(active), [host, active]);
   return (
     <figure class="sim-preview" data-preview={device.id} data-enlarged={enlarged || undefined} style={{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }}>

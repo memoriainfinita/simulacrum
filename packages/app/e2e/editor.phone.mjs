@@ -51,6 +51,25 @@ try {
     await page.reload();
   }
   await page.waitForFunction(() => globalThis.simEditor !== undefined, null, { timeout: 15000 });
+  // The editor keeps its project in the browser: start from the example, whatever an earlier run left.
+  const kept = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const req = indexedDB.open('simulacrum');
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('projects')) return (db.close(), resolve(false));
+          const tx = db.transaction('projects', 'readwrite');
+          tx.objectStore('projects').delete(globalThis.simEditor.store.project.value.id);
+          tx.oncomplete = () => (db.close(), resolve(true));
+        };
+        req.onerror = () => resolve(false);
+      }),
+  );
+  if (kept) {
+    await page.reload();
+    await page.waitForFunction(() => globalThis.simEditor !== undefined, null, { timeout: 15000 });
+  }
   step('opened', await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints })));
 
   const cdp = await page.context().newCDPSession(page);
@@ -112,6 +131,38 @@ try {
   await tap(await center(nav.getByRole('button', { name: /^(Mapa|Map)$/ })));
   await page.locator('.sim-phone-view [data-panel="map"]').waitFor();
   step('phone: inspector sheet, then the map');
+
+  // The map by touch: a tap selects a screen and opens its sheet; a node dragged with the finger is one step.
+  await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+  await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.querySelectorAll('.sim-phone-view [data-screen-node]').length === 4, null, { timeout: 10000 });
+  await sleep(400);
+  await tap(await center(page.locator('[data-screen-node="s-call"]')));
+  await page.locator('.sim-sheet .sim-inspector input:not([type])').waitFor();
+  assert.equal(await page.locator('.sim-sheet .sim-inspector input:not([type])').inputValue(), 'Llamada');
+  step('phone map: a tap on a screen opens its inspector sheet');
+  await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+  await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  const chat = page.locator('[data-screen-node="s-chat"]');
+  const c0 = await chat.boundingBox();
+  await drag({ x: c0.x + c0.width / 2, y: c0.y + 12 }, { x: c0.x + c0.width / 2, y: c0.y + 92 });
+  const moved = await page.evaluate(() => ({ steps: globalThis.simEditor.store.history.value.done.length, map: globalThis.simEditor.store.participant.value.screens[2].map ?? null }));
+  step('phone map: node dragged by touch', moved);
+  assert.equal(await page.locator('.sim-sheet').count(), 0, 'moving a node does not open the sheet');
+  assert.equal(moved.steps, 1, 'one step');
+  assert.ok(moved.map && moved.map.y > 0, 'saved lower');
+  await tap(await center(page.getByRole('button', { name: /^(Deshacer|Undo)$/ })));
+  await page.waitForFunction(() => globalThis.simEditor.store.participant.value.screens.every((s) => s.map === undefined));
+  step('phone map: Deshacer by touch puts it back');
+  await sleep(700);
+  const view0 = await page.evaluate(() => document.querySelector('.sim-phone-view .react-flow__viewport').style.transform);
+  const pane = await page.locator('.sim-phone-view .react-flow__pane').boundingBox();
+  // A finger rests a moment before it moves; without that pause d3-zoom takes the first moves as part of a tap.
+  await drag({ x: pane.x + pane.width / 2, y: pane.y + pane.height - 40 }, { x: pane.x + pane.width / 2 - 60, y: pane.y + pane.height - 90 }, 50);
+  const view1 = await page.evaluate(() => document.querySelector('.sim-phone-view .react-flow__viewport').style.transform);
+  assert.notEqual(view1, view0, 'the view pans with the finger');
+  assert.equal(await page.evaluate(() => globalThis.simEditor.store.history.value.done.length), 0, 'panning is not an edit');
+  step('phone map: the view pans with the finger, no edit');
 
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });

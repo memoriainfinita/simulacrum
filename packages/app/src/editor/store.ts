@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The project being edited: every change goes through the core's edits, so
+// each one is a step of the session's history (board AL), and the project is
+// saved in this browser a moment after it changes. The history lasts for the
+// session; the project stays.
+import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
+import {
+  emptyHistory,
+  jumpTo as jumpHistory,
+  record,
+  redo as redoHistory,
+  undo as undoHistory,
+  type EditLabel,
+  type EditResult,
+  type History,
+  type IdSource,
+  type Notice,
+  type Participant,
+  type Patch,
+  type Project,
+  type Scene,
+  type Storage,
+} from '@simulacrum/core';
+
+export type Selection = { kind: 'screen'; screenId: string } | { kind: 'device' } | null;
+export type SaveState = 'saved' | 'pending' | 'failed';
+
+/** Wait after the last change before saving and before the previews start again. */
+export const SAVE_DELAY_MS = 500;
+export const PREVIEW_DELAY_MS = 400;
+
+/** Changes that only move screens on the map leave the previews alone. */
+export function onlyMapPositions(patches: readonly Patch[]): boolean {
+  return patches.length > 0 && patches.every((p) => p.path.includes('map'));
+}
+
+/** Ids for new things: random, so two editors never hand out the same one. */
+export const randomIds: IdSource = {
+  next: () => `id-${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`,
+};
+
+export interface EditorStore {
+  project: ReadonlySignal<Project>;
+  history: ReadonlySignal<History>;
+  sceneId: ReadonlySignal<string>;
+  scene: ReadonlySignal<Scene>;
+  /** The device whose flow the map and the inspector edit (top bar tabs). */
+  deviceId: ReadonlySignal<string>;
+  participant: ReadonlySignal<Participant | null>;
+  selection: ReadonlySignal<Selection>;
+  /** Last edit refused, to show its notice. */
+  notice: ReadonlySignal<Notice | null>;
+  /** Grows with each change to what the devices show; the previews start again on it, a moment later. */
+  previewVersion: ReadonlySignal<number>;
+  saveState: ReadonlySignal<SaveState>;
+  ids: IdSource;
+  /** Applies an edit's result. Edits of one gesture share `gesture` and are one step. Returns whether it was applied. */
+  apply(result: EditResult, gesture?: string, label?: EditLabel): boolean;
+  undo(): void;
+  redo(): void;
+  /** "Volver a este punto": `count` steps done. */
+  jumpTo(count: number): void;
+  setDevice(deviceId: string): void;
+  select(selection: Selection): void;
+  dismissNotice(): void;
+  /** Saves now what is waiting to be saved. */
+  flush(): Promise<void>;
+}
+
+export interface StoreOptions {
+  project: Project;
+  sceneId: string;
+  deviceId?: string;
+  storage: Pick<Storage, 'saveProject'>;
+  ids?: IdSource;
+}
+
+export function createStore(options: StoreOptions): EditorStore {
+  const project = signal(options.project);
+  const history = signal<History>(emptyHistory());
+  const sceneId = signal(options.sceneId);
+  const scene = computed(() => project.value.scenes.find((s) => s.id === sceneId.value) ?? project.value.scenes[0]!);
+  const deviceId = signal(options.deviceId ?? scene.value.participants[0]?.deviceId ?? '');
+  const participant = computed(() => scene.value.participants.find((p) => p.deviceId === deviceId.value) ?? null);
+  const selection = signal<Selection>(null);
+  const notice = signal<Notice | null>(null);
+  const flowVersion = signal(0);
+  const previewVersion = signal(0);
+  const saveState = signal<SaveState>('saved');
+
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let previewTimer: ReturnType<typeof setTimeout> | null = null;
+  let saving: Promise<void> = Promise.resolve();
+
+  const save = (): Promise<void> => {
+    if (saveTimer !== null) clearTimeout(saveTimer);
+    saveTimer = null;
+    const value = project.peek();
+    saving = saving
+      .then(() => options.storage.saveProject(value.id, value))
+      .then(
+        () => {
+          if (project.peek() === value) saveState.value = 'saved';
+        },
+        () => {
+          saveState.value = 'failed';
+        },
+      );
+    return saving;
+  };
+
+  const changed = (patches: readonly Patch[]) => {
+    saveState.value = 'pending';
+    if (saveTimer !== null) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void save(), SAVE_DELAY_MS);
+    if (onlyMapPositions(patches)) return;
+    flowVersion.value++;
+    if (previewTimer !== null) clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => (previewVersion.value = flowVersion.peek()), PREVIEW_DELAY_MS);
+  };
+
+  /** What is selected may be gone after an edit, an undo or a jump. */
+  const keepSelection = () => {
+    const s = selection.peek();
+    const p = participant.peek();
+    if (s?.kind === 'screen' && !p?.screens.some((x) => x.id === s.screenId)) selection.value = null;
+    if (!p && scene.peek().participants[0]) deviceId.value = scene.peek().participants[0]!.deviceId;
+  };
+
+  const store: EditorStore = {
+    project,
+    history,
+    sceneId,
+    scene,
+    deviceId,
+    participant,
+    selection,
+    notice,
+    previewVersion,
+    saveState,
+    ids: options.ids ?? randomIds,
+    apply(result, gesture, label) {
+      if (result.status === 'refused') {
+        notice.value = result.notice;
+        return false;
+      }
+      const change = label ? { ...result.change, label } : result.change;
+      if (change.patches.length === 0) return true;
+      batch(() => {
+        project.value = change.project;
+        history.value = record(history.peek(), change, gesture);
+        notice.value = null;
+        keepSelection();
+      });
+      changed(change.patches);
+      return true;
+    },
+    undo() {
+      const step = history.peek().done.at(-1);
+      const r = undoHistory(history.peek(), project.peek());
+      if (!r || !step) return;
+      batch(() => {
+        project.value = r.project;
+        history.value = r.history;
+        keepSelection();
+      });
+      changed(step.inverse);
+    },
+    redo() {
+      const step = history.peek().undone.at(-1);
+      const r = redoHistory(history.peek(), project.peek());
+      if (!r || !step) return;
+      batch(() => {
+        project.value = r.project;
+        history.value = r.history;
+        keepSelection();
+      });
+      changed(step.patches);
+    },
+    jumpTo(count) {
+      const h = history.peek();
+      const steps = count < h.done.length ? h.done.slice(count) : h.undone.slice(-(count - h.done.length));
+      const r = jumpHistory(h, project.peek(), count);
+      if (r.project === project.peek()) return;
+      batch(() => {
+        project.value = r.project;
+        history.value = r.history;
+        keepSelection();
+      });
+      changed(steps.flatMap((s) => s.patches));
+    },
+    setDevice(id) {
+      if (id === deviceId.peek()) return;
+      batch(() => {
+        deviceId.value = id;
+        selection.value = null;
+      });
+    },
+    select(s) {
+      selection.value = s;
+    },
+    dismissNotice() {
+      notice.value = null;
+    },
+    flush() {
+      return saveTimer !== null ? save() : saving;
+    },
+  };
+  return store;
+}

@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Inspector of what is selected: a screen of the flow (name, kind, start
+// screen, duplicate, delete to the trash) or, with nothing selected, the
+// device whose flow is open. Rules are read here in words (board AU); writing
+// them comes with the rules editor.
+import { useRef, useState } from 'preact/hooks';
+import { rulesOf, update, usages, type Participant, type Rule, type Screen } from '@simulacrum/core';
+import { t } from '../i18n.ts';
+import { mapModel } from './mapModel.ts';
+import { duplicateScreen, trashScreen } from './MapPanel.tsx';
+import type { EditorContext } from './panels.tsx';
+import type { EditorStore } from './store.ts';
+import { describeRule, namesFor, type Names } from './words.ts';
+
+let sessions = 0;
+
+export function InspectorPanel({ ctx }: { ctx: EditorContext }) {
+  const { store } = ctx;
+  const participant = store.participant.value;
+  const selection = store.selection.value;
+  if (!participant) return <p class="sim-empty">{t.inspectorEmpty}</p>;
+  const names = namesFor(store.project.value, store.scene.value, participant);
+  const screen = selection?.kind === 'screen' ? participant.screens.find((s) => s.id === selection.screenId) : undefined;
+  return (
+    <div class="sim-inspector">
+      {store.notice.value && <EditNotice store={store} />}
+      {screen ? <ScreenInspector key={screen.id} store={store} participant={participant} screen={screen} names={names} /> : <DeviceInspector ctx={ctx} participant={participant} names={names} />}
+    </div>
+  );
+}
+
+function EditNotice({ store }: { store: EditorStore }) {
+  const n = store.notice.value!;
+  return (
+    <div role="alert" class="sim-notice sim-inspector-notice">
+      <span>{n.code === 'startScreenInUse' ? t.noticeStartScreen : t.noticeRefused}</span>
+      <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => store.dismissNotice()}>
+        ×
+      </button>
+    </div>
+  );
+}
+
+function ScreenInspector({ store, participant, screen, names }: { store: EditorStore; participant: Participant; screen: Screen; names: Names }) {
+  const ref = { kind: 'screen' as const, sceneId: store.scene.value.id, deviceId: participant.deviceId, screenId: screen.id };
+  const isStart = participant.startScreenId === screen.id;
+  const overlay = screen.kind === 'overlay';
+  // Typing a name is one step of the history while the field keeps the focus.
+  const nameGesture = useRef<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  // Rules of other screens or of the device that lead here (one rule may go here more than once).
+  const used = [...new Set(usages(store.project.value, { kind: 'screen', sceneId: ref.sceneId, deviceId: ref.deviceId, id: screen.id }).filter((u) => u.ruleId !== undefined && u.screenId !== screen.id).map((u) => u.ruleId))];
+  const rename = (value: string) => {
+    setDraft(value);
+    if (value.trim() === '') return;
+    store.apply(update(store.project.peek(), ref, { name: value }), nameGesture.current ?? undefined, { code: 'rename', params: { name: value } });
+  };
+  const trash = () => {
+    const ok = trashScreen(store, screen.id);
+    setConfirming(false);
+    if (ok) store.select(null);
+  };
+  const elementRules = screen.elements.flatMap((el) => el.rules.map((rule) => ({ rule, elementId: el.id })));
+  return (
+    <form class="sim-inspector-form" aria-label={`${t.screenHeading}: ${screen.name}`} onSubmit={(e) => e.preventDefault()}>
+      <h2 class="sim-inspector-heading">{t.screenHeading}</h2>
+      <label class="sim-field">
+        <span>{t.name}</span>
+        <input
+          value={draft ?? screen.name}
+          onFocus={() => (nameGesture.current = `name-${++sessions}`)}
+          onBlur={() => {
+            nameGesture.current = null;
+            setDraft(null);
+          }}
+          onInput={(e) => rename((e.target as HTMLInputElement).value)}
+          aria-invalid={draft !== null && draft.trim() === ''}
+        />
+      </label>
+      <fieldset class="sim-field">
+        <legend>{t.kind}</legend>
+        <label class="sim-check">
+          <input type="radio" name="sim-screen-kind" checked={!overlay} onChange={() => store.apply(update(store.project.peek(), ref, { kind: 'normal' }))} />
+          {t.kindNormal}
+        </label>
+        <label class="sim-check" title={isStart ? t.startNotOverlay : t.kindOverlayHint}>
+          <input type="radio" name="sim-screen-kind" checked={overlay} disabled={isStart} aria-describedby={isStart ? 'sim-start-not-overlay' : undefined} onChange={() => store.apply(update(store.project.peek(), ref, { kind: 'overlay' }))} />
+          {t.kindOverlay}
+        </label>
+        {isStart && (
+          <p id="sim-start-not-overlay" class="sim-hint">
+            {t.startNotOverlay}
+          </p>
+        )}
+      </fieldset>
+      <label class="sim-check" title={overlay ? t.overlayNotStart : undefined}>
+        <input
+          type="checkbox"
+          checked={isStart}
+          disabled={isStart || overlay}
+          aria-describedby={overlay ? 'sim-overlay-not-start' : undefined}
+          onChange={() =>
+            store.apply(update(store.project.peek(), { kind: 'participant', sceneId: ref.sceneId, deviceId: ref.deviceId }, { startScreenId: screen.id }), undefined, { code: 'start', params: { name: screen.name } })
+          }
+        />
+        {t.startScreen}
+      </label>
+      {overlay && (
+        <p id="sim-overlay-not-start" class="sim-hint">
+          {t.overlayNotStart}
+        </p>
+      )}
+      <div class="sim-inspector-actions">
+        <button type="button" class="sim-button" onClick={() => duplicateScreen(store, screen.id)}>
+          {t.duplicate}
+        </button>
+        <button type="button" class="sim-button" aria-expanded={confirming} aria-describedby={isStart ? 'sim-delete-start' : undefined} onClick={() => (used.length > 0 && !isStart ? setConfirming(!confirming) : trash())}>
+          {t.delete}
+        </button>
+      </div>
+      {isStart && (
+        <p id="sim-delete-start" class="sim-hint">
+          {t.deleteStart}
+        </p>
+      )}
+      {confirming && (
+        <div role="alertdialog" aria-label={t.delete} class="sim-confirm">
+          <p>{t.deleteUsed(used.length)}</p>
+          <div class="sim-inspector-actions">
+            <button type="button" class="sim-button sim-danger" onClick={trash} ref={(b) => b?.focus()}>
+              {t.deleteConfirm}
+            </button>
+            <button type="button" class="sim-button" onClick={() => setConfirming(false)}>
+              {t.cancel}
+            </button>
+          </div>
+        </div>
+      )}
+      <RuleList heading={t.screenRules} rules={screen.rules.map((rule) => ({ rule }))} names={names} />
+      <RuleList heading={t.elementRules} rules={elementRules} names={names} />
+    </form>
+  );
+}
+
+function DeviceInspector({ ctx, participant, names }: { ctx: EditorContext; participant: Participant; names: Names }) {
+  const { store } = ctx;
+  const device = store.project.value.devices.find((d) => d.id === participant.deviceId);
+  if (!device) return null;
+  const model = mapModel(store.project.value, store.scene.value, participant, t);
+  const deviceRules = [...rulesOf(participant)].filter((s) => s.level === 'device').map((s) => ({ rule: s.rule }));
+  return (
+    <div class="sim-inspector-form" aria-label={`${t.deviceHeading}: ${device.name}`}>
+      <h2 class="sim-inspector-heading">{t.deviceHeading}</h2>
+      <p class="sim-inspector-title">{device.name}</p>
+      <p class="sim-hint">
+        {t.deviceSize(device.profile.width, device.profile.height)} · {t.screensCount(participant.screens.length)}
+      </p>
+      <p class="sim-hint">{t.inspectorEmpty}</p>
+      <RuleList heading={t.deviceRules} rules={deviceRules} names={names} unmapped={new Set(model.deviceBadges.map((b) => b.ruleId))} />
+    </div>
+  );
+}
+
+function RuleList({ heading, rules, names, unmapped }: { heading: string; rules: { rule: Rule; elementId?: string }[]; names: Names; unmapped?: Set<string> }) {
+  return (
+    <section class="sim-rules" aria-label={heading}>
+      <h3>
+        {heading} <span class="sim-hint">· {t.rulesReadOnly}</span>
+      </h3>
+      {rules.length === 0 ? (
+        <p class="sim-hint">{t.noRules}</p>
+      ) : (
+        <ol>
+          {rules.map(({ rule, elementId }) => {
+            const r = describeRule(rule, t, names, elementId);
+            return (
+              <li key={rule.id} class="sim-rule" data-rule={rule.id} data-unmapped={unmapped?.has(rule.id) || undefined}>
+                <p>
+                  <span class="sim-rule-key">{t.when}</span> {r.when}
+                </p>
+                {r.condition && (
+                  <p>
+                    <span class="sim-rule-key">{t.condition}</span> {r.condition}
+                  </p>
+                )}
+                <p class="sim-rule-key">{t.then}</p>
+                <ul>
+                  {r.actions.map((a, i) => (
+                    <li key={i} style={{ paddingInlineStart: `${a.depth * 16}px` }}>
+                      {a.text}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

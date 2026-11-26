@@ -267,9 +267,10 @@ describe('integrity', () => {
     const p = marta();
     const part = p.scenes[0]!.participants[0]!;
     p.scenes[0]!.takes[1]!.initial.startScreens['dev-phone'] = 's-battery';
-    const photo = part.screens[1]!.elements[0]!;
-    if (photo.type !== 'image') throw new Error('fixture');
-    photo.mediaId = 'm-ring';
+    // The call component's icon must be an image.
+    const caller = part.screens[1]!.elements[0]!;
+    if (caller.type !== 'system') throw new Error('fixture');
+    caller.iconMediaId = 'm-ring';
     part.screens[0]!.elements[0]!.rules.push({ id: 'el-shown', event: { type: 'screenShown' }, actions: [] });
     part.rules.push({ id: 'pc-only', event: { type: 'click' }, actions: [] });
     expect(codes(p)).toEqual(expect.arrayContaining(['overlayStartScreen:s-battery', 'mediaKindMismatch:m-ring', 'ruleNeverFires:screenShown', 'eventNotForDevice:click']));

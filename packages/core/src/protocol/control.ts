@@ -108,7 +108,10 @@ export function projectForActor(project: Project, deviceId: string, sceneIds: re
     for (const p of s.participants) {
       for (const screen of p.screens) {
         if (screen.backgroundMediaId) media.add(screen.backgroundMediaId);
-        for (const el of screen.elements) if (el.type === 'image' || el.type === 'video') media.add(el.mediaId);
+        for (const el of screen.elements) {
+          if (el.type === 'image' || el.type === 'video') media.add(el.mediaId);
+          if (el.type === 'system' && el.iconMediaId) media.add(el.iconMediaId);
+        }
       }
       for (const site of rulesOf(p)) {
         for (const { action } of actionsOf(site.rule.actions)) {

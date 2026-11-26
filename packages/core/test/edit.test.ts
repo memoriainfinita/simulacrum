@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { checkIntegrity } from '../src/format/integrity.ts';
 import { cutForPurge, emptyHistory, jumpTo, record, redo, undo, type EditResult, type History } from '../src/edit/history.ts';
 import { uniqueName } from '../src/edit/names.ts';
-import { create, createScene, duplicate, move, remove, update } from '../src/edit/ops.ts';
+import { create, createDevice, createScene, duplicate, move, remove, update } from '../src/edit/ops.ts';
+import { mapPositions } from '../src/analysis/map.ts';
 import { filesOf, moveToTrash, planRestore, purge, restore } from '../src/edit/trash.ts';
 import { applyPatches, Tx } from '../src/edit/tx.ts';
 import { usages } from '../src/edit/usages.ts';
@@ -134,6 +135,33 @@ describe('edits', () => {
     expect(scene.participants[1]!.screens).toHaveLength(1);
     expect(scene.participants[1]!.startScreenId).toBe(scene.participants[1]!.screens[0]!.id);
     expect(scene.variables).toEqual(p.scenes[0]!.variables);
+  });
+});
+
+describe('devices and the map', () => {
+  it('adds a device with an empty map or a copy of the flows of another device', () => {
+    const p = marta();
+    const base = p.devices[0]!;
+    const empty = ok(createDevice(p, { device: { ...base, id: 'dev-new' }, sceneId: 'scene-1', start: 'empty', firstScreenName: 'Pantalla 1' }, counter()));
+    const added = empty.project.scenes[0]!.participants.at(-1)!;
+    expect(empty.project.devices.at(-1)!.name).toBe('Móvil de Ana (2)');
+    expect(added).toMatchObject({ deviceId: 'dev-new', startScreenId: added.screens[0]!.id });
+
+    const copied = ok(createDevice(p, { device: { ...base, id: 'dev-copy', name: 'Móvil B' }, sceneId: 'scene-1', start: { fromDeviceId: 'dev-phone' }, firstScreenName: 'P' }, counter()));
+    const copy = copied.project.scenes[0]!.participants.at(-1)!;
+    expect({ ...copy, deviceId: 'dev-phone' }).toEqual(p.scenes[0]!.participants[0]);
+    expect(undone(copied)).toEqual(p);
+  });
+
+  it('keeps saved map positions and places the rest beside the screen before', () => {
+    const p = marta();
+    const moved = ok(update(p, phoneScreen('s-call'), { map: { x: 500, y: 200 } })).project;
+    const pos = mapPositions(moved.scenes[0]!.participants[0]!, 300);
+    expect(pos['s-lock']).toEqual({ x: 0, y: 0, saved: false });
+    expect(pos['s-call']).toEqual({ x: 500, y: 200, saved: true });
+    expect(pos['s-chat']).toEqual({ x: 800, y: 200, saved: false });
+    // Moving a node is not a change to what plays.
+    expect(flowFingerprint(phone(moved), 'take-1')).toBe(flowFingerprint(phone(p), 'take-1'));
   });
 });
 

@@ -44,7 +44,11 @@ export type NoticeCode =
   /** Restoring: a screen whose device is not in the scene needs a target. */
   | 'restoreNeedsTarget'
   /** The take's log was recorded with a different flow: the replay may not match what was shot. */
-  | 'logProjectChanged';
+  | 'logProjectChanged'
+  /** The flow set a theme the device's system pack does not have (`theme`, `systemId`): it stays as it is. */
+  | 'themeUnavailable'
+  /** A system element's role is not in the device's pack (`elementId`, `role`, `systemId`): it is drawn empty. */
+  | 'componentMissing';
 
 export interface Notice {
   code: NoticeCode;

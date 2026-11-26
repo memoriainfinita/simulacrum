@@ -233,6 +233,7 @@ export function checkIntegrity(project: Project, options: IntegrityOptions = {})
           segs([...segmentsOfElement(el)], ctx);
           if (el.type === 'image') expectMedia(el.mediaId, ['image'], ctx);
           if (el.type === 'video') expectMedia(el.mediaId, ['video'], ctx);
+          if (el.type === 'system' && el.iconMediaId !== undefined) expectMedia(el.iconMediaId, ['image'], ctx);
           if (el.type === 'conversation') {
             for (const item of el.items) {
               if (item.arrival.after === 'message' && !messages.has(item.arrival.messageId)) {

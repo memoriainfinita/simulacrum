@@ -104,7 +104,15 @@
               "kind": "normal",
               "mode": "build",
               "elements": [
-                { "id": "e-photo", "type": "image", "frame": { "x": 95, "y": 160, "w": 200, "h": 200 }, "rules": [], "mediaId": "m-photo" },
+                {
+                  "id": "e-caller",
+                  "type": "system",
+                  "role": "call",
+                  "frame": { "x": 0, "y": 110, "w": 390, "h": 360 },
+                  "rules": [],
+                  "texts": { "title": [{ "text": "Marta" }], "text": [{ "text": "Llamada entrante" }] },
+                  "iconMediaId": "m-photo"
+                },
                 {
                   "id": "e-accept",
                   "type": "button",

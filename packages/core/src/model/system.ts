@@ -8,6 +8,91 @@ export const SYSTEM_FORMAT_VERSION = 1;
 
 export const ScriptSchema = v.picklist(['latin', 'cyrillic', 'greek', 'arabic', 'hebrew', 'han', 'kana', 'hangul', 'other']);
 
+// ---------------------------------------------------------------- components
+// A component is a tree of parts: data only, no code (board V). Each style
+// value is a literal or a reference to a role of the pack's tokens; states
+// override styles; slots are filled by the runtime (time, battery, title...).
+
+export const ComponentRoleSchema = v.picklist([
+  'statusBar', 'navigation', 'appIcon', 'notification', 'dialog', 'keyboard', 'call', 'lockScreen',
+  'window', 'taskbar', 'menu', 'desktop', 'cursor',
+]);
+export type ComponentRole = v.InferOutput<typeof ComponentRoleSchema>;
+
+/** `color.surface`, `shape.radius`, `typography.title`... */
+export const TokenRefSchema = v.strictObject({ token: v.pipe(v.string(), v.regex(/^(color|shape|typography)\.[A-Za-z0-9_-]+$/)) });
+const Len = v.union([v.number(), TokenRefSchema]);
+const Paint = v.union([v.string(), TokenRefSchema]);
+const Size = v.union([v.number(), v.picklist(['fill', 'hug'])]);
+
+export const PartStyleSchema = v.strictObject({
+  direction: v.exactOptional(v.picklist(['row', 'column'])),
+  gap: v.exactOptional(Len),
+  padding: v.exactOptional(v.union([Len, v.tuple([Len, Len, Len, Len])])),
+  align: v.exactOptional(v.picklist(['start', 'center', 'end', 'stretch'])),
+  justify: v.exactOptional(v.picklist(['start', 'center', 'end', 'between'])),
+  width: v.exactOptional(Size),
+  height: v.exactOptional(Size),
+  grow: v.exactOptional(v.number()),
+  /** `absolute`: placed by top, right, bottom and left inside its parent. */
+  position: v.exactOptional(v.picklist(['flow', 'absolute'])),
+  top: v.exactOptional(Len),
+  right: v.exactOptional(Len),
+  bottom: v.exactOptional(Len),
+  left: v.exactOptional(Len),
+  background: v.exactOptional(Paint),
+  color: v.exactOptional(Paint),
+  radius: v.exactOptional(Len),
+  borderWidth: v.exactOptional(Len),
+  borderColor: v.exactOptional(Paint),
+  /** A typography role, CSS font shorthand ("600 15px Inter"). */
+  font: v.exactOptional(TokenRefSchema),
+  fontSize: v.exactOptional(Len),
+  fontWeight: v.exactOptional(v.number()),
+  textAlign: v.exactOptional(v.picklist(['start', 'center', 'end'])),
+  opacity: v.exactOptional(v.number()),
+});
+export type PartStyle = v.InferOutput<typeof PartStyleSchema>;
+
+export const PartStateSchema = v.picklist(['pressed', 'dismissed', 'hover']);
+/** Data the runtime puts into a component. */
+export const SlotSchema = v.picklist(['time', 'date', 'battery', 'signal', 'wifi', 'app', 'title', 'text', 'icon', 'key']);
+/** Icons drawn by the runtime; the levelled ones take their level from the slot of the same name. */
+export const IconSchema = v.picklist(['battery', 'signal', 'wifi', 'bell', 'back', 'home', 'close', 'arrow', 'hand', 'textCursor', 'wait']);
+
+export interface Part {
+  id: string;
+  kind: 'box' | 'text' | 'icon' | 'image';
+  style?: PartStyle;
+  states?: Partial<Record<v.InferOutput<typeof PartStateSchema>, PartStyle>>;
+  /** text: literal or a slot. */
+  text?: string | { slot: v.InferOutput<typeof SlotSchema> };
+  icon?: v.InferOutput<typeof IconSchema>;
+  /** image: file in the pack, or the slot `icon` (a notification's icon). */
+  image?: string | { slot: 'icon' };
+  children?: Part[];
+}
+
+export const PartSchema: v.GenericSchema<Part> = v.strictObject({
+  id: IdSchema,
+  kind: v.picklist(['box', 'text', 'icon', 'image']),
+  style: v.exactOptional(PartStyleSchema),
+  states: v.exactOptional(v.partial(v.strictObject({ pressed: PartStyleSchema, dismissed: PartStyleSchema, hover: PartStyleSchema }))),
+  text: v.exactOptional(v.union([v.string(), v.strictObject({ slot: SlotSchema })])),
+  icon: v.exactOptional(IconSchema),
+  image: v.exactOptional(v.union([v.string(), v.strictObject({ slot: v.literal('icon') })])),
+  children: v.exactOptional(v.array(v.lazy(() => PartSchema))),
+}) as v.GenericSchema<Part>;
+
+export const ComponentSchema = v.strictObject({
+  role: ComponentRoleSchema,
+  deviceTypes: v.array(DeviceTypeSchema),
+  root: PartSchema,
+  /** How it appears ("entra desde arriba · 200 ms"). */
+  enter: v.exactOptional(v.strictObject({ from: v.picklist(['top', 'bottom', 'left', 'right', 'fade']), durationUs: v.pipe(v.number(), v.integer(), v.minValue(0)) })),
+});
+export type Component = v.InferOutput<typeof ComponentSchema>;
+
 export const SystemPackSchema = v.strictObject({
   formatVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
   id: IdSchema,
@@ -26,28 +111,31 @@ export const SystemPackSchema = v.strictObject({
     }),
   ),
   tokens: v.strictObject({
-    color: v.strictObject({
-      background: v.string(),
-      surface: v.string(),
-      text: v.string(),
-      accent: v.string(),
-      danger: v.string(),
-      success: v.string(),
-    }),
+    /** Six roles every pack has; a pack may add its own (muted, pressed...). */
+    color: v.objectWithRest(
+      {
+        background: v.string(),
+        surface: v.string(),
+        text: v.string(),
+        accent: v.string(),
+        danger: v.string(),
+        success: v.string(),
+      },
+      v.string(),
+    ),
+    /** Theme of `color` (dark when absent). */
+    theme: v.exactOptional(v.picklist(['light', 'dark'])),
+    /** Colours of the other theme, for the flow's "set theme"; without them the pack has one theme only. */
+    otherColor: v.exactOptional(
+      v.objectWithRest(
+        { background: v.string(), surface: v.string(), text: v.string(), accent: v.string(), danger: v.string(), success: v.string() },
+        v.string(),
+      ),
+    ),
     typography: v.record(v.string(), v.string()),
     shape: v.record(v.string(), v.string()),
     motion: v.strictObject({ transition: TransitionSchema }),
   }),
-  components: v.array(
-    v.strictObject({
-      role: v.picklist([
-        'statusBar', 'navigation', 'appIcon', 'notification', 'dialog', 'keyboard', 'call', 'lockScreen',
-        'window', 'taskbar', 'menu', 'desktop', 'cursor',
-      ]),
-      deviceTypes: v.array(DeviceTypeSchema),
-      /** Declarative parts and states; defined with the system pack editor. */
-      definition: v.unknown(),
-    }),
-  ),
+  components: v.array(ComponentSchema),
 });
 export type SystemPack = v.InferOutput<typeof SystemPackSchema>;

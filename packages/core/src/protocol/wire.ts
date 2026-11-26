@@ -35,6 +35,8 @@ export const WireSchema = v.variant('type', [
   v.strictObject({ type: v.literal('message'), envelope: EnvelopeSchema }),
   // logs and supervision
   v.strictObject({ type: v.literal('log'), takeId: IdSchema, run: int, deviceId: IdSchema, text: v.string() }),
+  /** A notice raised on a device (engine or runtime), for the operator's panel. */
+  v.strictObject({ type: v.literal('notice'), deviceId: IdSchema, code: v.string(), params: v.record(v.string(), v.union([v.string(), v.number()])) }),
   v.strictObject({ type: v.literal('replica'), deviceId: IdSchema, seq: int, full: v.boolean(), changes: v.record(v.string(), v.unknown()), vars: v.exactOptional(v.unknown()) }),
   // succession
   v.strictObject({ type: v.literal('operators'), order: v.array(IdSchema) }),

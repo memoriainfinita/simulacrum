@@ -189,6 +189,10 @@ const elementBase = {
   style: v.exactOptional(v.record(v.string(), v.string())),
 };
 
+/** Roles of the system pack an author places on a screen; the others the runtime draws by itself. */
+export const PlacedRoleSchema = v.picklist(['call', 'lockScreen', 'dialog', 'appIcon', 'window', 'menu', 'desktop', 'taskbar']);
+export type PlacedRole = v.InferOutput<typeof PlacedRoleSchema>;
+
 export const ElementSchema = v.variant('type', [
   v.strictObject({ ...elementBase, type: v.literal('image'), mediaId: IdSchema }),
   v.strictObject({ ...elementBase, type: v.literal('text'), content: v.array(TextSegmentSchema) }),
@@ -199,6 +203,19 @@ export const ElementSchema = v.variant('type', [
   v.strictObject({ ...elementBase, type: v.literal('video'), mediaId: IdSchema, loop: v.boolean(), autoplay: v.boolean() }),
   v.strictObject({ ...elementBase, type: v.literal('shape') }),
   v.strictObject({ ...elementBase, type: v.literal('touchZone') }),
+  /**
+   * A component of the device's system pack (an incoming call, the lock
+   * screen...), drawn with the pack's look. Its texts fill the component's
+   * slots; time, date and the levels come from the fiction. The whole element
+   * is one target: separate buttons are elements of their own.
+   */
+  v.strictObject({
+    ...elementBase,
+    type: v.literal('system'),
+    role: PlacedRoleSchema,
+    texts: v.partial(v.strictObject({ app: v.array(TextSegmentSchema), title: v.array(TextSegmentSchema), text: v.array(TextSegmentSchema) })),
+    iconMediaId: v.exactOptional(IdSchema),
+  }),
 ]);
 export type Element = v.InferOutput<typeof ElementSchema>;
 
@@ -209,6 +226,8 @@ export const ScreenSchema = v.strictObject({
   /** Built from scratch or as touch zones over an imported image. */
   mode: v.picklist(['build', 'overImage']),
   backgroundMediaId: v.exactOptional(IdSchema),
+  /** Position of the node in the flow map, set by the user; without it, the map places it (mapPositions). */
+  map: v.exactOptional(v.strictObject({ x: v.number(), y: v.number() })),
   elements: v.array(ElementSchema),
   rules: v.array(RuleSchema),
 });

@@ -54,4 +54,5 @@ export function* segmentsOfElement(element: Element): Generator<TextSegment> {
   if (element.type === 'text') yield* element.content;
   if (element.type === 'button') yield* element.label;
   if (element.type === 'list') for (const item of element.items) yield* item;
+  if (element.type === 'system') for (const t of Object.values(element.texts)) if (t) yield* t;
 }

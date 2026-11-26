@@ -18,6 +18,7 @@ import {
   SystemRefSchema,
   TakeSchema,
   VariableDefSchema,
+  type Device,
   type Fiction,
   type Participant,
   type Project,
@@ -259,5 +260,44 @@ export function createScene(project: Project, spec: NewScene, ids: IdSource): Ed
   const r = create(project, { kind: 'project' }, 'scene', scene as unknown as Record<string, unknown>);
   if (r.status === 'ok') r.change.label = label('createScene', { kind: 'scene', id: scene.id, name: scene.name });
   return r;
+}
+
+export interface NewDevice {
+  device: Device;
+  /** Scene being edited: the device takes part in it. */
+  sceneId: string;
+  /** "Empezar con" (board AF): an empty map, or a copy of another device's flows. */
+  start: 'empty' | { fromDeviceId: string };
+  /** Name of the start screen of an empty map (interface text, given by the caller). */
+  firstScreenName: string;
+}
+
+/**
+ * "Añadir dispositivo" (board AF), one history step. Copying takes the other
+ * device's flow in every scene it is in; ids inside a flow are unique per
+ * flow, so the copies keep them. The scene being edited always gets a flow:
+ * an empty map if the other device is not in it.
+ */
+export function createDevice(project: Project, spec: NewDevice, ids: IdSource): EditResult {
+  const device = { ...spec.device, name: uniqueName(spec.device.name, project.devices.map((d) => d.name)) };
+  const bad = invalid('device', device);
+  if (bad) return bad;
+  if (project.devices.some((d) => d.id === device.id)) return { status: 'refused', notice: notice('duplicateId', { kind: 'device', id: device.id }) };
+  const current = project.scenes.findIndex((s) => s.id === spec.sceneId);
+  if (current < 0) return { status: 'refused', notice: notice('notFound', { kind: 'scene', id: spec.sceneId }) };
+  const from = spec.start === 'empty' ? null : spec.start.fromDeviceId;
+  if (from !== null && !project.devices.some((d) => d.id === from)) return { status: 'refused', notice: notice('notFound', { kind: 'device', id: from }) };
+
+  const tx = new Tx(project);
+  tx.push(['devices'], device);
+  project.scenes.forEach((scene, s) => {
+    const source = from === null ? undefined : scene.participants.find((p) => p.deviceId === from);
+    if (source) tx.push(['scenes', s, 'participants'], { ...cloneJson(source), deviceId: device.id });
+    else if (s === current) {
+      const screen: Screen = { id: ids.next(), name: spec.firstScreenName, kind: 'normal', mode: 'build', elements: [], rules: [] };
+      tx.push(['scenes', s, 'participants'], { deviceId: device.id, startScreenId: screen.id, screens: [screen], rules: [] } satisfies Participant);
+    }
+  });
+  return done(tx, label('createDevice', { kind: 'device', id: device.id, name: device.name }));
 }
 

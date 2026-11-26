@@ -95,3 +95,27 @@ export function flowMap(participant: Participant): FlowMap {
   const unreachable = participant.screens.map((s) => s.id).filter((id) => !reached.has(id));
   return { edges, badges, unreachable };
 }
+
+export interface MapPosition {
+  x: number;
+  y: number;
+  /** false: the screen has no saved position and the map placed it. */
+  saved: boolean;
+}
+
+/**
+ * Where each screen goes in the map: its saved position, or, without one,
+ * next to the screen before it in the list (one `stepX` to the right), so a
+ * new screen appears beside the last one and nothing else moves.
+ */
+export function mapPositions(participant: Participant, stepX: number): Record<string, MapPosition> {
+  const out: Record<string, MapPosition> = {};
+  let last: { x: number; y: number } | null = null;
+  for (const screen of participant.screens) {
+    const pos: MapPosition = screen.map ? { ...screen.map, saved: true } : { x: last ? last.x + stepX : 0, y: last ? last.y : 0, saved: false };
+    out[screen.id] = pos;
+    last = pos;
+  }
+  return out;
+}
+

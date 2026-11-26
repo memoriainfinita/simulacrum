@@ -6,13 +6,13 @@
 import type { EngineContext } from '../engine/context.ts';
 import { notice, type Notice } from '../notice.ts';
 
-/** Editor labels (screen, rule, element and device names) do not change what plays. */
+/** Editor labels (screen, rule, element and device names) and map positions do not change what plays. */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(value).sort()) {
-      if (key === 'name') continue;
+      if (key === 'name' || key === 'map') continue;
       out[key] = canonical((value as Record<string, unknown>)[key]);
     }
     return out;

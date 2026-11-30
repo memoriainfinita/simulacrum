@@ -38,3 +38,4 @@ export * from './edit/refs.ts';
 export * from './edit/ops.ts';
 export * from './edit/usages.ts';
 export * from './edit/trash.ts';
+export * from './edit/data.ts';

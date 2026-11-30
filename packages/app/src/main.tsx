@@ -42,7 +42,7 @@ async function main() {
   if (q.has('editor')) {
     // Before anything of the actor's: no full screen, wake lock or Back trap in the editor.
     const { startEditor } = await import('./editor/start.tsx');
-    await startEditor(root, { project, sceneId: scene.id, files: httpMediaFiles(new URL('example/', location.href).href), packFor });
+    await startEditor(root, { project, sceneId: scene.id, exampleBase: new URL('example/', location.href).href, packFor });
     return;
   }
   const participant = scene.participants.find((p) => p.deviceId === q.get('device')) ?? scene.participants[0]!;

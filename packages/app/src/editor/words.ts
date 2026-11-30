@@ -35,7 +35,8 @@ export function elementLabel(el: Element): string {
   }
 }
 
-export function namesFor(project: Project, scene: Scene, participant: Participant): Names {
+/** `systemNames`: battery, signal and wifi in the interface's language. */
+export function namesFor(project: Project, scene: Scene, participant: Participant, systemNames: Record<string, string> = {}): Names {
   const by = <T extends { id: string }>(list: readonly T[], name: (x: T) => string) => {
     const m = new Map(list.map((x) => [x.id, name(x)]));
     return (id: string) => m.get(id) ?? id;
@@ -44,7 +45,7 @@ export function namesFor(project: Project, scene: Scene, participant: Participan
   return {
     screen: by(participant.screens, (s) => s.name),
     element: by(elements, (e) => elementLabel(e) || e.id),
-    variable: by([...scene.variables, ...systemVariableDefs(scene.fiction)], (v) => v.name),
+    variable: by([...scene.variables, ...systemVariableDefs(scene.fiction)], (v) => systemNames[v.id] ?? v.name),
     message: by(scene.messages, (m) => m.name),
     command: by(scene.commands, (c) => c.name),
     media: by(project.media, (m) => m.name),
@@ -190,6 +191,20 @@ export function describeStep(label: EditLabel, w: Texts): string {
       return w.stepRemove(kind, name);
     case 'trash':
       return w.stepTrash(kind, name);
+    case 'addMedia':
+      return w.stepAddMedia(Number(p['count']), String(p['names'] ?? ''));
+    case 'replaceMedia':
+      return w.stepReplaceMedia(name);
+    case 'variableType':
+      return w.stepVariableType(name);
+    case 'addOption':
+      return w.stepAddOption(name);
+    case 'renameOption':
+      return w.stepRenameOption(name);
+    case 'removeOption':
+      return w.stepRemoveOption(name);
+    case 'systemInitial':
+      return w.stepSystemInitial(w.systemNames[String(p['id'])] ?? String(p['id']));
     default:
       return w.stepOther;
   }

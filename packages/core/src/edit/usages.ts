@@ -54,6 +54,27 @@ function context(project: Project, path: Path): Omit<Usage, 'path' | 'field'> {
   return out;
 }
 
+/**
+ * Where one value of a variable is written down: conditions that compare with
+ * it, actions that set it, takes that start with it and the variable's own
+ * initial value (field `initial`). Used before removing or renaming an option.
+ */
+export function valueUsages(project: Project, sceneId: string, variableId: string, value: boolean | number | string): Usage[] {
+  const out: Usage[] = [];
+  const s = project.scenes.findIndex((x) => x.id === sceneId);
+  if (s < 0) return out;
+  const scene = project.scenes[s]!;
+  const add = (path: Path, field: string) => out.push({ path, field, ...context(project, path) });
+  const d = scene.variables.findIndex((x) => x.id === variableId);
+  if (d >= 0 && scene.variables[d]!.initial === value) add(['scenes', s, 'variables', d], 'initial');
+  walk(scene, ['scenes', s], (o, path) => {
+    if ((o['type'] === 'compare' || o['type'] === 'setVariable') && o['variableId'] === variableId && o['value'] === value) add(path, 'value');
+    const vars = o['variables'];
+    if (path.at(-1) === 'initial' && vars && typeof vars === 'object' && (vars as Obj)[variableId] === value) add(path, 'variables');
+  });
+  return out;
+}
+
 export function usages(project: Project, target: UsageTarget): Usage[] {
   const out: Usage[] = [];
   const add = (path: Path, field: string) => out.push({ path, field, ...context(project, path) });

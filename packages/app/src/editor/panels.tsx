@@ -11,7 +11,9 @@ import type { Device, SystemPack } from '@simulacrum/core';
 import { ActorHost } from '../actor/host.ts';
 import { Stage } from '../actor/stage.tsx';
 import { browserClock } from '../ports/clock.ts';
-import type { MediaFiles } from '../ports/mediaFiles.ts';
+import type { MediaStore } from '../ports/mediaFiles.ts';
+import { MediaPanel } from './MediaPanel.tsx';
+import { VariablesPanel } from './VariablesPanel.tsx';
 import { noStorage } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
 import { t } from '../i18n.ts';
@@ -27,15 +29,20 @@ export interface EditorSettings {
   previewFps: 30 | 60;
 }
 
+/** Said once when the editor opens: the saved copy did not load. */
+export type StartupNotice = { code: 'unreadableKept'; key: string } | { code: 'unreadableNotKept' };
+
 export interface EditorContext {
   /** The project being edited, its history and what is selected. */
   store: EditorStore;
-  files: MediaFiles;
+  /** The project's files in this browser (OPFS). */
+  files: MediaStore;
   packFor(systemId: string): SystemPack | null;
   layouts: Signal<Layouts>;
   /** Panels on screen right now: in the dock, the tab shown in its group. */
   visible: Signal<ReadonlySet<PanelId>>;
   settings: Signal<EditorSettings>;
+  startup: Signal<StartupNotice | null>;
 }
 
 export const panelName = (id: PanelId): string => t.panels[id];
@@ -73,6 +80,8 @@ function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'stage') return <StagePanel ctx={ctx} />;
   if (id === 'map') return <MapPanel ctx={ctx} />;
   if (id === 'inspector') return <InspectorPanel ctx={ctx} />;
+  if (id === 'media') return <MediaPanel ctx={ctx} />;
+  if (id === 'variables') return <VariablesPanel ctx={ctx} />;
   return (
     <div class="sim-placeholder" aria-label={panelName(id)}>
       {panelName(id)}

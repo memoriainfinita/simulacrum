@@ -243,6 +243,13 @@ export const MediaSchema = v.strictObject({
   file: v.string(),
   /** Read when the medium is imported; the engine schedules media ends from it. */
   durationUs: v.exactOptional(NonNegMicrosSchema),
+  /** Images and videos: size in pixels, read on import. */
+  width: v.exactOptional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  height: v.exactOptional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  /** Size of the file. */
+  bytes: v.exactOptional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  /** SHA-256 of the file, hex: the same file is not imported twice. */
+  hash: v.exactOptional(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/))),
 });
 export type Media = v.InferOutput<typeof MediaSchema>;
 

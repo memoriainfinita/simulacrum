@@ -22,7 +22,13 @@ import {
   type Storage,
 } from '@simulacrum/core';
 
-export type Selection = { kind: 'screen'; screenId: string } | { kind: 'device' } | null;
+/** What the Inspector shows. Variables, messages and commands are of the scene being edited. */
+export type Selection =
+  | { kind: 'screen'; screenId: string }
+  | { kind: 'device' }
+  | { kind: 'media'; mediaId: string }
+  | { kind: 'variable' | 'message' | 'command'; id: string }
+  | null;
 export type SaveState = 'saved' | 'pending' | 'failed';
 
 /** Wait after the last change before saving and before the previews start again. */
@@ -123,7 +129,14 @@ export function createStore(options: StoreOptions): EditorStore {
   const keepSelection = () => {
     const s = selection.peek();
     const p = participant.peek();
-    if (s?.kind === 'screen' && !p?.screens.some((x) => x.id === s.screenId)) selection.value = null;
+    const sc = scene.peek();
+    const gone =
+      (s?.kind === 'screen' && !p?.screens.some((x) => x.id === s.screenId)) ||
+      (s?.kind === 'media' && !project.peek().media.some((m) => m.id === s.mediaId)) ||
+      (s?.kind === 'variable' && !s.id.startsWith('system:') && !sc.variables.some((x) => x.id === s.id)) ||
+      (s?.kind === 'message' && !sc.messages.some((x) => x.id === s.id)) ||
+      (s?.kind === 'command' && !sc.commands.some((x) => x.id === s.id));
+    if (gone) selection.value = null;
     if (!p && scene.peek().participants[0]) deviceId.value = scene.peek().participants[0]!.deviceId;
   };
 
@@ -193,7 +206,9 @@ export function createStore(options: StoreOptions): EditorStore {
       if (id === deviceId.peek()) return;
       batch(() => {
         deviceId.value = id;
-        selection.value = null;
+        // Screens are of one device's flow; media and the scene's data stay selected.
+        const s = selection.peek();
+        if (s?.kind === 'screen' || s?.kind === 'device') selection.value = null;
       });
     },
     select(s) {

@@ -54,7 +54,23 @@ export const TRASHED_KINDS: readonly ItemKind[] = ['scene', 'screen', 'device', 
 const CHILD_LISTS = new Set(['scenes', 'devices', 'media', 'systems', 'participants', 'screens', 'elements', 'rules', 'variables', 'messages', 'commands', 'takes', 'trash']);
 
 /** Names that must not repeat among siblings; a copy gets "(2)". */
-const NAMED_UNIQUE: readonly ItemKind[] = ['scene', 'device', 'media', 'system', 'screen', 'take'];
+const NAMED_UNIQUE: readonly ItemKind[] = ['scene', 'device', 'media', 'system', 'screen', 'take', 'variable', 'message', 'command'];
+
+/** Data of a scene whose names are refused when taken: the flow and the operator name them. */
+const STRICT_NAMES: readonly ItemKind[] = ['variable', 'message', 'command'];
+
+/**
+ * Rules a variable, message or command must keep among its siblings: a name
+ * of its own, and a message between two different devices. `siblings` are the
+ * other items of the list, without the one being edited.
+ */
+function checkData(kind: ItemKind, item: Record<string, unknown>, siblings: readonly Record<string, unknown>[], checkName = true): EditResult | null {
+  if (!STRICT_NAMES.includes(kind)) return null;
+  const name = String(item['name']);
+  if (checkName && siblings.some((x) => x['name'] === name)) return { status: 'refused', notice: notice('nameTaken', { kind, name }) };
+  if (kind === 'message' && item['from'] === item['to']) return { status: 'refused', notice: notice('messageToSelf', { id: String(item['id']), deviceId: String(item['from']) }) };
+  return null;
+}
 
 const notFound = (ref: Ref): EditResult => ({ status: 'refused', notice: notice('notFound', { kind: ref.kind, id: refId(ref) }) });
 
@@ -95,6 +111,8 @@ export function create(project: Project, parent: Parent, kind: ItemKind, item: R
   if (!existing) return { status: 'refused', notice: notice('notFound', { kind: parent.kind, id: LIST_OF[kind] }) };
   const key = keyOf(kind);
   if (existing.some((x) => x[key] === item[key])) return { status: 'refused', notice: notice('duplicateId', { kind, id: String(item[key]) }) };
+  const clash = checkData(kind, item, existing);
+  if (clash) return clash;
   tx.insert(list, index ?? existing.length, item);
   return done(tx, label('create', { kind, id: String(item[key]), name: nameOf(item) }));
 }
@@ -115,9 +133,13 @@ export function update(project: Project, ref: Ref, fields: Record<string, unknow
   const bad = invalid(ref.kind, after);
   if (bad) return bad;
   const tx = new Tx(project);
+  const clash = checkData(ref.kind, after, tx.get<Record<string, unknown>[]>(at.list).filter((_, i) => i !== at.index), 'name' in fields);
+  if (clash) return clash;
   const path = [...at.list, at.index];
   for (const [k, x] of Object.entries(fields)) {
-    if (JSON.stringify(at.item[k]) !== JSON.stringify(x)) tx.set([...path, k], x);
+    if (x === undefined) {
+      if (Object.hasOwn(at.item, k)) tx.unset([...path, k]);
+    } else if (JSON.stringify(at.item[k]) !== JSON.stringify(x)) tx.set([...path, k], x);
   }
   return done(tx, label('update', { kind: ref.kind, id: refId(ref), name: nameOf(after), fields: Object.keys(fields).join(',') }));
 }

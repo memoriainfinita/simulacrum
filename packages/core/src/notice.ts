@@ -41,6 +41,14 @@ export type NoticeCode =
   | 'fieldNotEditable'
   /** Editing: the result does not fit the model (`kind`, `id`, `path`, `message`). */
   | 'invalidEdit'
+  /** Editing: another variable, message, command or option of the scene has this name (`kind`, `name`). */
+  | 'nameTaken'
+  /** Editing: a message goes from a device to the same device. */
+  | 'messageToSelf'
+  /** Editing: the last option of an option variable cannot be removed. */
+  | 'lastOption'
+  /** Editing: system variables are not renamed, retyped or removed; their initial value is the fiction's. */
+  | 'systemVariable'
   /** Restoring: a screen whose device is not in the scene needs a target. */
   | 'restoreNeedsTarget'
   /** The take's log was recorded with a different flow: the replay may not match what was shot. */

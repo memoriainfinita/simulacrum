@@ -57,6 +57,14 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
           {t.panelsButton}
         </button>
       </header>
+      {ctx.startup.value && (
+        <div role="alert" class="sim-notice sim-startup-notice">
+          <span>{ctx.startup.value.code === 'unreadableKept' ? t.startupUnreadableKept : t.startupUnreadableNotKept}</span>
+          <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => (ctx.startup.value = null)}>
+            ×
+          </button>
+        </div>
+      )}
       {dock?.failed.value && (
         <p role="status" class="sim-notice">
           {t.layoutFailed}
@@ -110,9 +118,9 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
   const [view, setView] = useState<PanelId>('map');
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState(false);
-  // Selecting a screen opens its inspector as a sheet (board M1).
+  // Selecting a screen, a medium or a variable opens its inspector as a sheet (boards M1 and M4).
   const selection = ctx.store.selection.value;
-  const selected = selection?.kind === 'screen' ? selection.screenId : null;
+  const selected = !selection || selection.kind === 'device' ? null : selection.kind === 'screen' ? selection.screenId : selection.kind === 'media' ? selection.mediaId : `${selection.kind}:${selection.id}`;
   useEffect(() => {
     if (selected) setSheet(true);
   }, [selected]);

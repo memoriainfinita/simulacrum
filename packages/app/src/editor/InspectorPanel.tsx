@@ -4,12 +4,13 @@
 // device whose flow is open. Rules are read here in words (board AU); writing
 // them comes with the rules editor.
 import { useRef, useState } from 'preact/hooks';
-import { rulesOf, update, usages, type Participant, type Rule, type Screen } from '@simulacrum/core';
+import { rulesOf, systemVariableDefs, update, usages, type Notice, type Participant, type Rule, type Screen } from '@simulacrum/core';
 import { t } from '../i18n.ts';
+import { CommandInspector, MediaInspector, MessageInspector, SystemVariableInspector, VariableInspector } from './DataInspector.tsx';
 import { mapModel } from './mapModel.ts';
 import { duplicateScreen, trashScreen } from './MapPanel.tsx';
 import type { EditorContext } from './panels.tsx';
-import type { EditorStore } from './store.ts';
+import type { EditorStore, Selection } from './store.ts';
 import { describeRule, namesFor, type Names } from './words.ts';
 
 let sessions = 0;
@@ -18,8 +19,17 @@ export function InspectorPanel({ ctx }: { ctx: EditorContext }) {
   const { store } = ctx;
   const participant = store.participant.value;
   const selection = store.selection.value;
+  const data = selection ? dataInspector(ctx, selection) : null;
+  if (data) {
+    return (
+      <div class="sim-inspector">
+        {store.notice.value && <EditNotice store={store} />}
+        {data}
+      </div>
+    );
+  }
   if (!participant) return <p class="sim-empty">{t.inspectorEmpty}</p>;
-  const names = namesFor(store.project.value, store.scene.value, participant);
+  const names = namesFor(store.project.value, store.scene.value, participant, t.systemNames);
   const screen = selection?.kind === 'screen' ? participant.screens.find((s) => s.id === selection.screenId) : undefined;
   return (
     <div class="sim-inspector">
@@ -29,11 +39,49 @@ export function InspectorPanel({ ctx }: { ctx: EditorContext }) {
   );
 }
 
+/** A medium, a variable, a message or a command, when one is selected and still there. */
+function dataInspector(ctx: EditorContext, selection: NonNullable<Selection>) {
+  const scene = ctx.store.scene.value;
+  switch (selection.kind) {
+    case 'media': {
+      const media = ctx.store.project.value.media.find((m) => m.id === selection.mediaId);
+      return media ? <MediaInspector key={media.id} ctx={ctx} media={media} /> : null;
+    }
+    case 'variable': {
+      const def = scene.variables.find((v) => v.id === selection.id);
+      if (def) return <VariableInspector key={def.id} ctx={ctx} def={def} />;
+      const system = systemVariableDefs(scene.fiction).find((v) => v.id === selection.id);
+      return system ? <SystemVariableInspector key={system.id} ctx={ctx} def={system} /> : null;
+    }
+    case 'message':
+      return <MessageInspector key={selection.id} ctx={ctx} id={selection.id} />;
+    case 'command':
+      return <CommandInspector key={selection.id} ctx={ctx} id={selection.id} />;
+    default:
+      return null;
+  }
+}
+
+function noticeText(n: Notice): string {
+  switch (n.code) {
+    case 'startScreenInUse':
+      return t.noticeStartScreen;
+    case 'nameTaken':
+      return t.noticeNameTaken(String(n.params['name'] ?? ''));
+    case 'messageToSelf':
+      return t.noticeMessageToSelf;
+    case 'lastOption':
+      return t.noticeLastOption;
+    default:
+      return t.noticeRefused;
+  }
+}
+
 function EditNotice({ store }: { store: EditorStore }) {
   const n = store.notice.value!;
   return (
     <div role="alert" class="sim-notice sim-inspector-notice">
-      <span>{n.code === 'startScreenInUse' ? t.noticeStartScreen : t.noticeRefused}</span>
+      <span>{noticeText(n)}</span>
       <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => store.dismissNotice()}>
         ×
       </button>

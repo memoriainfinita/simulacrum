@@ -164,6 +164,100 @@ try {
   assert.equal(await page.evaluate(() => globalThis.simEditor.store.history.value.done.length), 0, 'panning is not an edit');
   step('phone map: the view pans with the finger, no edit');
 
+  // The media library at the phone's width: two columns, chips, import decoded by the phone's Chrome.
+  await tap(await center(nav.getByRole('button', { name: /^(Más|More)$/ })));
+  await tap(await center(page.getByRole('menuitemradio', { name: /^(Medios|Media)$/ })));
+  const library = page.locator('.sim-phone-view .sim-media');
+  await page.waitForFunction(() => document.querySelectorAll('.sim-phone-view .sim-media [data-media]').length === 4, null, { timeout: 15000 });
+  const layout = await page.evaluate(() => ({
+    filters: getComputedStyle(document.querySelector('.sim-phone-view .sim-media-filters')).flexDirection,
+    columns: getComputedStyle(document.querySelector('.sim-phone-view .sim-media-grid')).gridTemplateColumns.split(' ').length,
+  }));
+  step('phone media: the library', layout);
+  assert.deepEqual(layout, { filters: 'row', columns: 2 });
+  const files = await page.evaluate(async () => {
+    const b64 = async (blob) => {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    };
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 48;
+    document.body.append(c);
+    const g = c.getContext('2d');
+    g.fillStyle = '#c33';
+    g.fillRect(0, 0, 64, 48);
+    const png = await new Promise((r) => c.toBlob(r, 'image/png'));
+    // Two seconds of recording: shorter, the encoder has not started.
+    const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm' });
+    const parts = [];
+    rec.ondataavailable = (e) => e.data.size > 0 && parts.push(e.data);
+    const done = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    const t0 = performance.now();
+    for (let i = 0; performance.now() - t0 < 2000; i++) {
+      g.fillStyle = `hsl(${i * 36} 80% 50%)`;
+      g.fillRect(0, 0, 64, 48);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    rec.stop();
+    await done;
+    c.remove();
+    return { png: await b64(png), webm: await b64(new Blob(parts)) };
+  });
+  const wav = Buffer.alloc(44 + 16000);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + 16000, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(16000, 40);
+  for (let i = 0; i < 8000; i++) wav.writeInt16LE(Math.round(Math.sin((i / 8000) * 2 * Math.PI * 440) * 3000), 44 + i * 2);
+  await library.locator('input[data-import]').setInputFiles([
+    { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(files.png, 'base64') },
+    { name: 'pitido.wav', mimeType: 'audio/wav', buffer: wav },
+    { name: 'grabacion.webm', mimeType: 'video/webm', buffer: Buffer.from(files.webm, 'base64') },
+  ]);
+  await library.locator('.sim-media-report').waitFor({ timeout: 30000 });
+  const report = await library.locator('.sim-media-report li').allTextContents();
+  const imported = await page.evaluate(() => globalThis.simEditor.store.project.value.media.slice(4).map((m) => ({ name: m.name, kind: m.kind, w: m.width, d: m.durationUs })));
+  step('phone media: imported', { report, imported });
+  assert.equal(report[0], '3 medios importados');
+  assert.deepEqual(imported.map((m) => m.kind), ['image', 'sound', 'video']);
+  // Importing selected the last one and opened its Inspector as a sheet.
+  await page.locator('.sim-sheet [data-inspector="media"]').waitFor();
+  await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+  await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  await tap(await center(library.locator('[data-media="m-photo"]')));
+  await page.locator('.sim-sheet [data-inspector="media"]').waitFor();
+  assert.equal(await page.locator('.sim-sheet [data-inspector="media"] input:not([type])').inputValue(), 'Foto de Marta');
+  await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+  await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  step('phone media: a tap on a card opens its Inspector sheet');
+
+  // Variables by touch: a new one is selected and its sheet opens; undo takes it away.
+  await tap(await center(nav.getByRole('button', { name: /^(Más|More)$/ })));
+  await tap(await center(page.getByRole('menuitemradio', { name: /^Variables$/ })));
+  const data = page.locator('.sim-phone-view .sim-data');
+  await data.locator('[data-variable]').first().waitFor();
+  const before = await data.locator('[data-variable]').count();
+  await tap(await center(data.getByRole('button', { name: '+ Variable' })));
+  await page.locator('.sim-sheet [data-inspector="variable"]').waitFor();
+  assert.equal(await data.locator('[data-variable]').count(), before + 1);
+  await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+  await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  await tap(await center(page.getByRole('button', { name: /^(Deshacer|Undo)$/ })));
+  await page.waitForFunction((n) => document.querySelectorAll('.sim-phone-view .sim-data [data-variable]').length === n, before);
+  step('phone variables: + Variable by touch opens its sheet; undo');
+
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });
   await page.waitForFunction(() => innerWidth === 1024 && document.querySelector('.dv-tab') !== null, null, { timeout: 10000 });

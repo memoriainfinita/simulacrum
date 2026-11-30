@@ -1,6 +1,6 @@
 ---
 created: 2026-11-26
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 ---
 
 # simulacrum — plan de construcción
@@ -15,10 +15,10 @@ Orden de los bloques, confirmado por mykl el 2026-11-26. Las letras son tableros
 4. Capa de dock del editor (`db827c6`)
 5. Base del editor y Mapa (A, AU, AL, M1)
 6. Datos (Q, P, M4): variables, mensajes y órdenes; biblioteca de medios con OPFS e importación (`96ac27e`)
+7. Reglas (AD, AU): selector de eventos y acciones, Inspector de la regla, reglas del dispositivo, conectar pantallas arrastrando o con dos toques (`ae1d052`)
 
 ## Por hacer
 
-7. Reglas (AD, AU): selector de eventos y acciones, Inspector de la regla, reglas del dispositivo, conectar pantallas arrastrando o con dos toques
 8. Editor de pantalla (G, H, AZ, BA, AN): Construir y Sobre imagen, marcadores y visibilidad, Conversación
 9. Escenas y dispositivos (AT, AF, AM, AH, BC, AY): escenas del proyecto, añadir dispositivo, hora de la ficción, ajustes de simulación, papelera, encaje
 10. Tiempo y tomas (J, AE, M2): línea de tiempo, saltar a un instante, tomas y registro de entradas

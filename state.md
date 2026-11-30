@@ -1,13 +1,13 @@
 ---
 created: 2026-11-04
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 ---
 
 # simulacrum — state
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: diseñar el bloque 7 de `docs/plan.md` (Reglas).
+Siguiente paso: diseñar el bloque 8 de `docs/plan.md` (Editor de pantalla).
 
 ## Project
 
@@ -67,6 +67,15 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Pruebas: Vitest 148 en el núcleo y 61 en la app; `e2e/data.e2e.mjs` en Chrome y Firefox (lote con dos rechazados, duplicado, grabación de MediaRecorder, filtros y búsqueda, teclado, renombrar, reemplazar con otro tipo rechazado, deshacer y rehacer, papelera, nombre repetido, opciones, cambio de tipo con confirmación, batería, mensajes, órdenes, recarga con los archivos en OPFS, barrido, chips). `pnpm --dir packages/app e2e` corre los tres. Build: módulo del editor 813 KB (190 KB gzip), en la caché del service worker. Una grabación de menos de un segundo en Chrome solo trae la cabecera y se rechaza con razón
   - Probado en el Xiaomi el 2026-11-30 con `e2e/editor.phone.mjs` ampliado (Chrome en inglés, interfaz en inglés): biblioteca a dos columnas con chips, importar imagen, sonido y una grabación de MediaRecorder hecha en el móvil (duración leída, 1,96 s), hoja del Inspector al tocar un medio, + Variable y Deshacer con el dedo, y todo lo anterior del mapa y el dock. Después se borró del Chrome del móvil el proyecto y sus archivos de la prueba
   - Arreglos que salieron al probar: los `select` del Inspector llevan su propia etiqueta (las pruebas no distinguían "De" de "A", que se calculaban desde la etiqueta que los envuelve) y la importación ya no espera a que el usuario conteste el permiso de almacenamiento de Firefox
+- Reglas (bloque 7, 2026-12-01, diseño aprobado por mykl el 2026-11-30; decisiones en `docs/captura-2026-11-30.md`; commit `ae1d052`):
+  - Núcleo (`edit/rules.ts`, `analysis/rules.ts`): `connectScreens`, `moveRule` (rechaza con `ruleLevelRefused` un evento que no cabe en el nuevo lugar), `removeAction` y `actionAt` con ruta dentro de condicionales, `rulesOf`, `actionsOf`, `conversationRules`, avisos por regla (`ruleNotices`; `backMayLeave` y otro son solo informativos), `eventOnDevice`, `eventFiresAt`. Las flechas de `flowMap` llevan `actionPath`
+  - Inspector de la regla (`editor/RuleInspector.tsx`, `ruleModel.ts`): miga hasta la pantalla, nombre, Dónde (mueve la regla), evento con selector y sus campos (dirección, tecla capturada con su código físico, instante en mm:ss), condición opcional y anidable, acciones en orden (Condicional con entonces y si no, Notificación con marcas y "al tocarla", Ir a con transición), avisos, Duplicar y Quitar. Listas por pantalla, elemento y dispositivo con "+ Regla", reordenar arrastrando o con Alt+flechas, y las de Conversación en solo lectura. Deslizar sin distancia mínima y Supr en una flecha quita ese Ir a (y la regla si no queda nada) en un paso (decisiones 1 y 2 de mykl)
+  - Selector (`editor/Picker.tsx`): búsqueda sin acentos, grupos, flechas, Intro, Escape, lo que no cabe atenuado con el motivo; en el móvil es una hoja inferior con opciones de 44 px. Va en un portal a `body` porque `.sim-map` es contenedor de tamaño y atrapa los `fixed`
+  - Mapa: asa a la derecha de cada nodo (zona de toque compensada por el zoom), arrastrar a otra pantalla o dos toques (asa y destino), C y luego Intro desde el teclado, Escape cancela. Clic en una flecha o insignia abre su regla
+  - Pruebas: Vitest 160 en el núcleo y 72 en la app; `e2e/rules.e2e.mjs` en Chrome y Firefox. `pnpm --dir packages/app e2e` corre los cuatro
+  - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado: asa que se toca a 34 % de zoom, conectar con dos toques, selector como hoja inferior, pulsación larga con lugar elegido, + Acción, Vibrar y dos Deshacer con el dedo. Después se borraron del Chrome del móvil las bases `simulacrum` y `simulacrum-user`, la carpeta `projects` de OPFS y las pestañas de prueba
+  - Arreglos que salieron al probar: tocar el asa enfocaba el nodo y abría la hoja; un clic fantasma elegía opción; el asa medía 9 px a poco zoom
+  - Lienzo actualizado: AD y AU (versión 109)
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva
@@ -76,7 +85,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
-- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día. Desde el 2026-11-25 el lienzo tiene dos páginas, Diseño y Archivo (M1 a M6 pasaron a Diseño); versión 106
+- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día. Desde el 2026-11-25 el lienzo tiene dos páginas, Diseño y Archivo (M1 a M6 pasaron a Diseño); versión 109
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
 - Tipos de dispositivo: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor (salida sin interacción); PC añadido el 2026-11-25
 - Dock: dockview-core 8.9.0 exacta con capa propia (8.6.1 hasta el 2026-11-26; mykl aprobó subir ese día). dockview-core es MIT; la navegación espacial y el acoplado por teclado son de pago (dockview-enterprise) y no se usan: el teclado lo hace la capa propia. Alternativas revisadas el 2026-11-26 sin nada mejor (detalle en `docs/captura-2026-11-26.md`)
@@ -115,7 +124,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Firefox Android: probar instalar como PWA con HTTPS (GitHub Pages o un certificado local), el gesto oculto con el dedo de verdad y la entrada a pantalla completa sin toque previo
 - [ ] Xiaomi: quitar el acceso directo "simulacrum" que dejó Firefox en Nova Launcher y las pestañas de prueba de Firefox (`127.0.0.1:5181`, `loalhot:5181`)
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
-- [ ] React Flow: probar conectar desde los manejadores (bloque 7) y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps). Arrastrar nodos y desplazar la vista con el dedo, probado en el Xiaomi el 2026-11-26
+- [ ] React Flow: medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps). Arrastrar nodos y desplazar la vista con el dedo, probado en el Xiaomi el 2026-11-26; conectar desde el asa, el 2026-12-01
 - [ ] Licencias: leer zlib y la versión de la LGPL de libmp3lame; servir el fuente del núcleo de ffmpeg.wasm junto al `.wasm` (GPL-3.0 §6 vía d, decidido el 2026-11-05) y confirmar el aviso de licencias
 - [ ] Importar medios con el selector de archivos de Android (la prueba del móvil inyecta los archivos; el selector es otra app)
 - [ ] Dock en una tableta real (en el Xiaomi está probado forzando 1024 px)
@@ -134,4 +143,3 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] PC interactivo: probar Pointer Lock con cursor dibujado por el runtime y Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC; ver qué ofrece Firefox; escritura guionizada con un IME activo (japonés, chino) ignorando la composición (decidido el 2026-11-25)
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real
 - [ ] Comprobar que Firefox no tiene la API de batería (en el spec es conocimiento previo)
-- [ ] Probar conectar pantallas con dos toques (manejador y destino) en el editor táctil, junto a la prueba de React Flow

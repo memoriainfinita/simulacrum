@@ -120,7 +120,16 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
   const [sheet, setSheet] = useState(false);
   // Selecting a screen, a medium or a variable opens its inspector as a sheet (boards M1 and M4).
   const selection = ctx.store.selection.value;
-  const selected = !selection || selection.kind === 'device' ? null : selection.kind === 'screen' ? selection.screenId : selection.kind === 'media' ? selection.mediaId : `${selection.kind}:${selection.id}`;
+  const selected =
+    !selection || selection.kind === 'device'
+      ? null
+      : selection.kind === 'screen'
+        ? selection.screenId
+        : selection.kind === 'media'
+          ? selection.mediaId
+          : selection.kind === 'rule'
+            ? `rule:${selection.ruleId}:${selection.actionPath?.join('.') ?? ''}`
+            : `${selection.kind}:${selection.id}`;
   useEffect(() => {
     if (selected) setSheet(true);
   }, [selected]);

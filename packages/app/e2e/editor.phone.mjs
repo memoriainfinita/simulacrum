@@ -258,6 +258,66 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll('.sim-phone-view .sim-data [data-variable]').length === n, before);
   step('phone variables: + Variable by touch opens its sheet; undo');
 
+  // Rules by touch (block 7): two taps connect two screens, the pickers are sheets from the bottom.
+  await tap(await center(nav.getByRole('button', { name: /^(Mapa|Map)$/ })));
+  await page.waitForFunction(() => document.querySelectorAll('.sim-phone-view [data-screen-node]').length === 4, null, { timeout: 10000 });
+  await sleep(500);
+  const steps0 = await page.evaluate(() => globalThis.simEditor.store.history.value.done.length);
+  const handle = page.locator('[data-screen-node="s-lock"] .sim-map-handle');
+  const hb = await handle.boundingBox();
+  // The dot is small at the map's zoom; a finger hits it 20 px out of the node, above and below (a 44 px target),
+  // while a press on the node beside it still goes to the node.
+  const hits = await page.evaluate(
+    ([x, y]) => [[0, 0], [18, 0], [6, -20], [6, 20], [-20, 0]].map(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest('.sim-map-handle') !== null),
+    [hb.x + hb.width / 2, hb.y + hb.height / 2],
+  );
+  step('phone rules: handle', { dot: Math.round(hb.width), zoom: await page.locator('.sim-map-zoom').textContent(), hits });
+  assert.deepEqual(hits, [true, true, true, true, false], 'the handle takes a finger out of the node; the node keeps its own');
+  await tap(await center(handle));
+  await page.locator('.sim-map-connecting').waitFor({ timeout: 3000 });
+  await tap(await center(page.locator('[data-screen-node="s-battery"]')));
+  const sheet = page.locator('.sim-picker');
+  await sheet.waitFor();
+  const placed = await page.evaluate(() => {
+    const r = document.querySelector('.sim-picker').getBoundingClientRect();
+    const o = document.querySelector('.sim-picker-option').getBoundingClientRect();
+    return { bottom: Math.abs(Math.round(innerHeight - r.bottom)), width: Math.abs(Math.round(r.width - innerWidth)), option: Math.round(o.height) };
+  });
+  step('phone rules: event picker as a sheet', placed);
+  assert.deepEqual([placed.bottom, placed.width], [0, 0], 'the picker is a sheet along the bottom');
+  assert.ok(placed.option >= 44, 'options big enough for a finger');
+  await tap(await center(sheet.getByRole('option', { name: /^(Pulsación larga|Long press)$/ })));
+  await sheet.getByRole('heading', { name: /^(Dónde|Where)$/ }).waitFor();
+  await tap(await center(sheet.getByRole('option', { name: /^(La pantalla|The screen) Bloqueo$/ })));
+  await page.locator('.sim-sheet .sim-breadcrumb').waitFor();
+  const connected = await page.evaluate(() => {
+    const s = globalThis.simEditor.store;
+    const sel = s.selection.value;
+    const lock = s.participant.value.screens.find((x) => x.id === 's-lock');
+    return { sel: sel.kind, label: s.history.value.done.at(-1).label.code, rule: lock.rules.find((r) => r.id === sel.ruleId) };
+  });
+  step('phone rules: connected by two taps, the rule open in the sheet', connected);
+  assert.equal(connected.label, 'connect');
+  assert.deepEqual(connected.rule.event, { type: 'longPress' });
+  assert.deepEqual(connected.rule.actions, [{ type: 'goTo', screenId: 's-battery' }]);
+  const addAction = page.locator('.sim-sheet').getByRole('button', { name: /^(\+ Acción|\+ Action)$/ });
+  // The sheet scrolls: the button is brought into its view, as a finger would.
+  await addAction.scrollIntoViewIfNeeded();
+  await sleep(300);
+  await tap(await center(addAction));
+  await sheet.waitFor();
+  const vibrate = sheet.getByRole('option', { name: /^(Vibrar|Vibrate)$/ });
+  await vibrate.scrollIntoViewIfNeeded();
+  await sleep(300);
+  await tap(await center(vibrate));
+  await sheet.waitFor({ state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => globalThis.simEditor.store.participant.value.screens[0].rules.at(-1).actions.map((a) => a.type)), ['goTo', 'vibrate']);
+  await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+  await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  for (let i = 0; i < 2; i++) await tap(await center(page.getByRole('button', { name: /^(Deshacer|Undo)$/ })));
+  assert.equal(await page.evaluate(() => globalThis.simEditor.store.history.value.done.length), steps0, 'both steps undone');
+  step('phone rules: an action picked by finger; undone');
+
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });
   await page.waitForFunction(() => innerWidth === 1024 && document.querySelector('.dv-tab') !== null, null, { timeout: 10000 });

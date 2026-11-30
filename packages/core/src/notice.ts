@@ -23,6 +23,10 @@ export type NoticeCode =
   | 'mediaKindMismatch'
   /** The rule's event does not exist on this type of device. */
   | 'eventNotForDevice'
+  /** A rule on the Volver button: the actor's trap catches it, but a second Volver may leave the app. Information, not an error. */
+  | 'backMayLeave'
+  /** Editing: the rule cannot live there (`event`, `level`). */
+  | 'ruleLevelRefused'
   /** The fiction start is not a real date or time (2026-02-30, 25:00). */
   | 'invalidFictionDate'
   /** The slate is enabled but no device draws it: the pre-roll runs with only idle screens. */

@@ -558,6 +558,79 @@ body,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sim-map-badges li {
+  cursor: pointer;
+}
+.sim-map-badges li[data-selected] {
+  color: var(--sim-text);
+  border-color: var(--sim-accent);
+}
+/* The handle to connect from (board AU): a dot on the right edge; on touch a larger target. */
+.sim-map .sim-map-handle {
+  width: 12px;
+  height: 12px;
+  right: -7px;
+  background: var(--sim-raised);
+  border: 2px solid #6d7380;
+  cursor: crosshair;
+}
+.sim-map .sim-map-handle:hover,
+.sim-map .sim-map-handle[data-connecting] {
+  background: var(--sim-accent);
+  border-color: var(--sim-accent);
+}
+/*
+ * The dot stays small; the area that takes the pointer or a finger is sized on
+ * screen, not on the map, so it keeps its size when the map is zoomed out. It
+ * reaches out of the node only (to the right, up and down): a press on the
+ * node still selects it, and it stops short of the screen beside it.
+ */
+.sim-map .sim-map-handle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(12px, calc(16px / var(--sim-zoom, 1)), 60px);
+  height: clamp(24px, calc(32px / var(--sim-zoom, 1)), 160px);
+  transform: translateY(-50%);
+}
+@media (pointer: coarse) {
+  .sim-map .sim-map-handle {
+    width: 22px;
+    height: 22px;
+    right: -12px;
+  }
+  .sim-map .sim-map-handle::before {
+    width: clamp(22px, calc(24px / var(--sim-zoom, 1)), 60px);
+    height: clamp(44px, calc(48px / var(--sim-zoom, 1)), 160px);
+  }
+}
+.sim-map .react-flow__edge {
+  cursor: pointer;
+}
+.sim-map-edge-rule .react-flow__edge-path {
+  stroke: #a0a6b2;
+  stroke-width: 2;
+}
+.sim-map-edge-picked .react-flow__edge-path {
+  stroke: var(--sim-accent);
+  stroke-width: 2.5;
+}
+.sim-map-connecting {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 6px;
+}
+.sim-map:focus {
+  outline: none;
+}
 .sim-map-any {
   padding: 8px 12px;
   border: 1px dashed #6d7380;
@@ -1150,5 +1223,227 @@ button.sim-place:hover {
   .sim-row-select,
   .sim-media-bar .sim-button {
     min-height: 44px;
+  }
+}
+
+/* Choosing an event, an action or a place (board AD): a dialog on a computer, a sheet on a phone. */
+.sim-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(0, 0, 0, 0.4);
+}
+.sim-picker {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 64px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+.sim-picker :focus-visible {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: -2px;
+}
+.sim-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.sim-picker-group {
+  color: var(--sim-muted);
+  font-size: 12px;
+  padding: 8px 8px 2px;
+}
+.sim-picker-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.sim-picker-option[aria-selected='true'] {
+  background: var(--sim-raised);
+  outline: 1px solid var(--sim-accent);
+  outline-offset: -1px;
+}
+.sim-picker-option[aria-disabled='true'] {
+  color: var(--sim-muted);
+  cursor: default;
+}
+@media (max-width: 767px) {
+  .sim-picker {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 80vh;
+    border-radius: 12px 12px 0 0;
+  }
+}
+@media (pointer: coarse) {
+  .sim-picker-option {
+    min-height: 44px;
+  }
+}
+
+/* Rules in the Inspector (board AU) */
+.sim-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sim-muted);
+}
+.sim-breadcrumb [aria-current] {
+  color: var(--sim-text);
+  font-weight: 600;
+}
+.sim-rule-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+}
+.sim-rule-row[data-drop='before'] {
+  box-shadow: 0 -2px 0 var(--sim-accent);
+}
+.sim-rule-row[data-drop='after'] {
+  box-shadow: 0 2px 0 var(--sim-accent);
+}
+.sim-rule-drag {
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  color: var(--sim-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sim-rule-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font: inherit;
+  color: var(--sim-text);
+  background: none;
+  border: 0;
+  padding: 8px;
+  text-align: start;
+  cursor: pointer;
+}
+.sim-rule-open:hover {
+  background: var(--sim-raised);
+}
+.sim-rule-warn {
+  color: #f2d9a6;
+  font-size: 12px;
+}
+.sim-rule-info {
+  color: var(--sim-muted);
+  font-size: 12px;
+}
+.sim-rule-notices {
+  margin: 0;
+  padding: 8px 8px 8px 24px;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+}
+.sim-rule-part {
+  gap: 8px;
+}
+.sim-event-button {
+  align-self: flex-start;
+}
+.sim-bad {
+  color: #f2a6a6;
+}
+.sim-condition {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+}
+.sim-condition-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.sim-condition-head .sim-field {
+  flex: 1;
+}
+.sim-condition-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--sim-line);
+}
+.sim-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-actions ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-actions .sim-actions {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--sim-line);
+}
+.sim-action {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  background: var(--sim-surface);
+}
+.sim-action[data-selected] {
+  border-color: var(--sim-accent);
+}
+.sim-action-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sim-action-name {
+  font-weight: 600;
+}
+.sim-action-head .sim-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .sim-rule-drag,
+  .sim-action-head .sim-link,
+  .sim-breadcrumb .sim-link {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
 }

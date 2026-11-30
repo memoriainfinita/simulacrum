@@ -22,22 +22,31 @@ export function* rulesOf(participant: Participant): Generator<RuleSite> {
   for (const rule of participant.rules) yield { rule, level: 'device' };
 }
 
+/**
+ * Where an action is inside a rule's actions: its index, then for a nested
+ * one the list it is in ('then', 'else', 'onTap') and its index there.
+ * [1, 'else', 0] is the first action of "si no" of the rule's second action.
+ */
+export type ActionPath = (number | 'then' | 'else' | 'onTap')[];
+
 export interface ActionSite {
   action: Action;
   branch: 'then' | 'else' | null;
   /** Inside a notification's "al tocarla": runs when it is touched, on whatever screen is showing. */
   onNotificationTap: boolean;
+  path: ActionPath;
 }
 
 /** Every action, including the ones nested in conditionals and notification taps. */
-export function* actionsOf(actions: readonly Action[], branch: 'then' | 'else' | null = null, onNotificationTap = false): Generator<ActionSite> {
-  for (const action of actions) {
-    yield { action, branch, onNotificationTap };
+export function* actionsOf(actions: readonly Action[], branch: 'then' | 'else' | null = null, onNotificationTap = false, base: ActionPath = []): Generator<ActionSite> {
+  for (const [i, action] of actions.entries()) {
+    const path = [...base, i];
+    yield { action, branch, onNotificationTap, path };
     if (action.type === 'if') {
-      yield* actionsOf(action.then, 'then', onNotificationTap);
-      yield* actionsOf(action.else, 'else', onNotificationTap);
+      yield* actionsOf(action.then, 'then', onNotificationTap, [...path, 'then']);
+      yield* actionsOf(action.else, 'else', onNotificationTap, [...path, 'else']);
     } else if (action.type === 'notify') {
-      yield* actionsOf(action.onTap, branch, true);
+      yield* actionsOf(action.onTap, branch, true, [...path, 'onTap']);
     }
   }
 }

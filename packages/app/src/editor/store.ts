@@ -9,6 +9,8 @@ import {
   jumpTo as jumpHistory,
   record,
   redo as redoHistory,
+  rulesOf,
+  type ActionPath,
   undo as undoHistory,
   type EditLabel,
   type EditResult,
@@ -28,6 +30,8 @@ export type Selection =
   | { kind: 'device' }
   | { kind: 'media'; mediaId: string }
   | { kind: 'variable' | 'message' | 'command'; id: string }
+  /** A rule of the device whose flow is open, found by its id wherever it lives; `actionPath`: the action picked on the map. */
+  | { kind: 'rule'; ruleId: string; actionPath?: ActionPath }
   | null;
 export type SaveState = 'saved' | 'pending' | 'failed';
 
@@ -135,7 +139,8 @@ export function createStore(options: StoreOptions): EditorStore {
       (s?.kind === 'media' && !project.peek().media.some((m) => m.id === s.mediaId)) ||
       (s?.kind === 'variable' && !s.id.startsWith('system:') && !sc.variables.some((x) => x.id === s.id)) ||
       (s?.kind === 'message' && !sc.messages.some((x) => x.id === s.id)) ||
-      (s?.kind === 'command' && !sc.commands.some((x) => x.id === s.id));
+      (s?.kind === 'command' && !sc.commands.some((x) => x.id === s.id)) ||
+      (s?.kind === 'rule' && (!p || ![...rulesOf(p)].some((x) => x.rule.id === s.ruleId)));
     if (gone) selection.value = null;
     if (!p && scene.peek().participants[0]) deviceId.value = scene.peek().participants[0]!.deviceId;
   };
@@ -208,7 +213,7 @@ export function createStore(options: StoreOptions): EditorStore {
         deviceId.value = id;
         // Screens are of one device's flow; media and the scene's data stay selected.
         const s = selection.peek();
-        if (s?.kind === 'screen' || s?.kind === 'device') selection.value = null;
+        if (s?.kind === 'screen' || s?.kind === 'device' || s?.kind === 'rule') selection.value = null;
       });
     },
     select(s) {

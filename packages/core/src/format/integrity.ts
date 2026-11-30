@@ -32,7 +32,7 @@ export function eventOnDevice(type: EventType, device: Pick<Device, 'type' | 'to
 }
 
 /** Whether the engine ever delivers this event to a rule at this level. */
-function firesAt(type: EventType, level: RuleLevel, element: Element | undefined): boolean {
+export function eventFiresAt(type: EventType, level: RuleLevel, element: Element | undefined): boolean {
   // Scene time lives on the device; time on screen lives on the screen.
   if (type === 'sceneTime') return level === 'device';
   if (type === 'screenTime') return level === 'screen';
@@ -218,7 +218,7 @@ export function checkIntegrity(project: Project, options: IntegrityOptions = {})
 
       for (const site of rulesOf(p)) {
         const ctx: Ctx = { sceneId, deviceId, screenId: site.screen?.id, elementId: site.element?.id, ruleId: site.rule.id };
-        if (!firesAt(site.rule.event.type, site.level, site.element)) {
+        if (!eventFiresAt(site.rule.event.type, site.level, site.element)) {
           out.push(notice('ruleNeverFires', { event: site.rule.event.type, level: site.level, ...ctx }));
         }
         event(site.rule.event, ctx);

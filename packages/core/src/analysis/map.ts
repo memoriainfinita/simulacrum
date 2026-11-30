@@ -2,7 +2,7 @@
 // The flow map is not stored: arrows come from every rule that contains
 // "Ir a pantalla"; rules that do not navigate are badges on their screen.
 import type { Condition, Participant, Rule } from '../model/schema.ts';
-import { actionsOf, rulesOf, type RuleLevel } from '../model/walk.ts';
+import { actionsOf, rulesOf, type ActionPath, type RuleLevel } from '../model/walk.ts';
 
 export const ANY_SCREEN = '*';
 
@@ -15,6 +15,8 @@ export interface MapEdge {
   elementId?: string;
   /** Branch of a conditional: "si no" is 'else'. */
   branch: 'then' | 'else' | null;
+  /** The "Ir a pantalla" that draws it, inside the rule's actions. */
+  actionPath: ActionPath;
 }
 
 export interface Badge {
@@ -60,11 +62,11 @@ export function flowMap(participant: Participant): FlowMap {
     // A rule without an arrow of its own ("volver", "cerrar popup", a
     // notification) is a badge, so every rule is visible on the map.
     let hasEdge = false;
-    for (const { action, branch, onNotificationTap } of actionsOf(rule.actions)) {
+    for (const { action, branch, onNotificationTap, path } of actionsOf(rule.actions)) {
       if (action.type !== 'goTo') continue;
       // The notification is touched on whatever screen is showing by then.
       for (const from of onNotificationTap ? [ANY_SCREEN] : sources) {
-        edges.push({ from, to: action.screenId, ruleId: rule.id, level, branch, ...(elementId !== undefined ? { elementId } : {}) });
+        edges.push({ from, to: action.screenId, ruleId: rule.id, level, branch, actionPath: path, ...(elementId !== undefined ? { elementId } : {}) });
       }
       if (!onNotificationTap) hasEdge = true;
     }

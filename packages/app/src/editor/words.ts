@@ -205,6 +205,22 @@ export function describeStep(label: EditLabel, w: Texts): string {
       return w.stepRemoveOption(name);
     case 'systemInitial':
       return w.stepSystemInitial(w.systemNames[String(p['id'])] ?? String(p['id']));
+    case 'connect':
+      return w.stepConnect(String(p['from'] ?? ''), String(p['to'] ?? ''));
+    case 'moveRule':
+      return w.stepMoveRule;
+    case 'removeAction':
+      return w.stepRemoveAction(w.actionNames[String(p['type'])] ?? String(p['type'] ?? ''));
+    case 'addAction':
+      return `${w.addAction.replace('+ ', '')}: ${w.actionNames[String(p['type'])] ?? String(p['type'] ?? '')}`;
+    case 'ruleEvent':
+      return w.stepRuleEvent;
+    case 'ruleCondition':
+      return w.stepRuleCondition;
+    case 'ruleActions':
+      return w.stepRuleActions;
+    case 'addRule':
+      return w.stepAddRule(w.eventNames[String(p['event'])] ?? String(p['event'] ?? ''));
     default:
       return w.stepOther;
   }

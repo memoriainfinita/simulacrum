@@ -2,7 +2,7 @@
 // The map of one device's flow (board A) as plain data: a node per screen,
 // an arrow per "Ir a pantalla" with its label, and the rules without an arrow
 // as badges. Pure, so the tests read it without drawing React Flow.
-import { ANY_SCREEN, flowMap, mapPositions, rulesOf, type Badge, type Participant, type Project, type Rule, type Scene, type Screen } from '@simulacrum/core';
+import { ANY_SCREEN, flowMap, mapPositions, rulesOf, type ActionPath, type Badge, type Participant, type Project, type Rule, type Scene, type Screen } from '@simulacrum/core';
 import type { Texts } from '../i18n.ts';
 import { describeEvent, namesFor, type Names } from './words.ts';
 
@@ -28,7 +28,7 @@ export interface MapNodeModel {
   data: ScreenNodeData | null;
 }
 
-export interface MapEdgeModel {
+export type MapEdgeModel = {
   id: string;
   source: string;
   target: string;
@@ -36,6 +36,8 @@ export interface MapEdgeModel {
   /** Branch of a conditional or a rule with a condition: drawn dashed. */
   conditional: boolean;
   ruleId: string;
+  /** The "Ir a pantalla" it draws, inside its rule: what Supr takes out. */
+  actionPath: ActionPath;
 }
 
 export interface MapModel {
@@ -90,7 +92,7 @@ export function mapModel(project: Project, scene: Scene, participant: Participan
     const base = `${e.ruleId}:${e.from}:${e.to}:${e.branch ?? ''}`;
     const k = seen.get(base) ?? 0;
     seen.set(base, k + 1);
-    edges.push({ id: k ? `${base}:${k}` : base, source: e.from, target: e.to, label, conditional: e.branch !== null || rule.condition !== undefined, ruleId: e.ruleId });
+    edges.push({ id: k ? `${base}:${k}` : base, source: e.from, target: e.to, label, conditional: e.branch !== null || rule.condition !== undefined, ruleId: e.ruleId, actionPath: e.actionPath });
   }
 
   // Device rules from any screen start at a node of their own, left of the flow.

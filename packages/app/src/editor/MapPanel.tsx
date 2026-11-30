@@ -21,11 +21,13 @@ import {
   type ReactFlowState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { create, duplicate, mapPositions, moveToTrash, uniqueName, update, type EditLabel, type Participant } from '@simulacrum/core';
+import { connectScreens, create, duplicate, mapPositions, moveToTrash, removeAction, uniqueName, update, type EditLabel, type Participant, type RuleEvent } from '@simulacrum/core';
 import { t } from '../i18n.ts';
-import { ANY_NODE, mapModel, NODE_W, positionsToSave, STEP_X, type MapModel, type ScreenNodeData } from './mapModel.ts';
+import { ANY_NODE, mapModel, NODE_W, positionsToSave, STEP_X, type MapEdgeModel, type MapModel, type ScreenNodeData } from './mapModel.ts';
 import type { EditorContext } from './panels.tsx';
-import type { EditorStore } from './store.ts';
+import { NewRuleFlow, ruleContext } from './RuleInspector.tsx';
+import { findRule, type Place } from './ruleModel.ts';
+import type { EditorStore, Selection } from './store.ts';
 import { ScreenStill, StillContext, stillBase } from './thumbnail.tsx';
 
 /** Below this zoom the nodes are drawn without their thumbnail. */
@@ -41,7 +43,16 @@ const FIT = { padding: 0.15, maxZoom: 1 };
  */
 export const VISIBLE_ONLY_FROM = 150;
 
-type ScreenNode = Node<ScreenNodeData & { onKey(e: KeyboardEvent, id: string): void; onFocus(id: string): void }, 'screen'>;
+type NodeHandlers = {
+  onKey(e: KeyboardEvent, id: string): void;
+  onFocus(id: string): void;
+  /** A tap on the handle without dragging: the destination comes with the next tap. */
+  onHandleTap(id: string): void;
+  onBadge(ruleId: string): void;
+  /** A press let go where it started, while connecting: the destination. */
+  onTarget(id: string): void;
+};
+type ScreenNode = Node<ScreenNodeData & NodeHandlers & { connecting: boolean; linking: boolean; selectedRule: string | null }, 'screen'>;
 type AnyNode = Node<Record<string, never>, 'any'>;
 type FlowNode = ScreenNode | AnyNode;
 
@@ -50,6 +61,8 @@ const zoomOf = (s: ReactFlowState) => s.transform[2];
 
 function ScreenNodeView({ id, data, selected }: NodeProps<ScreenNode>) {
   const detail = useStore(detailed);
+  const pressAt = useRef<{ x: number; y: number } | null>(null);
+  const onHandle = useRef(false);
   const { screen } = data;
   const flags = [data.start && t.startMark, screen.kind === 'overlay' && t.overlayMark, data.unreachable && t.unreachable, data.badges.length > 0 && t.ruleCount(data.badges.length)].filter((x): x is string => typeof x === 'string');
   return (
@@ -66,7 +79,22 @@ function ScreenNodeView({ id, data, selected }: NodeProps<ScreenNode>) {
       aria-label={t.screenNode(screen.name, flags)}
       aria-describedby="sim-map-keys"
       onKeyDown={(e) => data.onKey(e, id)}
-      onFocus={() => data.onFocus(id)}
+      // A press on the handle, or any focus while connecting, does not select the screen:
+      // on a phone that would open the Inspector's sheet over the map.
+      onFocus={() => {
+        if (!onHandle.current && !data.linking) data.onFocus(id);
+      }}
+      // React Flow sends no node click for a finger's tap; the page's click does come, and comes last:
+      // opening the list on it, rather than on lifting the finger, keeps that click off the list.
+      onPointerDownCapture={(e) => {
+        onHandle.current = (e.target as Element).closest('.sim-map-handle') !== null;
+        pressAt.current = { x: e.clientX, y: e.clientY };
+      }}
+      onClick={(e) => {
+        const p = pressAt.current;
+        pressAt.current = null;
+        if (data.linking && p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8 && !(e.target as Element).closest('.sim-map-handle')) data.onTarget(id);
+      }}
       style={{ width: `${NODE_W}px` }}
     >
       <Handle type="target" position={Position.Left} isConnectable={false} />
@@ -83,13 +111,35 @@ function ScreenNodeView({ id, data, selected }: NodeProps<ScreenNode>) {
         )}
       </div>
       {detail && data.badges.length > 0 && (
+        // By pointer only: the same rules are in the screen's Inspector, which the keyboard reaches.
         <ul class="sim-map-badges" aria-hidden="true">
           {data.badges.map((b) => (
-            <li key={b.ruleId}>{b.text}</li>
+            <li
+              key={b.ruleId}
+              class="nodrag"
+              data-rule-badge={b.ruleId}
+              data-selected={data.selectedRule === b.ruleId || undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                data.onBadge(b.ruleId);
+              }}
+            >
+              {b.text}
+            </li>
           ))}
         </ul>
       )}
-      <Handle type="source" position={Position.Right} isConnectable={false} />
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="sim-map-handle"
+        data-connecting={data.connecting || undefined}
+        title={t.connectHandle}
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          data.onHandleTap(id);
+        }}
+      />
     </div>
   );
 }
@@ -184,27 +234,42 @@ export function duplicateScreen(store: EditorStore, screenId: string): string | 
   return copyId;
 }
 
-function toNodes(model: MapModel, selected: string | null, handlers: Pick<ScreenNode['data'], 'onKey' | 'onFocus'>): FlowNode[] {
+function toNodes(model: MapModel, selected: string | null, handlers: NodeHandlers, connectingFrom: string | null, selectedRule: string | null): FlowNode[] {
   return model.nodes.map((n) =>
     n.kind === 'any'
-      ? { id: n.id, type: 'any', position: { x: n.x, y: n.y }, data: {}, draggable: false, selectable: false, focusable: false }
-      : { id: n.id, type: 'screen', position: { x: n.x, y: n.y }, data: { ...n.data!, ...handlers }, selected: n.id === selected, focusable: false },
+      ? { id: n.id, type: 'any', position: { x: n.x, y: n.y }, data: {}, draggable: false, selectable: false, focusable: false, connectable: false }
+      : { id: n.id, type: 'screen', position: { x: n.x, y: n.y }, data: { ...n.data!, ...handlers, connecting: n.id === connectingFrom, linking: connectingFrom !== null, selectedRule }, selected: n.id === selected, focusable: false },
   );
 }
 
-function toEdges(model: MapModel): Edge[] {
-  return model.edges.map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    label: e.label,
-    focusable: false,
-    selectable: false,
-    className: e.conditional ? 'sim-map-edge sim-map-edge-if' : 'sim-map-edge',
-    markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-    labelBgPadding: [6, 3] as [number, number],
-    labelBgBorderRadius: 10,
-  }));
+const samePath = (a: readonly unknown[] | undefined, b: readonly unknown[]): boolean => a !== undefined && a.length === b.length && a.every((x, i) => x === b[i]);
+
+function toEdges(model: MapModel, selection: Selection): Edge<MapEdgeModel>[] {
+  const rule = selection?.kind === 'rule' ? selection : null;
+  return model.edges.map((e) => {
+    const classes = ['sim-map-edge'];
+    if (e.conditional) classes.push('sim-map-edge-if');
+    if (rule?.ruleId === e.ruleId) classes.push(samePath(rule.actionPath, e.actionPath) ? 'sim-map-edge-picked' : 'sim-map-edge-rule');
+    return {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      label: e.label,
+      data: e,
+      focusable: false,
+      selectable: false,
+      className: classes.join(' '),
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+      labelBgPadding: [6, 3] as [number, number],
+      labelBgBorderRadius: 10,
+    };
+  });
+}
+
+/** The screen under a point, for a drag let go on a node's body rather than on its handle. */
+function screenAt(x: number, y: number): string | null {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-screen-node]');
+  return el?.dataset['screenNode'] ?? null;
 }
 
 const editable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -224,8 +289,39 @@ function MapView({ ctx }: { ctx: EditorContext }) {
   const wrap = useRef<HTMLDivElement>(null);
   const burst = useRef<{ id: string; gesture: string; at: number } | null>(null);
   const pending = useRef<string | null>(null);
+  // Connecting two screens (board AU): from a handle tapped or C pressed, until the destination; then the event.
+  const [connectFrom, setConnectFrom] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState<{ from: string; to: string } | null>(null);
+  const selectedRule = selection?.kind === 'rule' ? selection.ruleId : null;
+
+  const finishConnect = (from: string, to: string) => {
+    setConnectFrom(null);
+    if (from === to || from === ANY_NODE || to === ANY_NODE) return;
+    setChoosing({ from, to });
+  };
+  const connect = (event: RuleEvent, place: Place, c: { from: string; to: string }) => {
+    setChoosing(null);
+    const ruleId = store.ids.next();
+    const from = { sceneId: store.scene.peek().id, deviceId: store.deviceId.peek(), screenId: c.from, ...(place.elementId !== undefined ? { elementId: place.elementId } : {}) };
+    if (store.apply(connectScreens(store.project.peek(), from, c.to, event, ruleId))) store.select({ kind: 'rule', ruleId, actionPath: [0] });
+    // The map keeps the focus, so Supr reaches the new arrow (a node taking it would select its screen).
+    wrap.current?.focus({ preventScroll: true });
+  };
 
   const onKey = (e: KeyboardEvent, id: string) => {
+    const from = connectFromRef.current;
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'c' && !from) {
+      e.preventDefault();
+      e.stopPropagation();
+      setConnectFrom(id);
+      return;
+    }
+    if (from && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      e.stopPropagation();
+      finishConnect(from, id);
+      return;
+    }
     const step = e.shiftKey ? 10 : 1;
     const d = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : e.key === 'ArrowDown' ? [0, step] : null;
     if (!d) return;
@@ -244,26 +340,42 @@ function MapView({ ctx }: { ctx: EditorContext }) {
   const onFocus = (id: string) => {
     if (store.selection.peek()?.kind !== 'screen' || (store.selection.peek() as { screenId: string }).screenId !== id) store.select({ kind: 'screen', screenId: id });
   };
-  const handlers = useRef({ onKey, onFocus });
-  handlers.current.onKey = onKey;
-  handlers.current.onFocus = onFocus;
-  const stable = useMemo(() => ({ onKey: (e: KeyboardEvent, id: string) => handlers.current.onKey(e, id), onFocus: (id: string) => handlers.current.onFocus(id) }), []);
+  const onHandleTap = (id: string) => (connectFromRef.current === id ? setConnectFrom(null) : setConnectFrom(id));
+  const onBadge = (ruleId: string) => store.select({ kind: 'rule', ruleId });
+  const onTarget = (id: string) => {
+    const from = connectFromRef.current;
+    if (from) finishConnect(from, id);
+  };
+  const connectFromRef = useRef(connectFrom);
+  connectFromRef.current = connectFrom;
+  const handlers = useRef<NodeHandlers>({ onKey, onFocus, onHandleTap, onBadge, onTarget });
+  handlers.current = { onKey, onFocus, onHandleTap, onBadge, onTarget };
+  const stable = useMemo<NodeHandlers>(
+    () => ({
+      onKey: (e, id) => handlers.current.onKey(e, id),
+      onFocus: (id) => handlers.current.onFocus(id),
+      onHandleTap: (id) => handlers.current.onHandleTap(id),
+      onBadge: (ruleId) => handlers.current.onBadge(ruleId),
+      onTarget: (id) => handlers.current.onTarget(id),
+    }),
+    [],
+  );
 
-  const [nodes, setNodes] = useState<FlowNode[]>(() => (model ? toNodes(model, selectedId, stable) : []));
+  const [nodes, setNodes] = useState<FlowNode[]>(() => (model ? toNodes(model, selectedId, stable, connectFrom, selectedRule) : []));
   // New node objects keep what React Flow measured: without it a node is drawn hidden until it changes size.
   useEffect(
     () =>
       setNodes((prev) => {
         if (!model) return [];
         const measured = new Map(prev.map((n) => [n.id, n.measured]));
-        return toNodes(model, selectedId, stable).map((n) => {
+        return toNodes(model, selectedId, stable, connectFrom, selectedRule).map((n) => {
           const m = measured.get(n.id);
           return m ? ({ ...n, measured: m } as FlowNode) : n;
         });
       }),
-    [model, selectedId],
+    [model, selectedId, connectFrom, selectedRule],
   );
-  const edges = useMemo(() => (model ? toEdges(model) : []), [model]);
+  const edges = useMemo(() => (model ? toEdges(model, selection) : []), [model, selection]);
 
   // A new screen (N, "+ Pantalla", Ctrl+D) is brought into view and gets the focus once it is drawn:
   // only what is in view is drawn, and a screen out of view cannot take the focus.
@@ -326,6 +438,7 @@ function MapView({ ctx }: { ctx: EditorContext }) {
   }, [participant !== null]);
 
   if (!participant || !model) return <p class="sim-empty">{t.noDevices}</p>;
+  const rc = ruleContext(store);
 
   const onNodesChange = (changes: NodeChange<FlowNode>[]) => {
     // Selection belongs to the store; React Flow only keeps positions while dragging.
@@ -341,10 +454,28 @@ function MapView({ ctx }: { ctx: EditorContext }) {
     const id = duplicateScreen(store, selectedId);
     if (id) pending.current = id;
   };
+  /** Supr on an arrow takes its "Ir a pantalla" out; the rule goes too if that was all of it (one step). */
+  const removeArrow = () => {
+    const s = store.selection.peek();
+    if (s?.kind !== 'rule' || !s.actionPath) return;
+    const found = findRule(store.scene.peek().id, participant, s.ruleId);
+    if (!found) return;
+    if (!store.apply(removeAction(store.project.peek(), found.ref, s.actionPath))) return;
+    const still = findRule(store.scene.peek().id, store.participant.peek()!, s.ruleId);
+    store.select(still ? { kind: 'rule', ruleId: s.ruleId } : null);
+  };
   const onPanelKey = (e: KeyboardEvent) => {
     if (editable(e.target) || e.altKey || e.metaKey) return;
     const k = e.key.toLowerCase();
-    if (e.ctrlKey && k === 'd') {
+    if (k === 'escape' && connectFrom) {
+      e.preventDefault();
+      setConnectFrom(null);
+    } else if (k === 'delete' || k === 'backspace') {
+      if (selection?.kind === 'rule' && selection.actionPath) {
+        e.preventDefault();
+        removeArrow();
+      }
+    } else if (e.ctrlKey && k === 'd') {
       e.preventDefault();
       dup();
     } else if (!e.ctrlKey && k === 'n') {
@@ -360,8 +491,11 @@ function MapView({ ctx }: { ctx: EditorContext }) {
   return (
     <section
       ref={wrap}
+      tabIndex={-1}
       class="sim-map"
       aria-label={t.mapOf(device?.name ?? '')}
+      // The handles' touch area keeps its size on screen whatever the zoom.
+      style={{ '--sim-zoom': String(zoom) }}
       onKeyDown={onPanelKey}
       // Once the view is touched by hand, a change of size (a phone's address bar going away) no longer refits it.
       onPointerDownCapture={(e) => {
@@ -381,9 +515,35 @@ function MapView({ ctx }: { ctx: EditorContext }) {
           onNodeDragStop={(_, node) => {
             if (node.type === 'screen') moveScreen(store, store.participant.peek()!, node.id, node.position);
           }}
-          onNodeClick={(_, node) => node.type === 'screen' && store.select({ kind: 'screen', screenId: node.id })}
-          onPaneClick={() => store.select(null)}
-          nodesConnectable={false}
+          onNodeClick={(_, node) => {
+            if (node.type !== 'screen') return;
+            // While connecting, the node reads the press itself (onTarget).
+            if (connectFrom) return;
+            else store.select({ kind: 'screen', screenId: node.id });
+          }}
+          onPaneClick={() => {
+            if (connectFrom) setConnectFrom(null);
+            else store.select(null);
+          }}
+          onEdgeClick={(_, edge) => {
+            const e = edge.data as MapEdgeModel | undefined;
+            if (!e) return;
+            store.select({ kind: 'rule', ruleId: e.ruleId, actionPath: e.actionPath });
+            // Supr reaches the map's keys from here.
+            wrap.current?.focus({ preventScroll: true });
+          }}
+          onConnectStart={() => setConnectFrom(null)}
+          onConnectEnd={(event, state) => {
+            const from = state.fromNode?.id;
+            if (!from) return;
+            const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+            const to = state.toNode?.id ?? (point ? screenAt(point.clientX, point.clientY) : null);
+            // Let go on its own node: nothing was drawn, the handle was only pressed.
+            if (to && to !== from) finishConnect(from, to);
+          }}
+          isValidConnection={() => false}
+          connectOnClick={false}
+          connectionRadius={40}
           nodeDragThreshold={4}
           deleteKeyCode={null}
           selectionKeyCode={null}
@@ -400,6 +560,17 @@ function MapView({ ctx }: { ctx: EditorContext }) {
           <MiniMap pannable zoomable ariaLabel={t.minimap} nodeColor={(n) => (n.id === ANY_NODE ? 'transparent' : '#3a3f49')} maskColor="rgba(16,18,22,0.7)" />
         </ReactFlow>
       </StillContext.Provider>
+      {connectFrom && (
+        <div role="status" class="sim-notice sim-map-connecting">
+          <span>{t.connecting(participant.screens.find((s) => s.id === connectFrom)?.name ?? '')}</span>
+          <button type="button" class="sim-button" onClick={() => setConnectFrom(null)}>
+            {t.connectCancel}
+          </button>
+        </div>
+      )}
+      {choosing && rc && (
+        <NewRuleFlow rc={rc} at={{ screen: participant.screens.find((s) => s.id === choosing.from)! }} onClose={() => setChoosing(null)} onDone={(event, place) => connect(event, place, choosing)} />
+      )}
       <div class="sim-map-bar">
         <button type="button" class="sim-button" onClick={add}>
           {t.addScreen}

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Inspector of what is selected: a screen of the flow (name, kind, start
-// screen, duplicate, delete to the trash) or, with nothing selected, the
-// device whose flow is open. Rules are read here in words (board AU); writing
-// them comes with the rules editor.
+// screen, duplicate, delete to the trash, its rules), a rule, or, with nothing
+// selected, the device whose flow is open and its rules (board AU).
 import { useRef, useState } from 'preact/hooks';
-import { rulesOf, systemVariableDefs, update, usages, type Notice, type Participant, type Rule, type Screen } from '@simulacrum/core';
+import { systemVariableDefs, update, usages, type Notice, type Participant, type Screen } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import { CommandInspector, MediaInspector, MessageInspector, SystemVariableInspector, VariableInspector } from './DataInspector.tsx';
 import { mapModel } from './mapModel.ts';
 import { duplicateScreen, trashScreen } from './MapPanel.tsx';
 import type { EditorContext } from './panels.tsx';
+import { DeviceRules, RuleInspector, ScreenRules } from './RuleInspector.tsx';
 import type { EditorStore, Selection } from './store.ts';
-import { describeRule, namesFor, type Names } from './words.ts';
+import { namesFor, type Names } from './words.ts';
 
 let sessions = 0;
 
@@ -34,7 +34,7 @@ export function InspectorPanel({ ctx }: { ctx: EditorContext }) {
   return (
     <div class="sim-inspector">
       {store.notice.value && <EditNotice store={store} />}
-      {screen ? <ScreenInspector key={screen.id} store={store} participant={participant} screen={screen} names={names} /> : <DeviceInspector ctx={ctx} participant={participant} names={names} />}
+      {screen ? <ScreenInspector key={screen.id} ctx={ctx} participant={participant} screen={screen} names={names} /> : <DeviceInspector ctx={ctx} participant={participant} names={names} />}
     </div>
   );
 }
@@ -57,6 +57,8 @@ function dataInspector(ctx: EditorContext, selection: NonNullable<Selection>) {
       return <MessageInspector key={selection.id} ctx={ctx} id={selection.id} />;
     case 'command':
       return <CommandInspector key={selection.id} ctx={ctx} id={selection.id} />;
+    case 'rule':
+      return <RuleInspector key={selection.ruleId} ctx={ctx} ruleId={selection.ruleId} actionPath={selection.actionPath} />;
     default:
       return null;
   }
@@ -72,6 +74,8 @@ function noticeText(n: Notice): string {
       return t.noticeMessageToSelf;
     case 'lastOption':
       return t.noticeLastOption;
+    case 'ruleLevelRefused':
+      return t.noticeRuleLevel;
     default:
       return t.noticeRefused;
   }
@@ -89,7 +93,8 @@ function EditNotice({ store }: { store: EditorStore }) {
   );
 }
 
-function ScreenInspector({ store, participant, screen, names }: { store: EditorStore; participant: Participant; screen: Screen; names: Names }) {
+function ScreenInspector({ ctx, participant, screen, names }: { ctx: EditorContext; participant: Participant; screen: Screen; names: Names }) {
+  const { store } = ctx;
   const ref = { kind: 'screen' as const, sceneId: store.scene.value.id, deviceId: participant.deviceId, screenId: screen.id };
   const isStart = participant.startScreenId === screen.id;
   const overlay = screen.kind === 'overlay';
@@ -109,7 +114,6 @@ function ScreenInspector({ store, participant, screen, names }: { store: EditorS
     setConfirming(false);
     if (ok) store.select(null);
   };
-  const elementRules = screen.elements.flatMap((el) => el.rules.map((rule) => ({ rule, elementId: el.id })));
   return (
     <form class="sim-inspector-form" aria-label={`${t.screenHeading}: ${screen.name}`} onSubmit={(e) => e.preventDefault()}>
       <h2 class="sim-inspector-heading">{t.screenHeading}</h2>
@@ -185,8 +189,7 @@ function ScreenInspector({ store, participant, screen, names }: { store: EditorS
           </div>
         </div>
       )}
-      <RuleList heading={t.screenRules} rules={screen.rules.map((rule) => ({ rule }))} names={names} />
-      <RuleList heading={t.elementRules} rules={elementRules} names={names} />
+      <ScreenRules ctx={ctx} screen={screen} names={names} />
     </form>
   );
 }
@@ -196,7 +199,6 @@ function DeviceInspector({ ctx, participant, names }: { ctx: EditorContext; part
   const device = store.project.value.devices.find((d) => d.id === participant.deviceId);
   if (!device) return null;
   const model = mapModel(store.project.value, store.scene.value, participant, t);
-  const deviceRules = [...rulesOf(participant)].filter((s) => s.level === 'device').map((s) => ({ rule: s.rule }));
   return (
     <div class="sim-inspector-form" aria-label={`${t.deviceHeading}: ${device.name}`}>
       <h2 class="sim-inspector-heading">{t.deviceHeading}</h2>
@@ -205,46 +207,7 @@ function DeviceInspector({ ctx, participant, names }: { ctx: EditorContext; part
         {t.deviceSize(device.profile.width, device.profile.height)} · {t.screensCount(participant.screens.length)}
       </p>
       <p class="sim-hint">{t.inspectorEmpty}</p>
-      <RuleList heading={t.deviceRules} rules={deviceRules} names={names} unmapped={new Set(model.deviceBadges.map((b) => b.ruleId))} />
+      <DeviceRules ctx={ctx} participant={participant} names={names} unmapped={new Set(model.deviceBadges.map((b) => b.ruleId))} />
     </div>
-  );
-}
-
-function RuleList({ heading, rules, names, unmapped }: { heading: string; rules: { rule: Rule; elementId?: string }[]; names: Names; unmapped?: Set<string> }) {
-  return (
-    <section class="sim-rules" aria-label={heading}>
-      <h3>
-        {heading} <span class="sim-hint">· {t.rulesReadOnly}</span>
-      </h3>
-      {rules.length === 0 ? (
-        <p class="sim-hint">{t.noRules}</p>
-      ) : (
-        <ol>
-          {rules.map(({ rule, elementId }) => {
-            const r = describeRule(rule, t, names, elementId);
-            return (
-              <li key={rule.id} class="sim-rule" data-rule={rule.id} data-unmapped={unmapped?.has(rule.id) || undefined}>
-                <p>
-                  <span class="sim-rule-key">{t.when}</span> {r.when}
-                </p>
-                {r.condition && (
-                  <p>
-                    <span class="sim-rule-key">{t.condition}</span> {r.condition}
-                  </p>
-                )}
-                <p class="sim-rule-key">{t.then}</p>
-                <ul>
-                  {r.actions.map((a, i) => (
-                    <li key={i} style={{ paddingInlineStart: `${a.depth * 16}px` }}>
-                      {a.text}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
   );
 }

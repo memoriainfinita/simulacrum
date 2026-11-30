@@ -7,7 +7,7 @@ last_updated: 2026-11-30
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: probar el bloque 6 en el Xiaomi con `e2e/editor.phone.mjs` (ya ampliado, sin correr) y después diseñar el bloque 7 de `docs/plan.md` (Reglas).
+Siguiente paso: diseñar el bloque 7 de `docs/plan.md` (Reglas).
 
 ## Project
 
@@ -65,6 +65,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Panel Variables (Q): variables de la escena y las del sistema, mensajes y órdenes remotas, con "+ Variable", "+ Mensaje" (necesita dos dispositivos) y "+ Orden"
   - El detalle va en el Inspector compartido (decidido por mykl el 2026-11-30): medio (vista previa, datos, "Se usa en" con botón a la pantalla si está en la escena abierta, Reemplazar, Eliminar con confirmación si se usa), variable (tipo con confirmación si se usa, opciones, valor inicial, visible en el operador), variable del sistema (valor inicial con su rango), mensaje (de y a se intercambian en vez de coincidir) y orden. Lienzo actualizado: P, Q y M4 (versión 106)
   - Pruebas: Vitest 148 en el núcleo y 61 en la app; `e2e/data.e2e.mjs` en Chrome y Firefox (lote con dos rechazados, duplicado, grabación de MediaRecorder, filtros y búsqueda, teclado, renombrar, reemplazar con otro tipo rechazado, deshacer y rehacer, papelera, nombre repetido, opciones, cambio de tipo con confirmación, batería, mensajes, órdenes, recarga con los archivos en OPFS, barrido, chips). `pnpm --dir packages/app e2e` corre los tres. Build: módulo del editor 813 KB (190 KB gzip), en la caché del service worker. Una grabación de menos de un segundo en Chrome solo trae la cabecera y se rechaza con razón
+  - Probado en el Xiaomi el 2026-11-30 con `e2e/editor.phone.mjs` ampliado (Chrome en inglés, interfaz en inglés): biblioteca a dos columnas con chips, importar imagen, sonido y una grabación de MediaRecorder hecha en el móvil (duración leída, 1,96 s), hoja del Inspector al tocar un medio, + Variable y Deshacer con el dedo, y todo lo anterior del mapa y el dock. Después se borró del Chrome del móvil el proyecto y sus archivos de la prueba
   - Arreglos que salieron al probar: los `select` del Inspector llevan su propia etiqueta (las pruebas no distinguían "De" de "A", que se calculaban desde la etiqueta que los envuelve) y la importación ya no espera a que el usuario conteste el permiso de almacenamiento de Firefox
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
@@ -116,7 +117,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
 - [ ] React Flow: probar conectar desde los manejadores (bloque 7) y medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps). Arrastrar nodos y desplazar la vista con el dedo, probado en el Xiaomi el 2026-11-26
 - [ ] Licencias: leer zlib y la versión de la LGPL de libmp3lame; servir el fuente del núcleo de ffmpeg.wasm junto al `.wasm` (GPL-3.0 §6 vía d, decidido el 2026-11-05) y confirmar el aviso de licencias
-- [ ] Bloque 6 en el Xiaomi: correr `e2e/editor.phone.mjs` (biblioteca a dos columnas y chips, importar imagen, sonido y grabación con el Chrome del móvil, hoja del Inspector al tocar un medio, + Variable y Deshacer con el dedo). El selector de archivos de Android no se prueba: es otra app; la prueba inyecta los archivos
+- [ ] Importar medios con el selector de archivos de Android (la prueba del móvil inyecta los archivos; el selector es otra app)
 - [ ] Dock en una tableta real (en el Xiaomi está probado forzando 1024 px)
 - [ ] Pantalla de Ajustes del editor: "previews ocultas pausadas o activas" y 30 o 60 fps (por defecto pausadas y 30, decidido por mykl el 2026-11-26; el código ya lo admite)
 - [ ] Dock: probar con lector de pantalla (NVDA) los anuncios y los menús

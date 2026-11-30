@@ -230,7 +230,7 @@ try {
   const report = await library.locator('.sim-media-report li').allTextContents();
   const imported = await page.evaluate(() => globalThis.simEditor.store.project.value.media.slice(4).map((m) => ({ name: m.name, kind: m.kind, w: m.width, d: m.durationUs })));
   step('phone media: imported', { report, imported });
-  assert.equal(report[0], '3 medios importados');
+  assert.match(report[0], /^3 (medios importados|media imported)$/);
   assert.deepEqual(imported.map((m) => m.kind), ['image', 'sound', 'video']);
   // Importing selected the last one and opened its Inspector as a sheet.
   await page.locator('.sim-sheet [data-inspector="media"]').waitFor();

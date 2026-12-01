@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: probar el bloque 10 en el Xiaomi (`e2e/editor.phone.mjs`, pasos de Tiempo y Tomas ya escritos); después, diseñar el bloque 11 de `docs/plan.md` (Proyecto e inicio).
+Siguiente paso: diseñar el bloque 11 de `docs/plan.md` (Proyecto e inicio).
 
 ## Project
 
@@ -101,7 +101,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Panel Línea de tiempo (`editor/TimelinePanel.tsx`, `timelineModel.ts`): reloj con duración y hora de la ficción, Iniciar, Parar, Reiniciar, toma activa, Saltar a, "+ Señal" y Ajustar; una pista por dispositivo y otra de variables; señales de tiempo de escena (reglas del dispositivo) que se arrastran en un paso, se mueven con flechas y abren su regla; las de tiempo en pantalla, de solo lectura; zoom con Ctrl+rueda y dos dedos; regla como deslizador. Estrecho (menos de 560 px): chips de pista y el reloj como botón que abre el campo del instante
   - Panel Tomas (`editor/TakesPanel.tsx`): lista, "+ Toma", nombre, duración prevista, estado inicial por dispositivo y variable, "Usar el estado actual", Duplicar, Eliminar (a la papelera; vaciarla borra sus registros), "Registrar lo que hace el actor", intentos numerados con marca Editor o Dispositivo, aviso de flujo cambiado, Reproducir (se para donde acabó el intento) y Descargar por dispositivo. Se abre la primera vez debajo del Operador o del Inspector. En el móvil, en Más
   - Pruebas: Vitest 192 en el núcleo y 83 en la app; `e2e/timeline.e2e.mjs` nuevo en Chrome y Firefox, y `editor.e2e.mjs` ajustado a las vistas previas que siguen en marcha ocultas. `pnpm --dir packages/app e2e` corre los siete, todos en verde. Build: módulo del editor 969 KB (233 KB gzip)
-  - Sin probar en el Xiaomi: el teléfono no estaba conectado. Los pasos de Tiempo y Tomas en `e2e/editor.phone.mjs` están escritos sin ejecutar
+  - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado, que pasa entera: el reloj fijo arriba, Iniciar y Parar con el dedo, tocar el reloj y escribir 00:25, chips de pista, una señal de 44 px que abre su regla en la hoja, Tomas desde Más y "+ Toma" deshecha con el dedo. El alto mínimo de la señal se compara con 43,5 px: con el DPR 2,95 del Xiaomi mide 43,999. Después se borraron del Chrome del móvil las bases, la carpeta `projects` de OPFS y las pestañas de prueba
   - Lienzo actualizado: J, AE y M2 (versión 115)
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
@@ -141,7 +141,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Probar el modo actor en Firefox de Android y con el dedo de verdad (la prueba del 2026-11-26 fue con toques de adb)
 
 - [ ] Lienzo: actualizar el operador E y R (aviso de duración pasada) antes de construir esas pantallas (decidido el 2026-11-26; AE quedó al día en el bloque 10)
-- [ ] Probar el bloque 10 en el Xiaomi con `e2e/editor.phone.mjs` (Tiempo y Tomas por toque) y limpiar después el Chrome del móvil
 - [ ] Limpiar en el Chrome del móvil lo que dejaron las pruebas del 2026-11-04 (service worker de `localhost:5180/pwa/` y pestañas de prueba, 22 en total entonces; el 2026-11-26 quedó al menos una pestaña más de `localhost:5181`); comprobar antes qué sigue ahí
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
 - [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor

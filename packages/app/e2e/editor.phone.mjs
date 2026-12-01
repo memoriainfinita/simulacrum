@@ -540,7 +540,7 @@ try {
   await tap(await center(chips.nth(0)));
   const cueEl = page.locator('.sim-tl-cue:not(.sim-tl-derived)').first();
   const cueBox = await cueEl.boundingBox();
-  assert.ok(cueBox.height >= 44, `cue a finger high: ${cueBox.height}`);
+  assert.ok(cueBox.height >= 43.5, `cue a finger high: ${cueBox.height}`);
   await tap(await center(cueEl));
   await page.locator('.sim-sheet').waitFor();
   assert.equal(await page.evaluate(() => globalThis.simEditor.store.selection.value?.kind), 'rule');

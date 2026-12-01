@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: correr `e2e/editor.phone.mjs` en el Xiaomi para cerrar el bloque 9, y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
+Siguiente paso: decidir la altura de la barra superior en el móvil (ver bloque 9 en Status), y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
 
 ## Project
 
@@ -90,8 +90,9 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Núcleo: `removeFromScene`, `addToScene`, `setDeviceType` y `resizeDevice` (`edit/device.ts`); la última escena no va a la papelera; un flujo copiado se trae sus variables y mensajes; escritura libre con la guionizada desactivada
   - Editor: menú de la escena en la barra superior (`editor/ScenesBar.tsx`: escenas, nueva, duplicar, renombrar y reordenar, ajustes, + Dispositivo, añadir a esta escena, eliminar), diálogo Añadir dispositivo, Inspector de la escena y del dispositivo (`editor/SceneInspector.tsx`), papelera tras el menú Proyecto (`editor/TrashDialog.tsx`), zonas seguras en el panel Pantalla, operador de red en la barra de estado de "Móvil oscuro". `Modal` con `<dialog>` nativo y `usePopover` en `editor/popover.tsx`. En el móvil, menús y diálogos como hojas inferiores, la barra superior en dos filas y la Papelera en Más
   - Pruebas: Vitest 176 en el núcleo y 83 en la app; `e2e/scenes.e2e.mjs` en Chrome y Firefox (sin cubrir aún: arrastrar por el asa al reordenar escenas y el destino de una pantalla restaurada). `pnpm --dir packages/app e2e` corre los seis. Build: módulo del editor 945 KB (225 KB gzip)
-  - Sin probar en el Xiaomi: no estaba conectado. `e2e/editor.phone.mjs` ya lleva los pasos del bloque 9
-  - Arreglos que salieron al probar: campos numéricos y selectores sin estilo, filtros de la papelera en columna, nombre de escena nueva con cero delante, barra superior del móvil sin sitio (las pestañas de dispositivo medían 0 px desde antes)
+  - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado: barra superior en dos filas, menú de la escena como hoja, escena nueva y deshacer con el dedo, Papelera desde Más. Tres pasos del bloque 8 se ajustaron porque al lienzo del panel Pantalla le quedan 273 px de alto en el móvil. Después se borraron del Chrome del móvil las bases, la carpeta `projects` de OPFS y las pestañas de prueba
+  - Pendiente de decidir: en el móvil, la barra superior en dos filas (109 px) deja al lienzo del panel Pantalla 273 px de alto
+  - Arreglos que salieron al probar: campos numéricos y selectores sin estilo, filtros de la papelera en columna, nombre de escena nueva con cero delante, barra superior del móvil sin sitio (las pestañas de dispositivo medían 0 px desde antes), y en el móvil tocar un elemento ya seleccionado no abría su hoja
   - Lienzo actualizado: AM, AH, AT y BC (versión 113)
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
@@ -124,7 +125,6 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 ## TODO
 
-- [ ] Bloque 9 en el Xiaomi: correr `e2e/editor.phone.mjs` (barra superior en dos filas, menú de la escena como hoja, escena nueva y deshacer con el dedo, Papelera desde Más) y limpiar después el Chrome del móvil
 - [ ] Capa de color de la calibración (temperatura de color y corrección): va con la calibración (decidido el 2026-11-26)
 - [ ] "Móvil oscuro" aún no tiene diálogo ni icono de app (ni los de PC: ventana, menú, escritorio, barra de tareas)
 - [ ] En una pestaña de Chrome (sin instalar) sigue pasando: el primer Atrás sale de la pantalla completa y el aviso de Chrome abajo se come toques unos segundos. La preparación debe pedir instalar la app en los dispositivos Android

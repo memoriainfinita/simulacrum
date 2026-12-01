@@ -141,9 +141,10 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
             : selection.kind === 'scene'
               ? `scene:${ctx.store.sceneId.value}`
               : `${selection.kind}:${selection.id}`;
+  // Every select opens it, also of what is already selected (a tap on it); dragging does not select.
   useEffect(() => {
     if (selected) setSheet(true);
-  }, [selected]);
+  }, [selection]);
   useEffect(() => {
     ctx.visible.value = new Set<PanelId>(sheet ? [view, 'inspector'] : [view]);
   }, [view, sheet]);

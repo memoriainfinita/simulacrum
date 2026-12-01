@@ -345,6 +345,19 @@ try {
   assert.ok(Math.abs(fitted.device - (fitted.viewport - 48)) <= 2, 'the screen fits the width');
   assert.notEqual(fitted.select, 'none', 'screens as a menu');
 
+  // A tap selects and opens the sheet. The screen opens with its top in view; the canvas
+  // is short on a phone, so this comes before the button added below moves the view.
+  const clockVisible = await page.evaluate(() => {
+    const c = document.querySelector('.sim-phone-view [data-box="e-clock"]').getBoundingClientRect();
+    const v = document.querySelector('.sim-phone-view .sim-screen-viewport').getBoundingClientRect();
+    return c.top >= v.top && c.bottom <= v.bottom;
+  });
+  assert.ok(clockVisible, 'the clock is in view when the screen opens');
+  await tap(await center(sp.locator('[data-box="e-clock"]')));
+  assert.equal(await selectedEl(), 'e-clock');
+  await page.locator('.sim-sheet .sim-inspector').waitFor();
+  await closeSheet();
+
   // The palette is a sheet from the bottom.
   await tap(await center(sp.getByRole('button', { name: /^(\+ Elemento|\+ Element)$/ })));
   const palette = page.locator('.sim-picker');
@@ -361,18 +374,14 @@ try {
   let st = await doneSteps();
   const b0 = (await elementNow(added)).frame;
   const bc = await center(sp.locator(`[data-box="${added}"]`));
-  await drag(bc, { x: bc.x + 50, y: bc.y - 150 });
+  await drag(bc, { x: bc.x + 50, y: bc.y - 60 });
   const b1 = (await elementNow(added)).frame;
   assert.ok(b1.x > b0.x && b1.y < b0.y, JSON.stringify([b0, b1]));
   assert.equal(await doneSteps(), st + 1, 'a move is one step');
   assert.equal(await page.locator('.sim-sheet').count(), 0, 'moving opens no sheet');
   step('phone screen: finger drag moves, one step, no sheet', { from: b0, to: b1 });
 
-  // A tap selects and opens the sheet; the handles take a finger (44 px).
-  await tap(await center(sp.locator('[data-box="e-clock"]')));
-  assert.equal(await selectedEl(), 'e-clock');
-  await page.locator('.sim-sheet .sim-inspector').waitFor();
-  await closeSheet();
+  // A tap on the added button selects it; the handles take a finger (44 px).
   await tap(await center(sp.locator(`[data-box="${added}"]`)));
   await page.locator('.sim-sheet .sim-inspector').waitFor();
   await closeSheet();
@@ -418,8 +427,11 @@ try {
   await tap(await center(sp.getByRole('button', { name: /^(Zona libre|Free zone)$/ })));
   await sp.locator('.sim-screen-tip').waitFor();
   const dv = await sp.locator('.sim-screen-device').boundingBox();
-  const vpTop = vpBox.y + 60;
-  const at = (fx, fy) => ({ x: dv.x + dv.width * fx, y: Math.max(vpTop, dv.y) + 220 * fy });
+  // The visible part of the screen now (the tip moved the canvas down; on a phone it is short).
+  const vp2 = await sp.locator('.sim-screen-viewport').boundingBox();
+  const top = Math.max(vp2.y + 12, dv.y);
+  const bottom = Math.min(vp2.y + vp2.height - 12, dv.y + dv.height);
+  const at = (fx, fy) => ({ x: dv.x + dv.width * fx, y: top + (bottom - top) * fy });
   for (const p of [at(0.3, 0.2), at(0.7, 0.2), at(0.5, 0.9), at(0.3, 0.2)]) await tap(p);
   const zone = await selectedEl();
   const zoneEl = await elementNow(zone);
@@ -451,21 +463,21 @@ try {
   step('phone top bar: scene and devices, then the actions', bar);
   const scenesBefore = await page.evaluate(() => globalThis.simEditor.store.project.value.scenes.length);
   await tap(await center(page.locator('.sim-topbar .sim-scene-button')));
-  const menu = page.locator('.sim-scene-menu');
-  await menu.waitFor();
-  const sheet = await page.evaluate(() => {
+  const sceneMenuEl = page.locator('.sim-scene-menu');
+  await sceneMenuEl.waitFor();
+  const menuSheet = await page.evaluate(() => {
     const r = document.querySelector('.sim-scene-menu').getBoundingClientRect();
     return { left: Math.round(r.left), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) };
   });
-  assert.ok(sheet.left <= 1 && sheet.right <= 1 && sheet.bottom <= 1, 'scene menu as a bottom sheet');
-  await tap(await center(menu.getByRole('button', { name: /^\+ (Nueva escena|New scene)$/ })));
+  assert.ok(menuSheet.left <= 1 && menuSheet.right <= 1 && menuSheet.bottom <= 1, 'scene menu as a bottom sheet');
+  await tap(await center(sceneMenuEl.getByRole('button', { name: /^\+ (Nueva escena|New scene)$/ })));
   const dialog = page.locator('dialog[open]');
   await dialog.waitFor();
   await tap(await center(dialog.getByRole('button', { name: /^(Crear escena|Create scene)$/ })));
   await page.waitForFunction((n) => globalThis.simEditor.store.project.value.scenes.length === n + 1, scenesBefore);
   await tap(await center(page.locator('.sim-topbar').getByRole('button', { name: /^(Deshacer|Undo)$/ })));
   await page.waitForFunction((n) => globalThis.simEditor.store.project.value.scenes.length === n, scenesBefore);
-  step('phone scenes: menu as a sheet, a new scene by touch, undone', sheet);
+  step('phone scenes: menu as a sheet, a new scene by touch, undone', menuSheet);
   await tap(await center(page.locator('.sim-phone-nav').getByRole('button', { name: /^(Más|More)$/ })));
   await tap(await center(page.locator('.sim-more .sim-more-trash')));
   const trashDialog = page.locator('dialog[open]');

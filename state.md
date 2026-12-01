@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: que mykl revise las decisiones de la implementación del bloque 9 (`docs/captura-2026-12-01-b.md`), correr `e2e/editor.phone.mjs` en el Xiaomi, y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
+Siguiente paso: correr `e2e/editor.phone.mjs` en el Xiaomi para cerrar el bloque 9, y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
 
 ## Project
 
@@ -85,7 +85,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado. Después se borraron del Chrome del móvil las bases, la carpeta `projects` de OPFS y las pestañas de prueba
   - Arreglos que salieron al probar: la consulta de contenedor no podía cambiar el propio contenedor (el panel estrecho no se apilaba); los tiradores tapaban un elemento pequeño; el aviso de la herramienta reajustaba la vista al aparecer; roles de color sin traducir
   - Lienzo actualizado: G, H, AZ, AN y M1 (versión 111)
-- Escenas y dispositivos (bloque 9, 2026-12-01, diseño aprobado por mykl ese día con las tres decisiones de producto recomendadas; todo en `docs/captura-2026-12-01-b.md`, donde las decisiones de la implementación esperan aprobación; commit `efa12d1`):
+- Escenas y dispositivos (bloque 9, 2026-12-01, diseño aprobado por mykl ese día con las tres decisiones de producto recomendadas; todo en `docs/captura-2026-12-01-b.md`, con las decisiones de la implementación, aprobadas por mykl ese día; commits `efa12d1` y `30d1c1b`):
   - Formato 3 (`format/v3.ts`): gesto oculto con `sizePx`, `flashUs`, `scripted` y `autoStartDelayUs` en la simulación del dispositivo; `carrier` en la hora de la ficción; `participant.system` opcional (batería, cobertura y wifi propios en la escena); entrada `flow` en la papelera. Migración que cubre también la papelera
   - Núcleo: `removeFromScene`, `addToScene`, `setDeviceType` y `resizeDevice` (`edit/device.ts`); la última escena no va a la papelera; un flujo copiado se trae sus variables y mensajes; escritura libre con la guionizada desactivada
   - Editor: menú de la escena en la barra superior (`editor/ScenesBar.tsx`: escenas, nueva, duplicar, renombrar y reordenar, ajustes, + Dispositivo, añadir a esta escena, eliminar), diálogo Añadir dispositivo, Inspector de la escena y del dispositivo (`editor/SceneInspector.tsx`), papelera tras el menú Proyecto (`editor/TrashDialog.tsx`), zonas seguras en el panel Pantalla, operador de red en la barra de estado de "Móvil oscuro". `Modal` con `<dialog>` nativo y `usePopover` en `editor/popover.tsx`. En el móvil, menús y diálogos como hojas inferiores, la barra superior en dos filas y la Papelera en Más

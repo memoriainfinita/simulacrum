@@ -51,7 +51,8 @@ export function createDeviceState(ctx: EngineContext, options: CreateOptions): D
     options.startScreenId ?? take?.initial.startScreens[ctx.device.id] ?? ctx.participant.startScreenId;
   const autoStart = options.autoStart ?? mode === 'preview';
   let clock: SceneClock = stoppedClock();
-  if (autoStart) clock = startClock(clock, options.centralUs, mode === 'preview' ? 0 : ctx.preRollUs);
+  // Without an operator the clock may wait a moment after entering the simulation (AH).
+  if (autoStart) clock = startClock(clock, options.centralUs, mode === 'preview' ? 0 : ctx.preRollUs + ctx.device.simulation.autoStartDelayUs);
   const counters = options.counters ?? { varSeq: 0, messageSeq: 0, soundSeq: 0 };
   const run = options.run ?? 0;
 
@@ -490,6 +491,16 @@ class Run {
     const top = s.popup ?? s.screen;
     // A focused field takes every key: key rules do not fire while typing.
     if (focus && focus.screen.id === top.id && TYPING_ELEMENTS.has(focus.element.type)) {
+      if (!this.ctx.device.simulation.scripted) {
+        const st = this.screenState(focus.screen.id);
+        const free = (st.free ??= {});
+        const text = free[focus.element.id] ?? '';
+        if (input.key === 'Backspace') free[focus.element.id] = [...text].slice(0, -1).join('');
+        else if (input.key === 'Enter') {
+          if (text !== '') this.textSent(focus.screen, focus.element);
+        } else if (isTypingKey(input.key, input.ctrl, input.meta)) free[focus.element.id] = text + input.key;
+        return;
+      }
       const script = this.scriptOf(focus.screen.id, focus.element);
       const total = scriptSteps(script, this.ctx.device.simulation.scriptedTyping, this.ctx.locale).length;
       const st = this.screenState(focus.screen.id);
@@ -512,7 +523,9 @@ class Run {
       const conv = this.conversation(screen.id, element.id);
       const next = element.items[conv.revealed];
       if (next && next.from === 'actor' && next.arrival.after === 'textSent') {
-        this.screenState(screen.id).typed[element.id] = 0;
+        const st = this.screenState(screen.id);
+        st.typed[element.id] = 0;
+        if (st.free) delete st.free[element.id];
         conv.pending = null;
         this.revealItem(screen.id, element.id, conv.revealed);
       }

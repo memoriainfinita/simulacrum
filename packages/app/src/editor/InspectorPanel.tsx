@@ -11,6 +11,7 @@ import { mapModel } from './mapModel.ts';
 import { duplicateScreen, trashScreen } from './MapPanel.tsx';
 import type { EditorContext } from './panels.tsx';
 import { DeviceRules, RuleInspector, ScreenRules } from './RuleInspector.tsx';
+import { DeviceSettings, SceneInspector } from './SceneInspector.tsx';
 import type { EditorStore, Selection } from './store.ts';
 import { namesFor, type Names } from './words.ts';
 
@@ -20,6 +21,14 @@ export function InspectorPanel({ ctx }: { ctx: EditorContext }) {
   const { store } = ctx;
   const participant = store.participant.value;
   const selection = store.selection.value;
+  if (selection?.kind === 'scene') {
+    return (
+      <div class="sim-inspector">
+        {store.notice.value && <EditNotice store={store} />}
+        <SceneInspector ctx={ctx} />
+      </div>
+    );
+  }
   const data = selection ? dataInspector(ctx, selection) : null;
   if (data) {
     return (
@@ -79,6 +88,10 @@ function noticeText(n: Notice): string {
       return t.noticeLastOption;
     case 'ruleLevelRefused':
       return t.noticeRuleLevel;
+    case 'lastScene':
+      return t.sc.deleteLast;
+    case 'alreadyInScene':
+      return t.sc.alreadyInScene;
     default:
       return t.noticeRefused;
   }
@@ -204,12 +217,15 @@ function DeviceInspector({ ctx, participant, names }: { ctx: EditorContext; part
   const model = mapModel(store.project.value, store.scene.value, participant, t);
   return (
     <div class="sim-inspector-form" aria-label={`${t.deviceHeading}: ${device.name}`}>
+      <button type="button" class="sim-link sim-crumb" onClick={() => store.select({ kind: 'scene' })}>
+        {t.sc.sceneLink(store.scene.value.name)}
+      </button>
       <h2 class="sim-inspector-heading">{t.deviceHeading}</h2>
       <p class="sim-inspector-title">{device.name}</p>
       <p class="sim-hint">
         {t.deviceSize(device.profile.width, device.profile.height)} · {t.screensCount(participant.screens.length)}
       </p>
-      <p class="sim-hint">{t.inspectorEmpty}</p>
+      <DeviceSettings key={device.id} ctx={ctx} participant={participant} device={device} />
       <DeviceRules ctx={ctx} participant={participant} names={names} unmapped={new Set(model.deviceBadges.map((b) => b.ruleId))} />
     </div>
   );

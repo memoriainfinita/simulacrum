@@ -10,7 +10,10 @@ import { writePref } from '../ports/userPrefs.ts';
 import { DockShell, type MoveTarget, type TabMenuRequest } from './dock.ts';
 import { activeLayout, deleteLayout, isBuiltIn, PANELS, replaceActiveDock, resetLayout, saveAs, setActive, setPreviewShown, type Layouts, type PanelId } from './layouts.ts';
 import { PanelSlot, panelName, type EditorContext } from './panels.tsx';
+import { usePopover } from './popover.tsx';
+import { AddDeviceButton, ProjectMenu, SceneMenu } from './ScenesBar.tsx';
 import type { EditorStore } from './store.ts';
+import { TrashDialog } from './TrashDialog.tsx';
 import { describeStep } from './words.ts';
 
 export const LAYOUTS_KEY = 'layouts';
@@ -47,12 +50,14 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
     <div class="sim-editor">
       <header class="sim-topbar">
         <span class="sim-brand">simulacrum</span>
-        <span class="sim-scene">{ctx.store.scene.value.name}</span>
+        <SceneMenu ctx={ctx} />
         <DeviceTabs store={ctx.store} />
+        {!phone && <AddDeviceButton ctx={ctx} />}
         <span class="sim-spacer" />
         <SaveState store={ctx.store} />
         <UndoButtons store={ctx.store} />
         <HistoryButton store={ctx.store} />
+        {!phone && <ProjectMenu ctx={ctx} />}
         <button ref={panelsButton} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           {t.panelsButton}
         </button>
@@ -118,6 +123,8 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
   const [view, setView] = useState<PanelId>('map');
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [trash, setTrash] = useState(false);
+  const trashCount = ctx.store.project.value.trash.length;
   // Selecting a screen, a medium or a variable opens its inspector as a sheet (boards M1 and M4).
   const selection = ctx.store.selection.value;
   const selected =
@@ -131,7 +138,9 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
           ? selection.mediaId
           : selection.kind === 'rule'
             ? `rule:${selection.ruleId}:${selection.actionPath?.join('.') ?? ''}`
-            : `${selection.kind}:${selection.id}`;
+            : selection.kind === 'scene'
+              ? `scene:${ctx.store.sceneId.value}`
+              : `${selection.kind}:${selection.id}`;
   useEffect(() => {
     if (selected) setSheet(true);
   }, [selected]);
@@ -169,8 +178,22 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
               {panelName(p)}
             </button>
           ))}
+          {/* On a phone the top bar has no room for the Proyecto menu: its only entry lives here. */}
+          <button
+            type="button"
+            role="menuitem"
+            class="sim-menu-item sim-more-trash"
+            onClick={() => {
+              setMore(false);
+              setTrash(true);
+            }}
+          >
+            <span>{t.sc.trash}</span>
+            <small>{trashCount > 0 ? String(trashCount) : ''}</small>
+          </button>
         </div>
       )}
+      {trash && <TrashDialog ctx={ctx} onClose={() => setTrash(false)} />}
       <nav class="sim-phone-nav">
         {PHONE_TABS.map((tab) => (
           <button
@@ -192,28 +215,6 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
       </nav>
     </div>
   );
-}
-
-/** Closes on Escape or a press outside, and gives the focus back. */
-function usePopover(ref: { current: HTMLElement | null }, onClose: () => void): void {
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('button, input')?.focus();
-    const down = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('keydown', key, true);
-    return () => {
-      document.removeEventListener('pointerdown', down, true);
-      document.removeEventListener('keydown', key, true);
-    };
-  }, []);
 }
 
 function PanelsMenu({ ctx, dock, onClose }: { ctx: EditorContext; dock: DockShell | null; onClose: () => void }) {

@@ -434,6 +434,46 @@ try {
   assert.equal(await page.evaluate(() => globalThis.simEditor.store.participant.value.screens[0].mode), 'build');
   step('phone screen: every step undone');
 
+  // Block 9 on the phone: the top bar in two rows, the scene menu and its dialogs as bottom sheets, the trash under Más.
+  const bar = await page.evaluate(() => {
+    const t = document.querySelector('.sim-topbar');
+    const r = (el) => el.getBoundingClientRect();
+    return {
+      fits: t.scrollWidth <= t.clientWidth,
+      scene: Math.round(r(t.querySelector('.sim-scene-button')).width),
+      tabs: [...t.querySelectorAll('.sim-device-tab')].map((b) => Math.round(r(b).width)),
+      project: [...t.querySelectorAll('button')].some((b) => /^(Proyecto|Project)$/.test(b.textContent)),
+    };
+  });
+  assert.ok(bar.fits, 'the top bar fits the width');
+  assert.ok(bar.scene > 60 && bar.tabs.every((w) => w > 40), 'scene and device tabs readable');
+  assert.equal(bar.project, false, 'Proyecto lives under Más on a phone');
+  step('phone top bar: scene and devices, then the actions', bar);
+  const scenesBefore = await page.evaluate(() => globalThis.simEditor.store.project.value.scenes.length);
+  await tap(await center(page.locator('.sim-topbar .sim-scene-button')));
+  const menu = page.locator('.sim-scene-menu');
+  await menu.waitFor();
+  const sheet = await page.evaluate(() => {
+    const r = document.querySelector('.sim-scene-menu').getBoundingClientRect();
+    return { left: Math.round(r.left), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom) };
+  });
+  assert.ok(sheet.left <= 1 && sheet.right <= 1 && sheet.bottom <= 1, 'scene menu as a bottom sheet');
+  await tap(await center(menu.getByRole('button', { name: /^\+ (Nueva escena|New scene)$/ })));
+  const dialog = page.locator('dialog[open]');
+  await dialog.waitFor();
+  await tap(await center(dialog.getByRole('button', { name: /^(Crear escena|Create scene)$/ })));
+  await page.waitForFunction((n) => globalThis.simEditor.store.project.value.scenes.length === n + 1, scenesBefore);
+  await tap(await center(page.locator('.sim-topbar').getByRole('button', { name: /^(Deshacer|Undo)$/ })));
+  await page.waitForFunction((n) => globalThis.simEditor.store.project.value.scenes.length === n, scenesBefore);
+  step('phone scenes: menu as a sheet, a new scene by touch, undone', sheet);
+  await tap(await center(page.locator('.sim-phone-nav').getByRole('button', { name: /^(Más|More)$/ })));
+  await tap(await center(page.locator('.sim-more .sim-more-trash')));
+  const trashDialog = page.locator('dialog[open]');
+  await trashDialog.waitFor();
+  await tap(await center(trashDialog.getByRole('button', { name: /^(Cerrar|Close)$/ })));
+  await trashDialog.waitFor({ state: 'detached' });
+  step('phone trash: opened from Más and closed by touch');
+
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });
   await page.waitForFunction(() => innerWidth === 1024 && document.querySelector('.dv-tab') !== null, null, { timeout: 10000 });

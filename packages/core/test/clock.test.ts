@@ -36,7 +36,7 @@ describe('offset to the central device', () => {
 });
 
 describe('fiction time', () => {
-  const fiction: Fiction = { mode: 'running', start: '2026-03-14T23:59:30', battery: 50, signal: 3, wifi: 2 };
+  const fiction: Fiction = { mode: 'running', start: '2026-03-14T23:59:30', battery: 50, signal: 3, wifi: 2, carrier: '' };
 
   it('advances with the scene clock from 00:00, across midnight', () => {
     expect(new Date(fictionInstant(fiction, -1)).toISOString()).toBe('2026-03-14T23:59:30.000Z');

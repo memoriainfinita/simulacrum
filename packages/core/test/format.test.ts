@@ -4,6 +4,7 @@ import fixture from '../fixtures/v1/llamada-de-marta.json' with { type: 'json' }
 import { loadProject, loadSystemPack } from '../src/format/load.ts';
 import { checkChain, type Migration, type MigrationChain } from '../src/format/migrate.ts';
 import { v1to2 } from '../src/format/v2.ts';
+import { v2to3 } from '../src/format/v3.ts';
 import { newLog, parseLog, serializeLog } from '../src/log/inputLog.ts';
 import { Driver, phone, structuredCloneJson } from './helpers.ts';
 
@@ -16,7 +17,7 @@ describe('loadProject', () => {
     if (r.status === 'ok') {
       expect(r.notices).toEqual([]);
       expect(r.migratedFrom).toBe(1);
-      expect(r.value.formatVersion).toBe(2);
+      expect(r.value.formatVersion).toBe(3);
       const again = loadProject(structuredCloneJson(r.value) as unknown as Record<string, unknown>);
       expect(again.status === 'ok' && again.migratedFrom).toBeUndefined();
     }
@@ -78,8 +79,8 @@ describe('loadProject', () => {
 });
 
 describe('migrations', () => {
-  // A synthetic chain 1 → 2 → 3: v2 renames `name` to `title`, v3 puts it back
-  // and rewrites the log's `pointer` inputs into `tap` gestures.
+  // A synthetic chain 1 → 2 → 3 → 4 over the real steps: v2 renames `name` to
+  // `title`, v4 puts it back and rewrites the log's `pointer` inputs into `tap` gestures.
   const m12: Migration = {
     from: 1,
     to: 2,
@@ -88,23 +89,24 @@ describe('migrations', () => {
       return { ...rest, title: name ?? '' };
     },
   };
-  const m23: Migration = {
-    from: 2,
-    to: 3,
+  const m23: Migration = { ...v2to3 };
+  const m34: Migration = {
+    from: 3,
+    to: 4,
     project: (d) => {
       const { title, ...rest } = d;
       return { ...rest, name: title ?? '' };
     },
     logLine: (line, kind) => (kind === 'entry' && line['type'] === 'pointer' ? { ...line, gesture: 'tap' } : line),
   };
-  const chain: MigrationChain = { current: 3, migrations: [m12, m23] };
+  const chain: MigrationChain = { current: 4, migrations: [m12, m23, m34] };
 
   it('chains every step and reports where it came from', () => {
     const r = loadProject({ ...doc(), formatVersion: 1 }, chain);
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
       expect(r.migratedFrom).toBe(1);
-      expect(r.value.formatVersion).toBe(3);
+      expect(r.value.formatVersion).toBe(4);
       expect(r.value.name).toBe('Llamada de Marta');
     }
   });
@@ -115,7 +117,7 @@ describe('migrations', () => {
     const r = parseLog(serializeLog(log), chain);
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
-      expect(r.log.header.formatVersion).toBe(3);
+      expect(r.log.header.formatVersion).toBe(4);
       expect(r.log.inputs[0]).toMatchObject({ type: 'pointer', gesture: 'tap' });
     }
   });

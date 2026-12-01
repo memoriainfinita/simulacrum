@@ -20,6 +20,8 @@ export interface ConversationState {
 export interface ScreenState {
   /** Scripted typing: steps typed per field. */
   typed: Record<string, number>;
+  /** Scripted typing off on the device: the text typed per field, as typed. */
+  free?: Record<string, string>;
   scroll: Record<string, number>;
   conversations: Record<string, ConversationState>;
 }

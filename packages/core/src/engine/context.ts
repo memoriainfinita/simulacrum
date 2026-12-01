@@ -56,7 +56,7 @@ export function createContext(project: Project, sceneId: string, deviceId: strin
     screens,
     elements,
     media: new Map(project.media.map((m) => [m.id, m])),
-    variables: new Map([...scene.variables, ...systemVariableDefs(scene.fiction)].map((d) => [d.id, d])),
+    variables: new Map([...scene.variables, ...systemVariableDefs(scene.fiction, participant.system)].map((d) => [d.id, d])),
     messages: new Map(scene.messages.map((m) => [m.id, m])),
     preRollUs: slate.enabled ? slate.durationUs : 0,
     showsSlate: slate.enabled && slate.deviceIds.includes(deviceId),

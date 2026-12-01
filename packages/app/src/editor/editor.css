@@ -707,7 +707,10 @@ body,
   padding: 0;
 }
 .sim-field input:not([type]),
-.sim-field input[type='text'] {
+.sim-field input[type='text'],
+.sim-field input[type='number'],
+.sim-field input[type='date'],
+.sim-field input[type='time'] {
   font: inherit;
   color: var(--sim-text);
   background: var(--sim-bg);
@@ -777,10 +780,22 @@ body,
 }
 
 @media (max-width: 767px) {
+  /* Two rows: the scene and its devices, then the actions. One row has no room for both. */
   .sim-topbar {
     gap: 6px;
-    padding: 0 6px;
-    overflow-x: auto;
+    padding: 4px 6px;
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .sim-topbar .sim-scene-button {
+    flex: none;
+  }
+  .sim-topbar .sim-device-tabs {
+    flex: 1 1 0;
+  }
+  .sim-topbar .sim-spacer {
+    flex-basis: 100%;
+    height: 0;
   }
   .sim-brand,
   .sim-scene,
@@ -814,7 +829,9 @@ body,
 
 /* Shared by the data panels and their Inspector */
 .sim-input,
-.sim-field select {
+.sim-field select,
+.sim-flow-row select,
+.sim-flow-row input[type='number'] {
   font: inherit;
   color: var(--sim-text);
   background: var(--sim-bg);
@@ -2025,4 +2042,360 @@ button.sim-place:hover {
   .sim-conv-row .sim-hint {
     grid-column: auto;
   }
+}
+
+/* Scenes and devices (boards AT, AF, AM, AH, AY) and the trash (BC) */
+.sim-scene-button {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-scene-menu,
+.sim-project-menu {
+  top: 48px;
+  left: 8px;
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  box-sizing: border-box;
+}
+.sim-project-menu {
+  left: auto;
+  right: 96px;
+  width: min(220px, calc(100vw - 16px));
+}
+.sim-menu-heading {
+  margin: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sim-muted);
+}
+.sim-scene-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sim-scene-menu .sim-menu-item,
+.sim-project-menu .sim-menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sim-scene-menu .sim-menu-item small,
+.sim-project-menu .sim-menu-item small {
+  color: var(--sim-muted);
+}
+.sim-scene-menu .sim-menu-item[aria-current] {
+  background: var(--sim-raised);
+}
+.sim-scene-menu .sim-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sim-scene-menu hr {
+  border: 0;
+  border-top: 1px solid var(--sim-line);
+  margin: 6px 4px;
+}
+.sim-modal {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  box-sizing: border-box;
+  padding: 16px;
+  color: var(--sim-text);
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.sim-modal-wide {
+  width: min(860px, calc(100vw - 32px));
+}
+.sim-modal::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+.sim-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sim-modal-form h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sim-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sim-flow-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.sim-flow-row > .sim-check {
+  flex: 1;
+}
+.sim-flow-row select,
+.sim-flow-row input[type='number'] {
+  width: 200px;
+  max-width: 50%;
+}
+.sim-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.sim-seg legend {
+  width: 100%;
+}
+.sim-size-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sim-size-row .sim-field {
+  flex: 1 1 70px;
+  min-width: 60px;
+}
+.sim-size-row input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.sim-add-device-body {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 20px;
+}
+.sim-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sim-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: inherit;
+  text-align: start;
+  color: var(--sim-text);
+  background: var(--sim-raised);
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.sim-preset[aria-pressed='true'] {
+  border-color: var(--sim-accent);
+}
+.sim-preset span:last-child {
+  color: var(--sim-muted);
+  font-size: 12px;
+}
+.sim-frame-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--sim-muted);
+  background: var(--sim-bg);
+  border-radius: 8px;
+  padding: 16px;
+}
+.sim-frame-box {
+  width: 100%;
+  max-width: 180px;
+  max-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 5px solid #2a2f38;
+  border-radius: 10px;
+  background: #1b2232;
+}
+.sim-arrange {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sim-arrange li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sim-arrange input {
+  flex: 1;
+}
+.sim-crumb {
+  align-self: flex-start;
+  padding-left: 0;
+}
+.sim-inspector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--sim-line);
+  padding-top: 8px;
+}
+.sim-inspector-section h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sim-per-device {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sim-per-device li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--sim-line);
+}
+.sim-warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #3a3020;
+  color: #f6c274;
+}
+.sim-trash-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sim-trash .sim-media-filters {
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: auto;
+  padding: 0;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+}
+.sim-trash .sim-media-filter {
+  border: 1px solid var(--sim-line);
+  border-radius: 16px;
+  white-space: nowrap;
+}
+.sim-trash .sim-media-filter[aria-pressed='true'] {
+  border-color: var(--sim-accent);
+}
+.sim-trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+}
+.sim-trash-list li + li {
+  border-top: 1px solid var(--sim-line);
+}
+.sim-trash-list .sim-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.sim-trash-type {
+  width: 84px;
+  flex: none;
+  font-size: 11px;
+  color: var(--sim-muted);
+}
+.sim-trash-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sim-trash-name small {
+  color: var(--sim-muted);
+}
+.sim-trash-size {
+  width: 64px;
+  text-align: end;
+  font-size: 11px;
+}
+.sim-restore {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sim-restore-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-restore-item h3,
+.sim-trash-confirm h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.sim-safe-area {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(177, 131, 240, 0.18);
+  border: 0 dashed var(--sim-accent);
+  z-index: 2;
+}
+@media (max-width: 767px) {
+  .sim-modal,
+  .sim-modal-wide {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    max-height: 88vh;
+    border-radius: 12px 12px 0 0;
+  }
+  .sim-scene-menu,
+  .sim-project-menu {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-height: 80vh;
+    border-radius: 12px 12px 0 0;
+  }
+  .sim-add-device-body {
+    grid-template-columns: 1fr;
+  }
+  .sim-frame-preview {
+    display: none;
+  }
+  .sim-scene-button {
+    max-width: 140px;
+  }
+}
+@media (pointer: coarse) {
+  .sim-scene-menu .sim-menu-item,
+  .sim-project-menu .sim-menu-item,
+  .sim-preset,
+  .sim-modal .sim-button {
+    min-height: 44px;
+  }
+}
+.sim-more .sim-more-trash {
+  border-top: 1px solid var(--sim-line);
+  justify-content: space-between;
 }

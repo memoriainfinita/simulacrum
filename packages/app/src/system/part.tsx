@@ -13,6 +13,8 @@ export interface Slots {
   battery?: number;
   signal?: number;
   wifi?: number;
+  /** Network operator of the fiction; empty shows none. */
+  carrier?: string;
   app?: string;
   title?: string;
   text?: string;

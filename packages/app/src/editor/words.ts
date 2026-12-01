@@ -228,6 +228,8 @@ export function describeStep(label: EditLabel, w: Texts): string {
       return w.stepRuleCondition;
     case 'ruleActions':
       return w.stepRuleActions;
+    case 'restore':
+      return w.se.steps['restore']!(String(p['names'] ?? ''));
     case 'addRule':
       return w.stepAddRule(w.eventNames[String(p['event'])] ?? String(p['event'] ?? ''));
     default: {

@@ -41,3 +41,4 @@ export * from './edit/usages.ts';
 export * from './edit/trash.ts';
 export * from './edit/data.ts';
 export * from './edit/rules.ts';
+export * from './edit/device.ts';

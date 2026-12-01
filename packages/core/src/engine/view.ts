@@ -129,6 +129,7 @@ export function fieldText(ctx: EngineContext, s: DeviceState, elementId: string)
   const found = ctx.elements.get(elementId);
   if (!found) return '';
   const st = s.screenStates[found.screen.id];
+  if (!ctx.device.simulation.scripted) return st?.free?.[elementId] ?? '';
   const steps = st?.typed[elementId] ?? 0;
   const el = found.element;
   let script = '';

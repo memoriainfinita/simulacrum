@@ -122,6 +122,7 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
 
   const [tool, setTool] = useState<Tool>('select');
   const [showZones, setShowZones] = useState(true);
+  const [showSafe, setShowSafe] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0, fitted: true });
   const [guides, setGuides] = useState<Guides>({ x: [], y: [] });
@@ -688,6 +689,10 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
             <input type="checkbox" checked={showZones} onChange={(e) => setShowZones((e.target as HTMLInputElement).checked)} />
             {t.se.showZones}
           </label>
+          <label class="sim-check sim-zones-toggle" title={t.sc.safeAreaHint}>
+            <input type="checkbox" checked={showSafe} onChange={(e) => setShowSafe((e.target as HTMLInputElement).checked)} />
+            {t.sc.showSafeArea}
+          </label>
           <div class="sim-zoom" role="group" aria-label={t.se.zoom}>
             <button type="button" class="sim-icon-button" aria-label={t.zoomOut} onClick={() => zoomTo(view.scale / 1.25)}>
               −
@@ -727,6 +732,7 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
           )}
           <div class="sim-screen-device" style={{ left: `${view.x}px`, top: `${view.y}px`, width: `${W}px`, height: `${H}px`, transform: `scale(${s})`, background: screen.kind === 'overlay' ? 'transparent' : packRole(pack, 'color.background', '#000') }} inert>
             {d && <ScreenView screen={shown} d={d} />}
+            {showSafe && <SafeAreas area={device.profile.safeArea} />}
           </div>
           <div ref={overlay} class="sim-screen-overlay" tabIndex={-1} aria-label={t.se.canvas(screen.name)} onKeyDown={onOverlayKey}>
             {showZones && zones.length > 0 && (
@@ -885,5 +891,17 @@ function Layers({
         </p>
       )}
     </section>
+  );
+}
+
+/** The profile's safe areas over the screen, in its coordinates (board AY). */
+function SafeAreas({ area }: { area: { top: number; right: number; bottom: number; left: number } }) {
+  return (
+    <div data-safe-areas aria-hidden="true">
+      {area.top > 0 && <div class="sim-safe-area" style={{ left: 0, right: 0, top: 0, height: `${area.top}px`, borderBottomWidth: '1px' }} />}
+      {area.bottom > 0 && <div class="sim-safe-area" style={{ left: 0, right: 0, bottom: 0, height: `${area.bottom}px`, borderTopWidth: '1px' }} />}
+      {area.left > 0 && <div class="sim-safe-area" style={{ left: 0, top: 0, bottom: 0, width: `${area.left}px`, borderRightWidth: '1px' }} />}
+      {area.right > 0 && <div class="sim-safe-area" style={{ right: 0, top: 0, bottom: 0, width: `${area.right}px`, borderLeftWidth: '1px' }} />}
+    </div>
   );
 }

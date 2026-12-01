@@ -161,6 +161,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
     battery: num(state.vars.values['system:battery'], 100),
     signal: num(state.vars.values['system:signal'], 4),
     wifi: num(state.vars.values['system:wifi'], 3),
+    carrier: ctx.scene.fiction.carrier,
   };
   const partCtx: PartContext | null = pack ? { pack, slots, states: new Set(), packFile: noFile } : null;
   const type = device.type;
@@ -277,9 +278,11 @@ function NotificationLayer({ host, frame, pack, files, base, pressed }: { host: 
 function Flash({ host }: { host: ActorHost; frame: Frame }) {
   const f = host.flash.value;
   if (!f) return null;
+  // The device's flash length (AH); a touch zone's flash lasts the same.
+  const ms = host.ctx.device.simulation.flashUs / 1000;
   const age = performance.now() - f.atMs;
-  if (age > 300) return null;
-  const p = age / 300;
+  if (age > ms) return null;
+  const p = age / ms;
   return (
     <div
       aria-hidden="true"

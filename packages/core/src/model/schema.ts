@@ -307,12 +307,19 @@ export const DeviceSchema = v.strictObject({
     hiddenGesture: v.strictObject({
       corner: v.picklist(['topLeft', 'topRight', 'bottomLeft', 'bottomRight']),
       holdUs: NonNegMicrosSchema,
+      /** Side of the square corner zone, in the profile's coordinates. */
+      sizePx: v.pipe(v.number(), v.minValue(24), v.maxValue(200)),
       /** PC: held key combination. */
       keys: v.array(v.string()),
     }),
     undefinedTap: v.picklist(['none', 'flash', 'vibrate']),
+    flashUs: v.pipe(NonNegMicrosSchema, v.minValue(40_000), v.maxValue(1_000_000)),
+    /** Off: what the actor types is written as typed, the script is ignored. */
+    scripted: v.boolean(),
     scriptedTyping: v.picklist(['letter', 'word']),
     emulatedKeyboard: v.boolean(),
+    /** Without an operator, the scene clock starts this long after entering the simulation. */
+    autoStartDelayUs: v.pipe(NonNegMicrosSchema, v.maxValue(60_000_000)),
   }),
   calibration: v.exactOptional(CalibrationSchema),
   tracking: v.exactOptional(TrackingSchema),
@@ -335,8 +342,18 @@ export const FictionSchema = v.strictObject({
   battery: v.pipe(v.number(), v.minValue(0), v.maxValue(100)),
   signal: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(4)),
   wifi: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3)),
+  /** Network operator shown by the status bar; empty shows none. */
+  carrier: v.string(),
 });
 export type Fiction = v.InferOutput<typeof FictionSchema>;
+
+/** A device's own initial battery, signal or wifi in one scene, over the fiction's. */
+export const SystemInitialSchema = v.strictObject({
+  battery: v.exactOptional(FictionSchema.entries.battery),
+  signal: v.exactOptional(FictionSchema.entries.signal),
+  wifi: v.exactOptional(FictionSchema.entries.wifi),
+});
+export type SystemInitial = v.InferOutput<typeof SystemInitialSchema>;
 
 export const VariableDefSchema = v.strictObject({
   id: IdSchema,
@@ -370,6 +387,7 @@ export const ParticipantSchema = v.strictObject({
   deviceId: IdSchema,
   /** Overrides the scene locale for this device. */
   locale: v.exactOptional(v.string()),
+  system: v.exactOptional(SystemInitialSchema),
   startScreenId: IdSchema,
   screens: v.array(ScreenSchema),
   /** Device-level rules: active on any screen. */
@@ -402,7 +420,8 @@ export type Scene = v.InferOutput<typeof SceneSchema>;
 
 export const TrashEntrySchema = v.strictObject({
   id: IdSchema,
-  kind: v.picklist(['scene', 'screen', 'device', 'media', 'system']),
+  /** A flow is a device's participant taken out of one scene, the device staying in the project. */
+  kind: v.picklist(['scene', 'screen', 'device', 'media', 'system', 'flow']),
   deletedAt: v.string(),
   origin: v.strictObject({ sceneId: v.exactOptional(IdSchema), deviceId: v.exactOptional(IdSchema) }),
   item: v.unknown(),

@@ -88,11 +88,34 @@
     },
     "children": [
      {
-      "id": "time",
-      "kind": "text",
-      "text": {
-       "slot": "time"
-      }
+      "id": "left",
+      "kind": "box",
+      "style": {
+       "direction": "row",
+       "gap": 8,
+       "align": "center"
+      },
+      "children": [
+       {
+        "id": "time",
+        "kind": "text",
+        "text": {
+         "slot": "time"
+        }
+       },
+       {
+        "id": "carrier",
+        "kind": "text",
+        "text": {
+         "slot": "carrier"
+        },
+        "style": {
+         "color": {
+          "token": "color.muted"
+         }
+        }
+       }
+      ]
      },
      {
       "id": "icons",

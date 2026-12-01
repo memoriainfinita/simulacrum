@@ -10,8 +10,6 @@ import { TouchGestures, THRESHOLDS, type Gesture } from './gestures.ts';
 import type { ActorHost } from './host.ts';
 import { fit } from './geometry.ts';
 
-/** Side of the square, in device pixels, where the hidden gesture is held. */
-export const CORNER_PX = 64;
 /** At most one pointerMove per this many milliseconds. */
 const MOVE_EVERY_MS = 16;
 
@@ -111,7 +109,8 @@ export class InputController {
     const c = this.host.ctx.device.simulation.hiddenGesture.corner;
     const left = c === 'topLeft' || c === 'bottomLeft';
     const top = c === 'topLeft' || c === 'topRight';
-    return (left ? p.x <= CORNER_PX : p.x >= width - CORNER_PX) && (top ? p.y <= CORNER_PX : p.y >= height - CORNER_PX);
+    const size = this.host.ctx.device.simulation.hiddenGesture.sizePx;
+    return (left ? p.x <= size : p.x >= width - size) && (top ? p.y <= size : p.y >= height - size);
   }
 
   private touchMode(pointerType: string): boolean {

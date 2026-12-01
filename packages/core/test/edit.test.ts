@@ -217,10 +217,11 @@ describe('trash', () => {
   it('plans a restore: what it needs from the trash and names in use', () => {
     let p = marta();
     p = ok(moveToTrash(p, { kind: 'media', mediaId: 'm-ring' }, 't-media', 'now')).project;
-    p = ok(moveToTrash(p, { kind: 'scene', sceneId: 'scene-1' }, 't-scene', 'now')).project;
     p = ok(
       createScene(p, { id: 'scene-x', name: 'Escena 1', locale: 'es-ES', fiction: marta().scenes[0]!.fiction, flows: [], firstScreenName: 'P' }, counter()),
     ).project;
+    p = ok(moveToTrash(p, { kind: 'scene', sceneId: 'scene-1' }, 't-scene', 'now')).project;
+    p = ok(update(p, { kind: 'scene', sceneId: 'scene-x' }, { name: 'Escena 1' })).project;
     const [plan] = planRestore(p, ['t-scene']);
     expect(plan).toMatchObject({ kind: 'scene', requires: ['t-media'], nameTaken: true, suggestedName: 'Escena 1 (2)', needsTarget: false });
 
@@ -247,11 +248,12 @@ describe('trash', () => {
 
   it('a scene whose device is in the trash asks for the device too', () => {
     let p = marta();
+    p = ok(createScene(p, { id: 'scene-x', name: 'Otra', locale: 'es-ES', fiction: p.scenes[0]!.fiction, flows: [], firstScreenName: 'P' }, counter())).project;
     p = ok(moveToTrash(p, { kind: 'scene', sceneId: 'scene-1' }, 't-scene', 'now')).project;
     p = ok(moveToTrash(p, { kind: 'device', deviceId: 'dev-phone' }, 't-device', 'now')).project;
     expect(planRestore(p, ['t-scene'])[0]!.requires).toEqual(['t-device']);
     const back = ok(restore(p, [{ entryId: 't-scene' }, { entryId: 't-device' }], counter()));
-    expect(back.project.scenes[0]!.participants.map((x) => x.deviceId).sort()).toEqual(['dev-laptop', 'dev-phone']);
+    expect(back.project.scenes.find((s) => s.id === 'scene-1')!.participants.map((x) => x.deviceId).sort()).toEqual(['dev-laptop', 'dev-phone']);
   });
 
   it('does not restore an entry that does not fit the model', () => {

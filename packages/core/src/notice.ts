@@ -55,6 +55,10 @@ export type NoticeCode =
   | 'systemVariable'
   /** Restoring: a screen whose device is not in the scene needs a target. */
   | 'restoreNeedsTarget'
+  /** Editing: a project keeps at least one scene. */
+  | 'lastScene'
+  /** Editing or restoring: the device already takes part in the scene (`sceneId`, `deviceId`). */
+  | 'alreadyInScene'
   /** The take's log was recorded with a different flow: the replay may not match what was shot. */
   | 'logProjectChanged'
   /** The flow set a theme the device's system pack does not have (`theme`, `systemId`): it stays as it is. */

@@ -5,7 +5,9 @@
 // session; the project stays.
 import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
 import {
+  cutForPurge,
   emptyHistory,
+  purge as purgeTrash,
   jumpTo as jumpHistory,
   record,
   redo as redoHistory,
@@ -30,6 +32,8 @@ export type Selection =
   /** An element of a screen of the open flow (board G). */
   | { kind: 'element'; screenId: string; elementId: string }
   | { kind: 'device' }
+  /** The scene being edited: name, language and region, time of the fiction (board AM). */
+  | { kind: 'scene' }
   | { kind: 'media'; mediaId: string }
   | { kind: 'variable' | 'message' | 'command'; id: string }
   /** A rule of the device whose flow is open, found by its id wherever it lives; `actionPath`: the action picked on the map. */
@@ -75,6 +79,13 @@ export interface EditorStore {
   /** "Volver a este punto": `count` steps done. */
   jumpTo(count: number): void;
   setDevice(deviceId: string): void;
+  /** Opens another scene of the project (board AT): its first device, nothing selected. */
+  setScene(sceneId: string): void;
+  /**
+   * "Eliminar para siempre" and "Vaciar papelera" (board BC): not a step; the
+   * history before it can no longer be undone. Returns the files to delete.
+   */
+  purge(entryIds: readonly string[] | 'all'): string[];
   select(selection: Selection): void;
   /** Shows a screen in the Pantalla panel without changing what is selected. */
   openScreenIn(screenId: string | null): void;
@@ -157,7 +168,31 @@ export function createStore(options: StoreOptions): EditorStore {
       (s?.kind === 'command' && !sc.commands.some((x) => x.id === s.id)) ||
       (s?.kind === 'rule' && (!p || ![...rulesOf(p)].some((x) => x.rule.id === s.ruleId)));
     if (gone) selection.value = null;
+    // The scene open may have gone to the trash: the store shows the first one.
+    if (!project.peek().scenes.some((x) => x.id === sceneId.peek())) sceneId.value = scene.peek().id;
     if (!p && scene.peek().participants[0]) deviceId.value = scene.peek().participants[0]!.deviceId;
+  };
+
+  const openScene = (id: string) => {
+    if (id === sceneId.peek() || !project.peek().scenes.some((x) => x.id === id)) return;
+    sceneId.value = id;
+    const first = scene.peek().participants;
+    if (!first.some((x) => x.deviceId === deviceId.peek())) deviceId.value = first[0]?.deviceId ?? '';
+    const s = selection.peek();
+    if (s?.kind !== 'media') selection.value = null;
+    opened.value = null;
+    previewVersion.value = ++flowVersion.value;
+  };
+
+  /** Undo or redo of a step made in another scene opens that scene first, so the change is seen. */
+  const followScene = (patches: readonly Patch[]) => {
+    for (const patch of patches) {
+      const [head, index] = patch.path;
+      if (head !== 'scenes' || typeof index !== 'number' || patch.path.length < 3) continue;
+      const id = project.peek().scenes[index]?.id;
+      if (id !== undefined) openScene(id);
+      return;
+    }
   };
 
   const store: EditorStore = {
@@ -196,6 +231,7 @@ export function createStore(options: StoreOptions): EditorStore {
       batch(() => {
         project.value = r.project;
         history.value = r.history;
+        followScene(step.inverse);
         keepSelection();
       });
       changed(step.inverse);
@@ -207,6 +243,7 @@ export function createStore(options: StoreOptions): EditorStore {
       batch(() => {
         project.value = r.project;
         history.value = r.history;
+        followScene(step.patches);
         keepSelection();
       });
       changed(step.patches);
@@ -232,6 +269,21 @@ export function createStore(options: StoreOptions): EditorStore {
         if (s?.kind === 'screen' || s?.kind === 'element' || s?.kind === 'device' || s?.kind === 'rule') selection.value = null;
         opened.value = null;
       });
+    },
+    setScene(id) {
+      batch(() => openScene(id));
+    },
+    purge(entryIds) {
+      const r = purgeTrash(project.peek(), entryIds);
+      if (r.project.trash.length === project.peek().trash.length) return [];
+      batch(() => {
+        project.value = r.project;
+        history.value = cutForPurge(history.peek());
+        notice.value = null;
+      });
+      saveState.value = 'pending';
+      void save();
+      return r.files;
     },
     select(s) {
       batch(() => {

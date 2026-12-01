@@ -13,8 +13,15 @@ import { done, invalid, renewIds } from './ops.ts';
 import { locate, type Ref } from './refs.ts';
 import { Tx, type Path } from './tx.ts';
 
-export type TrashKind = 'scene' | 'screen' | 'device' | 'media' | 'system';
+export type TrashKind = 'scene' | 'screen' | 'device' | 'media' | 'system' | 'flow';
 export type TrashRef = Extract<Ref, { kind: TrashKind }>;
+
+/** A device's flow taken out of one scene ("Quitar de esta escena"); the device stays in the project. */
+export interface TrashedFlow {
+  /** The device's name when it was taken out, to list the entry. */
+  name: string;
+  participant: Participant;
+}
 type SystemRef = Project['systems'][number];
 export type TrashEntry = Project['trash'][number];
 
@@ -42,12 +49,26 @@ const nameOfEntry = (e: TrashEntry): string => {
   return e.kind === 'device' ? item.device!.name : (item.name ?? '');
 };
 
-const idOfEntry = (e: TrashEntry): string => (e.kind === 'device' ? (e.item as TrashedDevice).device.id : (e.item as { id: string }).id);
+const idOfEntry = (e: TrashEntry): string =>
+  e.kind === 'device' ? (e.item as TrashedDevice).device.id : e.kind === 'flow' ? (e.item as TrashedFlow).participant.deviceId : (e.item as { id: string }).id;
+
+/** "Quitar de esta escena": the device's flow in one scene goes to the trash, the device stays. */
+export function removeFromScene(project: Project, sceneId: string, deviceId: string, entryId: string, deletedAt: string): EditResult {
+  const s = project.scenes.findIndex((x) => x.id === sceneId);
+  const p = s < 0 ? -1 : project.scenes[s]!.participants.findIndex((x) => x.deviceId === deviceId);
+  if (p < 0) return { status: 'refused', notice: notice('notFound', { kind: 'participant', id: `${sceneId}/${deviceId}` }) };
+  const name = project.devices.find((d) => d.id === deviceId)?.name ?? '';
+  const tx = new Tx(project);
+  tx.remove(['scenes', s, 'participants'], p);
+  tx.push(['trash'], { id: entryId, kind: 'flow', deletedAt, origin: { sceneId, deviceId }, item: { name, participant: project.scenes[s]!.participants[p]! } satisfies TrashedFlow });
+  return done(tx, { code: 'removeFromScene', params: { kind: 'participant', id: deviceId, name } });
+}
 
 /** Deletes to the trash. The start screen of a flow cannot go until another one is chosen. */
 export function moveToTrash(project: Project, ref: TrashRef, entryId: string, deletedAt: string): EditResult {
   const at = locate(project, ref);
   if (!at) return { status: 'refused', notice: notice('notFound', { kind: ref.kind, id: idOfRef(ref) }) };
+  if (ref.kind === 'scene' && project.scenes.length === 1) return { status: 'refused', notice: notice('lastScene', { sceneId: ref.sceneId }) };
   const tx = new Tx(project);
   const origin: TrashEntry['origin'] = {};
   let item: unknown = at.item;
@@ -137,6 +158,16 @@ export function planRestore(project: Project, entryIds: readonly string[]): Rest
         (deviceEntry ? (deviceEntry.item as TrashedDevice).participants.find((p) => p.sceneId === sceneId)?.participant : undefined);
       needsTarget = !participant;
       siblings = participant?.screens.map((s) => s.name) ?? [];
+    } else if (entry.kind === 'flow') {
+      const { sceneId, deviceId } = entry.origin;
+      if (!project.scenes.some((s) => s.id === sceneId)) {
+        const sceneEntry = byItemId('scene', sceneId!);
+        if (sceneEntry) requires.add(sceneEntry.id);
+      }
+      if (!project.devices.some((d) => d.id === deviceId)) {
+        const deviceEntry = byItemId('device', deviceId!);
+        if (deviceEntry) requires.add(deviceEntry.id);
+      }
     } else if (entry.kind === 'scene') {
       siblings = project.scenes.map((s) => s.name);
       // A participant needs its device: without it the scene does not run on that device.
@@ -164,7 +195,7 @@ export interface RestoreChoice {
   target?: { sceneId: string; deviceId: string };
 }
 
-const ORDER: readonly TrashKind[] = ['system', 'media', 'device', 'scene', 'screen'];
+const ORDER: readonly TrashKind[] = ['system', 'media', 'device', 'scene', 'flow', 'screen'];
 
 /** Restores the chosen entries in one history step. Packs and media go first, screens last. */
 export function restore(project: Project, choices: readonly RestoreChoice[], ids: IdSource): EditResult {
@@ -214,6 +245,18 @@ export function restore(project: Project, choices: readonly RestoreChoice[], ids
         names.push(item.name);
         break;
       }
+      case 'flow': {
+        const { participant } = e.item as TrashedFlow;
+        const sceneId = e.origin.sceneId!;
+        const target = participantsPath(tx.value, sceneId);
+        if (!target) return { status: 'refused', notice: notice('notFound', { kind: 'scene', id: sceneId }) };
+        if (tx.get<Participant[]>(target).some((x) => x.deviceId === participant.deviceId)) {
+          return { status: 'refused', notice: notice('alreadyInScene', { sceneId, deviceId: participant.deviceId }) };
+        }
+        tx.push(target, participant);
+        names.push((e.item as TrashedFlow).name);
+        break;
+      }
       case 'screen': {
         const where = choice.target ?? { sceneId: e.origin.sceneId!, deviceId: e.origin.deviceId! };
         const at = locate(tx.value, { kind: 'participant', ...where });
@@ -236,6 +279,7 @@ export function restore(project: Project, choices: readonly RestoreChoice[], ids
 }
 
 function checkEntry(e: TrashEntry): EditResult | null {
+  if (e.kind === 'flow') return invalid('participant', (e.item as Partial<TrashedFlow> | null)?.participant);
   if (e.kind !== 'device') return invalid(e.kind, e.item);
   const item = e.item as Partial<TrashedDevice>;
   if (!Array.isArray(item.participants)) return invalid('device', undefined);

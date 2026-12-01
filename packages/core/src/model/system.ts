@@ -56,7 +56,7 @@ export type PartStyle = v.InferOutput<typeof PartStyleSchema>;
 
 export const PartStateSchema = v.picklist(['pressed', 'dismissed', 'hover']);
 /** Data the runtime puts into a component. */
-export const SlotSchema = v.picklist(['time', 'date', 'battery', 'signal', 'wifi', 'app', 'title', 'text', 'icon', 'key']);
+export const SlotSchema = v.picklist(['time', 'date', 'battery', 'signal', 'wifi', 'carrier', 'app', 'title', 'text', 'icon', 'key']);
 /** Icons drawn by the runtime; the levelled ones take their level from the slot of the same name. */
 export const IconSchema = v.picklist(['battery', 'signal', 'wifi', 'bell', 'back', 'home', 'close', 'arrow', 'hand', 'textCursor', 'wait']);
 

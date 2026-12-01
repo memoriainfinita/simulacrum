@@ -5,6 +5,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { systemVariableDefs, update, usages, type Notice, type Participant, type Screen } from '@simulacrum/core';
 import { t } from '../i18n.ts';
+import { ElementInspector } from './ElementInspector.tsx';
 import { CommandInspector, MediaInspector, MessageInspector, SystemVariableInspector, VariableInspector } from './DataInspector.tsx';
 import { mapModel } from './mapModel.ts';
 import { duplicateScreen, trashScreen } from './MapPanel.tsx';
@@ -29,7 +30,7 @@ export function InspectorPanel({ ctx }: { ctx: EditorContext }) {
     );
   }
   if (!participant) return <p class="sim-empty">{t.inspectorEmpty}</p>;
-  const names = namesFor(store.project.value, store.scene.value, participant, t.systemNames);
+  const names = namesFor(store.project.value, store.scene.value, participant, t.systemNames, t);
   const screen = selection?.kind === 'screen' ? participant.screens.find((s) => s.id === selection.screenId) : undefined;
   return (
     <div class="sim-inspector">
@@ -57,6 +58,8 @@ function dataInspector(ctx: EditorContext, selection: NonNullable<Selection>) {
       return <MessageInspector key={selection.id} ctx={ctx} id={selection.id} />;
     case 'command':
       return <CommandInspector key={selection.id} ctx={ctx} id={selection.id} />;
+    case 'element':
+      return <ElementInspector key={selection.elementId} ctx={ctx} screenId={selection.screenId} elementId={selection.elementId} />;
     case 'rule':
       return <RuleInspector key={selection.ruleId} ctx={ctx} ruleId={selection.ruleId} actionPath={selection.actionPath} />;
     default:

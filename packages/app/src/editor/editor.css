@@ -661,6 +661,7 @@ body,
 
 /* Inspector */
 .sim-inspector {
+  container: sim-inspector / inline-size;
   height: 100%;
   overflow: auto;
   box-sizing: border-box;
@@ -1445,5 +1446,583 @@ button.sim-place:hover {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
+  }
+}
+
+/* ---------------------------------------------------------------- screen editor (boards G and H) */
+.sim-icon-button {
+  font: inherit;
+  color: var(--sim-text);
+  background: var(--sim-raised);
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.sim-button[aria-pressed='true'],
+.sim-segmented button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--sim-accent) 22%, var(--sim-raised));
+  border-color: var(--sim-accent);
+}
+.sim-button[aria-disabled='true'] {
+  color: var(--sim-muted);
+  cursor: default;
+}
+.sim-field textarea {
+  font: inherit;
+  color: var(--sim-text);
+  background: var(--sim-bg);
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+/* The panel is the size container; its body is what changes layout (a container cannot query itself). */
+.sim-screen-panel {
+  container: sim-screen / inline-size;
+  height: 100%;
+  min-height: 0;
+}
+.sim-screen-body {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.sim-screen-side {
+  flex: none;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  border-inline-end: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+}
+.sim-screen-side h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--sim-line);
+}
+.sim-screen-side h3 .sim-icon-button {
+  margin-inline-start: auto;
+}
+.sim-screen-list ul,
+.sim-layers ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sim-screen-list li button,
+.sim-layers li button {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  font: inherit;
+  text-align: start;
+  color: var(--sim-text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--sim-line);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-screen-list li button[aria-current='true'],
+.sim-layers li button[aria-current='true'] {
+  background: var(--sim-raised);
+  box-shadow: inset 2px 0 0 var(--sim-accent);
+}
+.sim-layers li {
+  display: flex;
+  align-items: stretch;
+}
+.sim-layers li[data-drop='here'] {
+  box-shadow: inset 0 2px 0 var(--sim-accent);
+}
+.sim-layers .sim-hint {
+  padding: 6px 10px;
+  margin: 0;
+}
+.sim-screen-select,
+.sim-layers-toggle {
+  display: none;
+}
+.sim-screen-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sim-screen-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+}
+.sim-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--sim-bg);
+}
+.sim-segmented button {
+  font: inherit;
+  color: var(--sim-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.sim-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sim-palette .sim-button {
+  padding: 4px 8px;
+  touch-action: none;
+}
+/* On a phone the palette is a sheet from the bottom (board M1): one button opens it. */
+.sim-palette-add {
+  display: none;
+}
+@container sim-screen (max-width: 600px) {
+  @media (pointer: coarse) {
+    .sim-palette-add {
+      display: inline-flex;
+      align-items: center;
+    }
+    .sim-palette[data-elements] {
+      display: none;
+    }
+  }
+}
+.sim-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.sim-zoom output {
+  min-width: 4.5em;
+  text-align: center;
+  color: var(--sim-muted);
+}
+.sim-screen-image {
+  flex-basis: 100%;
+}
+.sim-screen-tip {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  inset-inline: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--sim-accent) 14%, var(--sim-surface));
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+}
+.sim-screen-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  background-color: var(--sim-bg);
+  background-image: radial-gradient(#252a33 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.sim-screen-viewport[data-tool='rect'],
+.sim-screen-viewport[data-tool='free'] {
+  cursor: crosshair;
+}
+.sim-screen-device {
+  position: absolute;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--sim-line);
+}
+.sim-screen-overlay {
+  position: absolute;
+  inset: 0;
+}
+.sim-screen-overlay:focus {
+  outline: none;
+}
+.sim-screen-overlay:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sim-accent);
+}
+.sim-box {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 1px dashed transparent;
+  box-sizing: border-box;
+  cursor: move;
+  touch-action: none;
+}
+.sim-box:hover {
+  border-color: color-mix(in srgb, var(--sim-accent) 60%, transparent);
+}
+.sim-box:focus {
+  outline: none;
+}
+.sim-box:focus-visible {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: 2px;
+}
+.sim-box[data-conditional] {
+  border-color: color-mix(in srgb, var(--sim-muted) 70%, transparent);
+}
+.sim-zone-label {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font: 600 10px system-ui, sans-serif;
+  color: var(--sim-on-accent);
+  background: var(--sim-accent);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sim-zones {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sim-zones polygon {
+  fill: color-mix(in srgb, var(--sim-accent) 18%, transparent);
+  stroke: color-mix(in srgb, var(--sim-accent) 90%, transparent);
+  stroke-width: 1;
+}
+.sim-zones polygon[data-selected] {
+  fill: color-mix(in srgb, var(--sim-accent) 30%, transparent);
+  stroke-width: 2;
+}
+.sim-draft-poly polyline {
+  fill: color-mix(in srgb, var(--sim-accent) 14%, transparent);
+  stroke: var(--sim-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.sim-draft-poly circle {
+  fill: #fff;
+  stroke: var(--sim-accent);
+}
+.sim-draft {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--sim-accent);
+  background: color-mix(in srgb, var(--sim-accent) 14%, transparent);
+  pointer-events: none;
+}
+.sim-selection {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--sim-accent);
+  pointer-events: none;
+}
+.sim-handle {
+  --sim-handle-shift: 5px;
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--sim-accent);
+  pointer-events: auto;
+  touch-action: none;
+}
+/* A bigger area to grab than the square drawn. */
+.sim-handle::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.sim-handle[data-handle='nw'] { left: 0; top: 0; cursor: nwse-resize; }
+.sim-handle[data-handle='n'] { left: 50%; top: 0; cursor: ns-resize; }
+.sim-handle[data-handle='ne'] { left: 100%; top: 0; cursor: nesw-resize; }
+.sim-handle[data-handle='e'] { left: 100%; top: 50%; cursor: ew-resize; }
+.sim-handle[data-handle='se'] { left: 100%; top: 100%; cursor: nwse-resize; }
+.sim-handle[data-handle='s'] { left: 50%; top: 100%; cursor: ns-resize; }
+.sim-handle[data-handle='sw'] { left: 0; top: 100%; cursor: nesw-resize; }
+.sim-handle[data-handle='w'] { left: 0; top: 50%; cursor: ew-resize; }
+/* Too small on screen to hold its handles: the corners go outside and the element moves from anywhere inside. */
+.sim-selection[data-small] .sim-handle:is([data-handle='n'], [data-handle='e'], [data-handle='s'], [data-handle='w']) {
+  display: none;
+}
+.sim-selection[data-small] .sim-handle[data-handle='nw'] { translate: calc(-1 * var(--sim-handle-shift)) calc(-1 * var(--sim-handle-shift)); }
+.sim-selection[data-small] .sim-handle[data-handle='ne'] { translate: var(--sim-handle-shift) calc(-1 * var(--sim-handle-shift)); }
+.sim-selection[data-small] .sim-handle[data-handle='se'] { translate: var(--sim-handle-shift) var(--sim-handle-shift); }
+.sim-selection[data-small] .sim-handle[data-handle='sw'] { translate: calc(-1 * var(--sim-handle-shift)) var(--sim-handle-shift); }
+@media (pointer: coarse) {
+  .sim-handle {
+    --sim-handle-shift: 8px;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+  }
+  .sim-handle::before {
+    inset: -15px;
+  }
+  .sim-palette .sim-button,
+  .sim-segmented button,
+  .sim-icon-button,
+  .sim-screen-list li button,
+  .sim-layers li button {
+    min-height: 44px;
+  }
+  .sim-icon-button {
+    min-width: 44px;
+  }
+}
+.sim-size {
+  position: absolute;
+  left: 100%;
+  top: 100%;
+  margin: 8px 0 0 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--sim-on-accent);
+  background: var(--sim-accent);
+  white-space: nowrap;
+}
+.sim-guide {
+  position: absolute;
+  pointer-events: none;
+  background: #ff5fa2;
+}
+.sim-guide-v {
+  width: 1px;
+}
+.sim-guide-h {
+  height: 1px;
+}
+.sim-palette-ghost {
+  position: fixed;
+  z-index: 1000;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--sim-on-accent);
+  background: var(--sim-accent);
+  pointer-events: none;
+}
+/* Narrow panel (and the phone): the screens become a menu and the layers a drawer. */
+@container sim-screen (max-width: 600px) {
+  .sim-screen-body {
+    flex-direction: column;
+  }
+  .sim-screen-side {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    overflow: visible;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--sim-line);
+  }
+  .sim-screen-list {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+  }
+  .sim-screen-list h3 {
+    padding: 0;
+    border: 0;
+  }
+  .sim-screen-list h3 {
+    font-size: 0;
+  }
+  .sim-screen-list h3 .sim-icon-button {
+    font-size: 14px;
+  }
+  .sim-screen-list ul {
+    display: none;
+  }
+  .sim-screen-select {
+    display: block;
+    flex: 1;
+  }
+  .sim-screen-select select {
+    width: 100%;
+    font: inherit;
+    color: var(--sim-text);
+    background: var(--sim-bg);
+    border: 1px solid var(--sim-line);
+    border-radius: 6px;
+    min-height: 36px;
+  }
+  .sim-layers-toggle {
+    display: block;
+  }
+  .sim-layers {
+    display: none;
+  }
+  .sim-screen-body[data-layers-open] .sim-layers {
+    display: block;
+    position: absolute;
+    z-index: 5;
+    top: 52px;
+    inset-inline: 8px;
+    max-height: 50%;
+    overflow: auto;
+    background: var(--sim-surface);
+    border: 1px solid var(--sim-line);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .sim-zoom {
+    margin-inline-start: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- element inspector */
+.sim-frame-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sim-frame-fields legend {
+  margin-bottom: 4px;
+}
+.sim-markers-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sim-markers-field > .sim-button {
+  align-self: flex-start;
+}
+.sim-style-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-style-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: 8px;
+}
+.sim-style-row > .sim-field:nth-child(3) {
+  grid-column: 2;
+}
+.sim-swatch {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  border: 1px solid var(--sim-line);
+  background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 8px 8px;
+}
+.sim-conversation-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-conv-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+}
+.sim-conv-items > li + li {
+  border-top: 1px solid var(--sim-line);
+}
+.sim-conv-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  font: inherit;
+  text-align: start;
+  color: var(--sim-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.sim-conv-row .sim-hint {
+  grid-column: 2;
+}
+.sim-conv-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-who {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: var(--sim-raised);
+  align-self: start;
+}
+.sim-who[data-from='actor'] {
+  color: #d3b6f7;
+  background: #2e2a40;
+}
+.sim-conv-items > li[data-open] > .sim-conv-row {
+  background: var(--sim-raised);
+}
+.sim-conv-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.sim-import-preview .sim-conv-row {
+  cursor: default;
+  min-height: 0;
+}
+.sim-import-preview {
+  max-height: 200px;
+  overflow: auto;
+}
+.sim-import {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+}
+/* A wide Inspector shows the messages as board AN's table. */
+@container sim-inspector (min-width: 520px) {
+  .sim-conv-row {
+    grid-template-columns: 90px 1fr 170px;
+  }
+  .sim-conv-row .sim-hint {
+    grid-column: auto;
   }
 }

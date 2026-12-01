@@ -55,7 +55,7 @@ function badgeText(b: Badge, rule: Rule, w: Texts, n: Names): string {
 }
 
 export function mapModel(project: Project, scene: Scene, participant: Participant, w: Texts): MapModel {
-  const n = namesFor(project, scene, participant, w.systemNames);
+  const n = namesFor(project, scene, participant, w.systemNames, w);
   const flow = flowMap(participant);
   const rules = new Map<string, Rule>();
   for (const site of rulesOf(participant)) rules.set(site.rule.id, site.rule);

@@ -27,6 +27,8 @@ import {
 /** What the Inspector shows. Variables, messages and commands are of the scene being edited. */
 export type Selection =
   | { kind: 'screen'; screenId: string }
+  /** An element of a screen of the open flow (board G). */
+  | { kind: 'element'; screenId: string; elementId: string }
   | { kind: 'device' }
   | { kind: 'media'; mediaId: string }
   | { kind: 'variable' | 'message' | 'command'; id: string }
@@ -58,6 +60,8 @@ export interface EditorStore {
   deviceId: ReadonlySignal<string>;
   participant: ReadonlySignal<Participant | null>;
   selection: ReadonlySignal<Selection>;
+  /** The screen the Pantalla panel shows: the last one selected, or its element's. */
+  openScreen: ReadonlySignal<string | null>;
   /** Last edit refused, to show its notice. */
   notice: ReadonlySignal<Notice | null>;
   /** Grows with each change to what the devices show; the previews start again on it, a moment later. */
@@ -72,6 +76,8 @@ export interface EditorStore {
   jumpTo(count: number): void;
   setDevice(deviceId: string): void;
   select(selection: Selection): void;
+  /** Shows a screen in the Pantalla panel without changing what is selected. */
+  openScreenIn(screenId: string | null): void;
   dismissNotice(): void;
   /** Saves now what is waiting to be saved. */
   flush(): Promise<void>;
@@ -93,6 +99,14 @@ export function createStore(options: StoreOptions): EditorStore {
   const deviceId = signal(options.deviceId ?? scene.value.participants[0]?.deviceId ?? '');
   const participant = computed(() => scene.value.participants.find((p) => p.deviceId === deviceId.value) ?? null);
   const selection = signal<Selection>(null);
+  const opened = signal<string | null>(null);
+  // The panel shows the screen asked for, while it exists; otherwise the start screen.
+  const openScreen = computed(() => {
+    const p = participant.value;
+    if (!p) return null;
+    const id = opened.value;
+    return id !== null && p.screens.some((x) => x.id === id) ? id : p.screens.some((x) => x.id === p.startScreenId) ? p.startScreenId : (p.screens[0]?.id ?? null);
+  });
   const notice = signal<Notice | null>(null);
   const flowVersion = signal(0);
   const previewVersion = signal(0);
@@ -136,6 +150,7 @@ export function createStore(options: StoreOptions): EditorStore {
     const sc = scene.peek();
     const gone =
       (s?.kind === 'screen' && !p?.screens.some((x) => x.id === s.screenId)) ||
+      (s?.kind === 'element' && !p?.screens.find((x) => x.id === s.screenId)?.elements.some((e) => e.id === s.elementId)) ||
       (s?.kind === 'media' && !project.peek().media.some((m) => m.id === s.mediaId)) ||
       (s?.kind === 'variable' && !s.id.startsWith('system:') && !sc.variables.some((x) => x.id === s.id)) ||
       (s?.kind === 'message' && !sc.messages.some((x) => x.id === s.id)) ||
@@ -153,6 +168,7 @@ export function createStore(options: StoreOptions): EditorStore {
     deviceId,
     participant,
     selection,
+    openScreen,
     notice,
     previewVersion,
     saveState,
@@ -213,11 +229,18 @@ export function createStore(options: StoreOptions): EditorStore {
         deviceId.value = id;
         // Screens are of one device's flow; media and the scene's data stay selected.
         const s = selection.peek();
-        if (s?.kind === 'screen' || s?.kind === 'device' || s?.kind === 'rule') selection.value = null;
+        if (s?.kind === 'screen' || s?.kind === 'element' || s?.kind === 'device' || s?.kind === 'rule') selection.value = null;
+        opened.value = null;
       });
     },
     select(s) {
-      selection.value = s;
+      batch(() => {
+        selection.value = s;
+        if (s?.kind === 'screen' || s?.kind === 'element') opened.value = s.screenId;
+      });
+    },
+    openScreenIn(id) {
+      opened.value = id;
     },
     dismissNotice() {
       notice.value = null;

@@ -241,7 +241,7 @@ class Run {
           atUs: conv.pending.atUs,
           priority: 3000,
           key: `conv:${screenId}:${elementId}:${index}`,
-          fire: () => this.revealItem(screenId, elementId, index),
+          fire: (depth) => this.revealItem(screenId, elementId, index, depth),
         });
       }
     }
@@ -325,6 +325,7 @@ class Run {
         // A field or a conversation takes the focus; touching anything else releases it.
         if (press) s.focus = resolved.element && TYPING_ELEMENTS.has(resolved.element.type) ? resolved.element.id : null;
         const matched = this.pointerEvent({ type: input.gesture } as RuleEvent, resolved);
+        if (press && resolved.element?.type === 'touchZone' && resolved.element.feedback === 'flash') this.effects.push({ type: 'touchFlash', x: input.x, y: input.y });
         if (!matched && press && !(resolved.element && NEUTRAL_ELEMENTS.has(resolved.element.type))) {
           this.undefinedTap(input.x, input.y);
         }
@@ -919,19 +920,28 @@ class Run {
     if (arrival.after === 'previous') {
       const atUs = conv.lastAtUs + arrival.delayUs;
       conv.pending = { index, atUs, typingFromUs: Math.max(conv.lastAtUs, atUs - item.typingUs) };
+    } else if (arrival.after === 'sceneTime') {
+      // Never before the previous item; at once (after its "typing…") if the instant has passed.
+      const from = Math.max(this.at, conv.lastAtUs);
+      const atUs = Math.max(arrival.atUs, from + (arrival.atUs > from ? 0 : item.typingUs));
+      conv.pending = { index, atUs, typingFromUs: Math.max(from, atUs - item.typingUs) };
     } else if (arrival.after === 'message' && this.s.receivedMessages.includes(arrival.messageId)) {
       const from = Math.max(this.at, conv.lastAtUs);
       conv.pending = { index, atUs: from + item.typingUs, typingFromUs: from };
     }
   }
 
-  private revealItem(screenId: string, elementId: string, index: number): void {
+  private revealItem(screenId: string, elementId: string, index: number, depth = 0): void {
     const conv = this.conversation(screenId, elementId);
     if (conv.revealed !== index) return;
     conv.revealed = index + 1;
     conv.lastAtUs = this.at;
     conv.pending = null;
     this.scheduleNext(screenId, elementId);
+    const found = this.ctx.elements.get(elementId);
+    if (found && found.element.type === 'conversation' && conv.revealed === found.element.items.length) {
+      this.enqueue({ kind: 'rule', event: { type: 'conversationEnded' }, levels: [{ rules: found.element.rules }], depth });
+    }
   }
 
   // ------------------------------------------------------------ helpers

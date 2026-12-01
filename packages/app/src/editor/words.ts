@@ -15,17 +15,17 @@ export interface Names {
   media(id: string): string;
 }
 
-const plain = (segments: readonly TextSegment[]): string =>
-  segments.map((s) => ('text' in s ? s.text : 'marker' in s ? `{${s.marker}}` : '')).join('').trim();
+const plain = (segments: readonly TextSegment[], markers: Record<string, string>): string =>
+  segments.map((s) => ('text' in s ? s.text : 'marker' in s ? `{${markers[s.marker] ?? s.marker}}` : '')).join('').trim();
 
-/** What an element is called on the map: its name, or the words it shows. */
-export function elementLabel(el: Element): string {
+/** What an element is called on the map: its name, or the words it shows. `markers`: their names in the interface's language. */
+export function elementLabel(el: Element, markers: Record<string, string> = {}): string {
   if (el.name) return el.name;
   switch (el.type) {
     case 'button':
-      return plain(el.label);
+      return plain(el.label, markers);
     case 'text':
-      return plain(el.content);
+      return plain(el.content, markers);
     case 'field':
       return el.placeholder ?? '';
     case 'conversation':
@@ -35,8 +35,16 @@ export function elementLabel(el: Element): string {
   }
 }
 
-/** `systemNames`: battery, signal and wifi in the interface's language. */
-export function namesFor(project: Project, scene: Scene, participant: Participant, systemNames: Record<string, string> = {}): Names {
+/** How an element is called in lists: its name, or its type and what it shows, in the interface's language. */
+export function elementName(el: Element, w: Pick<Texts, 'markers' | 'se'>): string {
+  if (el.name) return el.name;
+  const type = w.se.types[el.type] ?? el.type;
+  const shows = elementLabel(el, w.markers);
+  return shows ? `${type} · ${shows}` : type;
+}
+
+/** `systemNames`: battery, signal and wifi in the interface's language; `w`, to name by their type the elements that show no words. */
+export function namesFor(project: Project, scene: Scene, participant: Participant, systemNames: Record<string, string> = {}, w?: Pick<Texts, 'markers' | 'se'>): Names {
   const by = <T extends { id: string }>(list: readonly T[], name: (x: T) => string) => {
     const m = new Map(list.map((x) => [x.id, name(x)]));
     return (id: string) => m.get(id) ?? id;
@@ -44,7 +52,8 @@ export function namesFor(project: Project, scene: Scene, participant: Participan
   const elements = participant.screens.flatMap((s) => s.elements);
   return {
     screen: by(participant.screens, (s) => s.name),
-    element: by(elements, (e) => elementLabel(e) || e.id),
+    // In sentences (rules, arrows) the words it shows are enough; the type only when it shows none.
+    element: by(elements, (e) => (w ? elementLabel(e, w.markers) || elementName(e, w) : elementLabel(e) || e.id)),
     variable: by([...scene.variables, ...systemVariableDefs(scene.fiction)], (v) => systemNames[v.id] ?? v.name),
     message: by(scene.messages, (m) => m.name),
     command: by(scene.commands, (c) => c.name),
@@ -221,7 +230,9 @@ export function describeStep(label: EditLabel, w: Texts): string {
       return w.stepRuleActions;
     case 'addRule':
       return w.stepAddRule(w.eventNames[String(p['event'])] ?? String(p['event'] ?? ''));
-    default:
-      return w.stepOther;
+    default: {
+      const say = w.se.steps[label.code];
+      return say ? say(name) : w.stepOther;
+    }
   }
 }

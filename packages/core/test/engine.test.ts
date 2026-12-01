@@ -324,6 +324,57 @@ describe('conversation', () => {
   });
 });
 
+describe('conversation (version 2)', () => {
+  type Conv = Extract<Project['scenes'][number]['participants'][number]['screens'][number]['elements'][number], { type: 'conversation' }>;
+  const withConv = (edit: (c: Conv) => void) => {
+    const p = marta();
+    for (const sc of p.scenes[0]!.participants[0]!.screens) for (const e of sc.elements) if (e.id === 'e-conv') edit(e as Conv);
+    return p;
+  };
+
+  it('brings an item at an instant of the scene, after its typing', () => {
+    const p = withConv((c) => {
+      c.items = [{ id: 'a', from: 'contact', text: 'Hola', arrival: { after: 'sceneTime', atUs: 3 * S }, typingUs: 500_000 }];
+    });
+    const d = new Driver(phone(p), { takeId: 'take-2' });
+    d.at(Z + 2 * S + 400_000);
+    expect(conversationView(d.ctx, d.state, 'e-conv', Z + 2 * S + 400_000)?.typing).toBe(false);
+    d.at(Z + 2 * S + 600_000);
+    expect(conversationView(d.ctx, d.state, 'e-conv', Z + 2 * S + 600_000)?.typing).toBe(true);
+    d.at(Z + 3 * S);
+    expect(conversationView(d.ctx, d.state, 'e-conv', Z + 3 * S)?.items.map((i) => i.id)).toEqual(['a']);
+  });
+
+  it('shows the actor items read by the conversation rule', () => {
+    const read = (readWhen: Conv['readWhen'], to: number) => {
+      const d = new Driver(phone(withConv((c) => (c.readWhen = readWhen))), { takeId: 'take-2' });
+      d.at(Z + 1 * S);
+      d.tap(Z + 1 * S + 1, 'e-conv');
+      for (const ch of 'Voy ahora') d.key(Z + 1 * S + 2, ch);
+      d.key(Z + 2 * S, 'Enter');
+      if (to > 2) d.send(Z + 3 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 3 * S - 1000, seq: 1, run: 0 } });
+      d.at(Z + 5 * S);
+      return conversationView(d.ctx, d.state, 'e-conv', Z + 5 * S)!.items.find((i) => i.id === 'i2')!.read;
+    };
+    expect(read('never', 3)).toBe(false);
+    expect(read('sent', 2)).toBe(true);
+    expect(read('reply', 2)).toBe(false);
+    expect(read('reply', 3)).toBe(true);
+  });
+
+  it('fires conversation ended on the element when the last item shows', () => {
+    const p = withConv((c) => {
+      c.items = [{ id: 'a', from: 'contact', text: 'Hola', arrival: { after: 'previous', delayUs: S }, typingUs: 0 }];
+      c.rules.push({ id: 'end', event: { type: 'conversationEnded' }, actions: [{ type: 'setVariable', variableId: 'v-count', value: 42 }] });
+    });
+    const d = new Driver(phone(p), { takeId: 'take-2' });
+    d.at(Z + S - 1);
+    expect(d.state.vars.values['v-count']).not.toBe(42);
+    d.at(Z + S);
+    expect(d.state.vars.values['v-count']).toBe(42);
+  });
+});
+
 describe('network inputs', () => {
   it('drops a message that arrives more than 2 s late', () => {
     const d = new Driver(phone(), { takeId: 'take-2' });

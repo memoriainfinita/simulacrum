@@ -42,7 +42,7 @@ export const EVENT_GROUPS: { id: string; types: EventType[] }[] = [
   { id: 'pointer', types: ['click', 'doubleClick', 'rightClick', 'wheel', 'hoverEnter', 'hoverLeave', 'key'] },
   { id: 'input', types: ['textSent'] },
   { id: 'timeNetwork', types: ['sceneTime', 'screenTime', 'remoteCommand', 'messageReceived'] },
-  { id: 'state', types: ['variableChanged', 'screenShown', 'mediaEnded'] },
+  { id: 'state', types: ['variableChanged', 'screenShown', 'mediaEnded', 'conversationEnded'] },
 ];
 
 export const ACTION_GROUPS: { id: string; types: ActionType[] }[] = [
@@ -57,7 +57,7 @@ export const ACTION_GROUPS: { id: string; types: ActionType[] }[] = [
  * step offers their elements. The rest also fire on an element, but nothing
  * about them belongs to one, so they go on the screen unless moved by hand.
  */
-export const ON_ELEMENT: readonly EventType[] = ['tap', 'doubleTap', 'longPress', 'swipe', 'click', 'doubleClick', 'rightClick', 'wheel', 'hoverEnter', 'hoverLeave', 'textSent'];
+export const ON_ELEMENT: readonly EventType[] = ['tap', 'doubleTap', 'longPress', 'swipe', 'click', 'doubleClick', 'rightClick', 'wheel', 'hoverEnter', 'hoverLeave', 'textSent', 'conversationEnded'];
 
 /** Where a rule lives: the device (no screen), a screen or one of its elements. */
 export interface Place {
@@ -119,7 +119,7 @@ export function eventChoices(ctx: RuleContext, place: Place | { screen: Screen }
       if ('screen' in place) {
         // Text comes up from a field or a conversation: a screen without one never sends it.
         const onElement = place.screen.elements.some((e) => eventFiresAt(type, 'element', e));
-        const fires = type === 'textSent' ? onElement : eventFiresAt(type, 'screen', undefined) || onElement;
+        const fires = type === 'textSent' || type === 'conversationEnded' ? onElement : eventFiresAt(type, 'screen', undefined) || onElement;
         if (!fires) continue;
       } else {
         const element = place.elementId !== undefined ? ctx.participant.screens.find((s) => s.id === place.screenId)?.elements.find((e) => e.id === place.elementId) : undefined;

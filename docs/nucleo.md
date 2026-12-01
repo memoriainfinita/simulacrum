@@ -80,8 +80,12 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - "tras el anterior" cuenta desde la última llegada; para el primer mensaje, desde la primera entrada en la pantalla;
   - sigue contando aunque el actor esté en otra pantalla;
   - "escribiendo…" se muestra durante el `typingUs` previo a la llegada;
-  - un mensaje del contacto con llegada "tras texto enviado" llega cuando el actor envía su texto, después de su `typingUs`.
-- "Importar texto" deja todas las líneas en "tras el anterior", también las del actor.
+  - un mensaje del contacto con llegada "tras texto enviado" llega cuando el actor envía su texto, después de su `typingUs`;
+  - la llegada "en un instante de la escena" (`sceneTime`, desde el formato 2) llega a ese instante, o en cuanto le toca si el anterior llegó después; "escribiendo…" no empieza antes de la llegada anterior;
+  - leído es de la conversación (`readWhen`, desde el formato 2): nunca, al enviarlo, o al llegar el siguiente mensaje del contacto; solo lo muestran los mensajes del actor;
+  - al mostrarse el último mensaje salta el evento `conversationEnded` en las reglas del elemento ("+ Al terminar").
+- "Importar texto" deja todas las líneas en "tras el anterior", también las del actor. Si la conversación ya tiene contacto, ese nombre marca los mensajes del contacto.
+- Zona táctil (desde el formato 2): `points` opcional, un polígono de al menos tres puntos relativos a su marco (el actor recorta con `clip-path`, y el navegador solo acepta toques dentro); `feedback` sombreado al pulsar (por defecto), destello o ninguna.
 - Referencias rotas: la acción se ignora, se avisa con `brokenReference` y la toma sigue.
 - Respuesta a un toque sin definir: solo salta con toque o clic, y nunca vibra en PC ni en monitor.
 - Hay dos reinicios. Los dos conservan los contadores de secuencia.
@@ -121,7 +125,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - `reservedId`: variable del usuario con el prefijo `system:`.
 - Ningún aviso bloquea la carga.
 - Migraciones encadenadas de n a n+1. Migrar un proyecto migra también las líneas de sus registros.
-- Versiones: `FORMAT_VERSION = 1` y `ENGINE_VERSION = 1`.
+- Versiones: `FORMAT_VERSION = 2` y `ENGINE_VERSION = 1`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
 
 ## Registro, instantánea y runtime
 

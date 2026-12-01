@@ -4,7 +4,7 @@
 // use is, in words, and sizes in bytes.
 import { getAt, systemVariableDefs, usages, type Media, type Project, type Scene, type Usage, type VariableDef } from '@simulacrum/core';
 import type { Texts } from '../i18n.ts';
-import { elementLabel } from './words.ts';
+import { elementName } from './words.ts';
 
 const MEDIA_KEYS = ['mediaId', 'iconMediaId', 'backgroundMediaId', 'imageMediaId'];
 
@@ -84,7 +84,7 @@ export function describePlaces(project: Project, list: readonly Usage[], w: Text
         place.screenId = screen.id;
       } else if (u.deviceId !== undefined && u.path.includes('participants')) parts.push(w.usageDevice);
       const element = screen?.elements.find((e) => e.id === u.elementId);
-      if (element) parts.push(elementLabel(element) || element.id);
+      if (element) parts.push(elementName(element, w));
       else if (u.field === 'backgroundMediaId') parts.push(w.usageBackground);
       const t = u.path.indexOf('takes');
       if (t >= 0) {

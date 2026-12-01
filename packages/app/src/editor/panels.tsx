@@ -20,6 +20,7 @@ import { t } from '../i18n.ts';
 import type { Layouts, PanelId } from './layouts.ts';
 import { InspectorPanel } from './InspectorPanel.tsx';
 import { MapPanel } from './MapPanel.tsx';
+import { ScreenPanel } from './ScreenPanel.tsx';
 import type { EditorStore } from './store.ts';
 import { previewLayout, type Rect } from './previewGrid.ts';
 
@@ -79,6 +80,7 @@ export function PanelSlot({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
 function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'stage') return <StagePanel ctx={ctx} />;
   if (id === 'map') return <MapPanel ctx={ctx} />;
+  if (id === 'screen') return <ScreenPanel ctx={ctx} />;
   if (id === 'inspector') return <InspectorPanel ctx={ctx} />;
   if (id === 'media') return <MediaPanel ctx={ctx} />;
   if (id === 'variables') return <VariablesPanel ctx={ctx} />;

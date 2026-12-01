@@ -15,7 +15,7 @@ type EventType = RuleEvent['type'];
 const TOUCH: readonly EventType[] = ['tap', 'doubleTap', 'longPress', 'swipe'];
 const MOUSE_AND_KEYBOARD: readonly EventType[] = ['click', 'doubleClick', 'rightClick', 'wheel', 'hoverEnter', 'hoverLeave', 'key'];
 /** Time, network and state: every type of device has them. */
-const ANY_DEVICE: readonly EventType[] = ['sceneTime', 'screenTime', 'remoteCommand', 'variableChanged', 'messageReceived', 'screenShown', 'mediaEnded'];
+const ANY_DEVICE: readonly EventType[] = ['sceneTime', 'screenTime', 'remoteCommand', 'variableChanged', 'messageReceived', 'screenShown', 'mediaEnded', 'conversationEnded'];
 
 /** Events the editor offers for each type: phone and tablet touch and Volver; PC mouse and keyboard, touch with a touchscreen; monitor none of them. */
 export function eventOnDevice(type: EventType, device: Pick<Device, 'type' | 'touchscreen'>): boolean {
@@ -36,6 +36,8 @@ export function eventFiresAt(type: EventType, level: RuleLevel, element: Element
   // Scene time lives on the device; time on screen lives on the screen.
   if (type === 'sceneTime') return level === 'device';
   if (type === 'screenTime') return level === 'screen';
+  // Only the conversation itself ends.
+  if (type === 'conversationEnded') return level === 'element' && element?.type === 'conversation';
   if (level !== 'element') return true;
   // Screen shown, Volver and keys go to the screen and the device, never to an element.
   if (type === 'screenShown' || type === 'back' || type === 'key') return false;

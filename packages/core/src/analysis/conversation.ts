@@ -8,6 +8,7 @@ export type ConversationTrigger =
   | { kind: 'screenTime'; atUs: number }
   | { kind: 'afterPrevious'; delayUs: number }
   | { kind: 'message'; messageId: string }
+  | { kind: 'sceneTime'; atUs: number }
   | { kind: 'textSent' };
 
 export interface ConversationRule {
@@ -32,7 +33,8 @@ export function conversationRules(element: Element): ConversationRule[] {
       } else trigger = { kind: 'afterPrevious', delayUs: a.delayUs };
     } else {
       cumulative = null;
-      trigger = a.after === 'message' ? { kind: 'message', messageId: a.messageId } : { kind: 'textSent' };
+      trigger =
+        a.after === 'message' ? { kind: 'message', messageId: a.messageId } : a.after === 'sceneTime' ? { kind: 'sceneTime', atUs: a.atUs } : { kind: 'textSent' };
     }
     out.push({ id: `conversation:${element.id}:${item.id}`, elementId: element.id, itemId: item.id, trigger, typingUs: item.typingUs });
   }
@@ -41,10 +43,11 @@ export function conversationRules(element: Element): ConversationRule[] {
 
 /**
  * "Importar texto": one line per message, "Name: text". The first name is the
- * contact and any other is the actor; arrivals are "after the previous one".
+ * contact and any other is the actor, unless the conversation already has a
+ * contact; arrivals are "after the previous one".
  */
-export function importConversationText(text: string, delayUs: number, nextId: () => string): { contact: string; items: Extract<Element, { type: 'conversation' }>['items'] } {
-  let contact = '';
+export function importConversationText(text: string, delayUs: number, nextId: () => string, knownContact = ''): { contact: string; items: Extract<Element, { type: 'conversation' }>['items'] } {
+  let contact = knownContact.trim();
   const items: Extract<Element, { type: 'conversation' }>['items'] = [];
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*([^:]+?)\s*:\s*(.*)$/.exec(line);
@@ -58,7 +61,6 @@ export function importConversationText(text: string, delayUs: number, nextId: ()
       text: body,
       arrival: { after: 'previous', delayUs },
       typingUs: 0,
-      read: false,
     });
   }
   return { contact, items };

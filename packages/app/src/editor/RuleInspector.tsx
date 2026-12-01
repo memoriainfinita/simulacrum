@@ -67,7 +67,7 @@ import {
   type RuleContext,
 } from './ruleModel.ts';
 import type { EditorStore } from './store.ts';
-import { clockTime, describeEvent, describeRule, elementLabel, namesFor, type Names } from './words.ts';
+import { clockTime, describeEvent, describeRule, elementName, namesFor, type Names } from './words.ts';
 
 let gestures = 0;
 
@@ -90,7 +90,7 @@ export function placeText(place: Place, participant: Participant): string {
   const screen = participant.screens.find((s) => s.id === place.screenId);
   if (!screen) return t.placeDevice;
   const element = screen.elements.find((e) => e.id === place.elementId);
-  return element ? t.placeElement(elementLabel(element) || element.id, screen.name) : t.placeScreen(screen.name);
+  return element ? t.placeElement(elementName(element, t), screen.name) : t.placeScreen(screen.name);
 }
 
 // ---------------------------------------------------------------- choosing an event, a place, an action
@@ -139,7 +139,7 @@ export function NewRuleFlow({ rc, at, onDone, onClose }: { rc: RuleContext; at: 
 }
 
 /** Creates the rule, with no actions yet, and opens it in the Inspector. */
-function addRule(store: EditorStore, event: RuleEvent, place: Place): void {
+export function addRule(store: EditorStore, event: RuleEvent, place: Place): void {
   const id = store.ids.next();
   const label: EditLabel = { code: 'addRule', params: { event: event.type } };
   const ok = store.apply(create(store.project.peek(), parentOf(store.scene.peek().id, store.deviceId.peek(), place), 'rule', { id, event, actions: [] }), undefined, label);
@@ -269,6 +269,21 @@ function RuleList({ ctx, heading, items, names, add, unmapped }: { ctx: EditorCo
   );
 }
 
+/** The rules of one element, in its Inspector (board G). */
+export function ElementRules({ ctx, screen, element, names }: { ctx: EditorContext; screen: Screen; element: Element; names: Names }) {
+  const sceneId = ctx.store.scene.value.id;
+  const deviceId = ctx.store.deviceId.value;
+  return (
+    <RuleList
+      ctx={ctx}
+      heading={t.se.rules}
+      items={element.rules.map((rule) => ({ rule, ref: { kind: 'rule' as const, sceneId, deviceId, screenId: screen.id, elementId: element.id, ruleId: rule.id } }))}
+      names={names}
+      add={{ screenId: screen.id, elementId: element.id }}
+    />
+  );
+}
+
 /** The rules of a screen: its own, each element's, and the ones a conversation writes. */
 export function ScreenRules({ ctx, screen, names }: { ctx: EditorContext; screen: Screen; names: Names }) {
   const sceneId = ctx.store.scene.value.id;
@@ -284,7 +299,7 @@ export function ScreenRules({ ctx, screen, names }: { ctx: EditorContext; screen
           <RuleList
             key={e.id}
             ctx={ctx}
-            heading={`${t.elementRules}: ${elementLabel(e) || e.id}`}
+            heading={`${t.elementRules}: ${elementName(e, t)}`}
             items={e.rules.map((rule) => ({ rule, ref: { kind: 'rule' as const, sceneId, deviceId, screenId: screen.id, elementId: e.id, ruleId: rule.id } }))}
             names={names}
             add={{ screenId: screen.id, elementId: e.id }}
@@ -328,7 +343,7 @@ export function DeviceRules({ ctx, participant, names, unmapped }: { ctx: Editor
 // ---------------------------------------------------------------- small fields
 
 /** Typing is one step while the field keeps the focus; `commit` returns false when the text is not valid yet. */
-function TextInput({ label, value, commit, mono, hint, invalidHint }: { label: string; value: string; commit: (text: string, gesture: string | undefined) => boolean; mono?: boolean; hint?: string; invalidHint?: string }) {
+export function TextInput({ label, value, commit, mono, hint, invalidHint }: { label: string; value: string; commit: (text: string, gesture: string | undefined) => boolean; mono?: boolean; hint?: string; invalidHint?: string }) {
   const gesture = useRef<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
@@ -368,7 +383,7 @@ function TextInput({ label, value, commit, mono, hint, invalidHint }: { label: s
   );
 }
 
-function Select({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
+export function Select({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
   return (
     <label class="sim-field">
       <span>{label}</span>
@@ -384,7 +399,7 @@ function Select({ label, value, options, onChange }: { label: string; value: str
 }
 
 /** A value of a variable's type: yes or no, one of its options, a number or a text. */
-function ValueInput({ def, value, onChange }: { def: VariableDef | undefined; value: boolean | number | string; onChange: (v: boolean | number | string, gesture: string | undefined) => void }) {
+export function ValueInput({ def, value, onChange }: { def: VariableDef | undefined; value: boolean | number | string; onChange: (v: boolean | number | string, gesture: string | undefined) => void }) {
   if (def?.type === 'boolean') {
     return <Select label={t.value} value={value === true ? 'yes' : 'no'} options={[['yes', t.yes], ['no', t.no]]} onChange={(v) => onChange(v === 'yes', undefined)} />;
   }
@@ -511,7 +526,7 @@ function withCurrent(current: string, options: (readonly [string, string])[], na
 
 // ---------------------------------------------------------------- condition
 
-function ConditionEditor({ c, rc, names, onChange, onRemove, removeLabel }: { c: Condition; rc: RuleContext; names: Names; onChange: (c: Condition, gesture?: string) => void; onRemove?: () => void; removeLabel?: string }) {
+export function ConditionEditor({ c, rc, names, onChange, onRemove, removeLabel }: { c: Condition; rc: RuleContext; names: Names; onChange: (c: Condition, gesture?: string) => void; onRemove?: () => void; removeLabel?: string }) {
   const vars = [...rc.scene.variables, ...systemVariableDefs(rc.scene.fiction)];
   const kinds = (['compare', 'onScreen', 'all', 'any'] as const).filter((k) => k !== 'compare' || vars.length > 0 || c.type === 'compare');
   const setKind = (k: Condition['type']) => {
@@ -795,7 +810,7 @@ function ActionFields({ action, path, set, ...p }: ActionsProps & { action: Acti
         </>
       );
     case 'playVideo': {
-      const videos = rc.participant.screens.flatMap((s) => s.elements.filter((e) => e.type === 'video').map((e) => [e.id, `${elementLabel(e) || e.id} · ${s.name}`] as const));
+      const videos = rc.participant.screens.flatMap((s) => s.elements.filter((e) => e.type === 'video').map((e) => [e.id, `${elementName(e, t)} · ${s.name}`] as const));
       return <Select label={t.videoElement} value={action.elementId} options={withCurrent(action.elementId, videos, names.element)} onChange={(elementId) => set({ ...action, elementId })} />;
     }
     case 'stopSound':
@@ -861,19 +876,20 @@ export function RuleInspector({ ctx, ruleId, actionPath }: { ctx: EditorContext;
   if (!rc || !found) return null;
   const { site, ref, place } = found;
   const rule = site.rule;
-  const names = namesFor(rc.project, rc.scene, rc.participant, t.systemNames);
+  const names = namesFor(rc.project, rc.scene, rc.participant, t.systemNames, t);
   const device = rc.device;
   const edit = (fields: Record<string, unknown>, label: EditLabel, gesture?: string) => store.apply(update(store.project.peek(), ref, fields), gesture, label);
   const notices = noticesOf(store, rule.id);
   const places = placesInFlow(rule.event.type, rc.participant);
   const placeKey = (p: Place) => `${p.screenId ?? ''}/${p.elementId ?? ''}`;
   const placeOptions = places.some((p) => samePlace(p, place)) ? places : [place, ...places];
-  const back = () => store.select(site.screen ? { kind: 'screen', screenId: site.screen.id } : null);
+  const back = () =>
+    store.select(site.element && site.screen ? { kind: 'element', screenId: site.screen.id, elementId: site.element.id } : site.screen ? { kind: 'screen', screenId: site.screen.id } : null);
   return (
     <form class="sim-inspector-form" aria-label={`${t.ruleHeading}: ${rule.name ?? describeEvent(rule.event, t, names)}`} onSubmit={(e) => e.preventDefault()}>
       <nav class="sim-breadcrumb" aria-label={t.ruleHeading}>
         <button type="button" class="sim-link" onClick={back}>
-          ‹ {site.screen ? site.screen.name : device.name}
+          ‹ {site.element ? elementName(site.element, t) : site.screen ? site.screen.name : device.name}
         </button>
         <span aria-hidden="true">›</span>
         <span aria-current="page">{t.rule}</span>

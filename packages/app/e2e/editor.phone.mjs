@@ -318,6 +318,122 @@ try {
   assert.equal(await page.evaluate(() => globalThis.simEditor.store.history.value.done.length), steps0, 'both steps undone');
   step('phone rules: an action picked by finger; undone');
 
+  // The screen editor by touch (block 8, board M1).
+  const closeSheet = async () => {
+    await tap(await center(page.getByRole('button', { name: 'Inspector', expanded: true })));
+    await page.locator('.sim-sheet').waitFor({ state: 'detached' });
+  };
+  const doneSteps = () => page.evaluate(() => globalThis.simEditor.store.history.value.done.length);
+  const selectedEl = () => page.evaluate(() => globalThis.simEditor.store.selection.value?.elementId ?? null);
+  const elementNow = (id) => page.evaluate((id) => globalThis.simEditor.store.participant.value.screens.flatMap((s) => s.elements).find((e) => e.id === id) ?? null, id);
+  const screenSteps0 = await doneSteps();
+  await tap(await center(nav.getByRole('button', { name: /^(Pantalla|Screen)$/ })));
+  const sp = page.locator('.sim-phone-view .sim-screen-panel');
+  await sp.locator('.sim-screen-device').waitFor();
+  // Bloqueo, from the menu of screens (choosing it opens its sheet).
+  await sp.locator('.sim-screen-select select').selectOption('s-lock');
+  await page.locator('.sim-sheet .sim-inspector').waitFor();
+  await closeSheet();
+  await sp.locator('[data-box="e-clock"]').waitFor();
+  await sleep(400);
+  const fitted = await page.evaluate(() => {
+    const vp = document.querySelector('.sim-phone-view .sim-screen-viewport').getBoundingClientRect();
+    const d = document.querySelector('.sim-phone-view .sim-screen-device').getBoundingClientRect();
+    return { viewport: Math.round(vp.width), device: Math.round(d.width), select: getComputedStyle(document.querySelector('.sim-phone-view .sim-screen-select')).display };
+  });
+  step('phone screen: canvas', fitted);
+  assert.ok(Math.abs(fitted.device - (fitted.viewport - 48)) <= 2, 'the screen fits the width');
+  assert.notEqual(fitted.select, 'none', 'screens as a menu');
+
+  // The palette is a sheet from the bottom.
+  await tap(await center(sp.getByRole('button', { name: /^(\+ Elemento|\+ Element)$/ })));
+  const palette = page.locator('.sim-picker');
+  await palette.waitFor();
+  await tap(await center(palette.getByRole('option', { name: /^(Botón|Button)$/ })));
+  await palette.waitFor({ state: 'detached' });
+  const added = await selectedEl();
+  assert.equal((await elementNow(added)).type, 'button');
+  await page.locator('.sim-sheet .sim-inspector').waitFor();
+  await closeSheet();
+  step('phone screen: palette sheet adds a button, its Inspector opens');
+
+  // A finger dragging an element moves it, one step, and opens nothing.
+  let st = await doneSteps();
+  const b0 = (await elementNow(added)).frame;
+  const bc = await center(sp.locator(`[data-box="${added}"]`));
+  await drag(bc, { x: bc.x + 50, y: bc.y - 150 });
+  const b1 = (await elementNow(added)).frame;
+  assert.ok(b1.x > b0.x && b1.y < b0.y, JSON.stringify([b0, b1]));
+  assert.equal(await doneSteps(), st + 1, 'a move is one step');
+  assert.equal(await page.locator('.sim-sheet').count(), 0, 'moving opens no sheet');
+  step('phone screen: finger drag moves, one step, no sheet', { from: b0, to: b1 });
+
+  // A tap selects and opens the sheet; the handles take a finger (44 px).
+  await tap(await center(sp.locator('[data-box="e-clock"]')));
+  assert.equal(await selectedEl(), 'e-clock');
+  await page.locator('.sim-sheet .sim-inspector').waitFor();
+  await closeSheet();
+  await tap(await center(sp.locator(`[data-box="${added}"]`)));
+  await page.locator('.sim-sheet .sim-inspector').waitFor();
+  await closeSheet();
+  const grab = await page.evaluate(() => {
+    const h = document.querySelector('.sim-phone-view .sim-handle[data-handle="se"]');
+    const b = getComputedStyle(h, '::before');
+    return Math.round(h.getBoundingClientRect().width - 2 * parseFloat(b.top));
+  });
+  assert.ok(grab >= 44, `handle grab area ${grab}`);
+  st = await doneSteps();
+  const se = await center(sp.locator('.sim-handle[data-handle="se"]'));
+  await drag(se, { x: se.x + 40, y: se.y + 30 });
+  const b2 = (await elementNow(added)).frame;
+  assert.ok(b2.w > b1.w && b2.h > b1.h && b2.x === b1.x, JSON.stringify([b1, b2]));
+  assert.equal(await doneSteps(), st + 1, 'a resize is one step');
+  step('phone screen: a tap selects; the 44 px handle resizes', { grab, frame: b2 });
+
+  // Two fingers zoom.
+  const zoomOf = async () => parseInt(await sp.locator('.sim-zoom output').textContent(), 10);
+  const z0 = await zoomOf();
+  const vpBox = await sp.locator('.sim-screen-viewport').boundingBox();
+  const mid = { x: vpBox.x + vpBox.width / 2, y: vpBox.y + vpBox.height / 2 };
+  const two = (type, d) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: mid.x - d, y: mid.y, id: 0 }, { x: mid.x + d, y: mid.y, id: 1 }] });
+  await two('touchStart', 40);
+  for (let d = 44; d <= 120; d += 4) {
+    await two('touchMove', d);
+    await sleep(16);
+  }
+  await two('touchEnd', 0);
+  await sleep(300);
+  const z1 = await zoomOf();
+  assert.ok(z1 > z0 * 1.5, `pinch zoomed ${z0} -> ${z1}`);
+  assert.equal(await doneSteps(), st + 1, 'zooming is not an edit');
+  await tap(await center(sp.getByRole('button', { name: /^(Ajustar|Fit)$/ })));
+  assert.equal(await zoomOf(), z0);
+  step('phone screen: pinch zooms, Ajustar fits', { from: z0, to: z1 });
+
+  // A free zone drawn by taps over the image.
+  await tap(await center(sp.getByRole('button', { name: /^(Sobre imagen|Over an image)$/ })));
+  await palette.waitFor();
+  await tap(await center(palette.getByRole('option', { name: 'Foto de Marta' })));
+  await palette.waitFor({ state: 'detached' });
+  await tap(await center(sp.getByRole('button', { name: /^(Zona libre|Free zone)$/ })));
+  await sp.locator('.sim-screen-tip').waitFor();
+  const dv = await sp.locator('.sim-screen-device').boundingBox();
+  const vpTop = vpBox.y + 60;
+  const at = (fx, fy) => ({ x: dv.x + dv.width * fx, y: Math.max(vpTop, dv.y) + 220 * fy });
+  for (const p of [at(0.3, 0.2), at(0.7, 0.2), at(0.5, 0.9), at(0.3, 0.2)]) await tap(p);
+  const zone = await selectedEl();
+  const zoneEl = await elementNow(zone);
+  assert.equal(zoneEl.type, 'touchZone');
+  assert.equal(zoneEl.points.length, 3);
+  await page.locator('.sim-sheet .sim-inspector').waitFor();
+  await closeSheet();
+  step('phone screen: a free zone drawn by taps', zoneEl.frame);
+
+  // Back to the example.
+  await page.evaluate((n) => globalThis.simEditor.store.jumpTo(n), screenSteps0);
+  assert.equal(await page.evaluate(() => globalThis.simEditor.store.participant.value.screens[0].mode), 'build');
+  step('phone screen: every step undone');
+
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });
   await page.waitForFunction(() => innerWidth === 1024 && document.querySelector('.dv-tab') !== null, null, { timeout: 10000 });

@@ -179,6 +179,8 @@ export type Effect =
   | { type: 'notify'; atUs: number }
   | { type: 'hideNotification' }
   | { type: 'undefinedTap'; response: 'flash' | 'vibrate'; x: number; y: number }
+  /** A touch zone with "Destello" as its visual response was touched here. */
+  | { type: 'touchFlash'; x: number; y: number }
   | { type: 'sendMessage'; envelope: MessageEnvelope }
   | { type: 'broadcastVariable'; op: VarOp }
   | { type: 'theme'; theme: 'light' | 'dark' }

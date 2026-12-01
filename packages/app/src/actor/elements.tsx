@@ -140,8 +140,12 @@ export function ElementView({ el, screenId, d }: { el: Element; screenId: string
       return <div {...common} aria-hidden="true" style={{ ...base, background: role(d.pack, 'color.surface', '#1f2a44'), ...custom }} />;
     case 'system':
       return <SystemElement el={el} d={d} screenId={screenId} pressed={pressed} common={common} />;
-    case 'touchZone':
-      return <div {...common} role="button" aria-label={el.name ?? ''} style={{ ...frameCss(el), ...(pressed ? { background: 'rgba(255,255,255,0.08)' } : {}) }} />;
+    case 'touchZone': {
+      // A free zone is clipped to its polygon: the browser's hit test follows the clip, so touches outside it fall through.
+      const clip = el.points ? { clipPath: `polygon(${el.points.map((p) => `${p.x}px ${p.y}px`).join(', ')})` } : {};
+      const shade = pressed && (el.feedback ?? 'press') === 'press' ? { background: 'rgba(255,255,255,0.08)' } : {};
+      return <div {...common} role="button" aria-label={el.name ?? ''} style={{ ...frameCss(el), ...clip, ...shade }} />;
+    }
   }
 }
 

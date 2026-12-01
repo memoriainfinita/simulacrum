@@ -214,6 +214,9 @@ export class ActorHost {
         if (effect.response === 'flash') this.flash.value = { x: effect.x, y: effect.y, atMs: performance.now() };
         else navigator.vibrate?.(60);
         break;
+      case 'touchFlash':
+        this.flash.value = { x: effect.x, y: effect.y, atMs: performance.now() };
+        break;
       case 'vibrate':
         navigator.vibrate?.(effect.patternUs.map((us) => Math.round(us / 1000)));
         break;

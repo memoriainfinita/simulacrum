@@ -83,6 +83,8 @@ export const EventSchema = v.variant('type', [
   v.strictObject({ type: v.literal('messageReceived'), messageId: IdSchema }),
   v.strictObject({ type: v.literal('screenShown') }),
   v.strictObject({ type: v.literal('mediaEnded'), mediaId: IdSchema }),
+  /** A Conversation showed its last item; only on the conversation element. */
+  v.strictObject({ type: v.literal('conversationEnded') }),
 ]);
 export type RuleEvent = v.InferOutput<typeof EventSchema>;
 
@@ -166,6 +168,8 @@ export const ConversationArrivalSchema = v.variant('after', [
   v.strictObject({ after: v.literal('previous'), delayUs: NonNegMicrosSchema }),
   v.strictObject({ after: v.literal('message'), messageId: IdSchema }),
   v.strictObject({ after: v.literal('textSent') }),
+  /** At an instant of the scene clock; at once if the screen opens later. */
+  v.strictObject({ after: v.literal('sceneTime'), atUs: NonNegMicrosSchema }),
 ]);
 
 export const ConversationItemSchema = v.strictObject({
@@ -175,7 +179,6 @@ export const ConversationItemSchema = v.strictObject({
   arrival: ConversationArrivalSchema,
   /** How long "typing…" shows before the item arrives; 0 hides it. */
   typingUs: NonNegMicrosSchema,
-  read: v.boolean(),
 });
 export type ConversationItem = v.InferOutput<typeof ConversationItemSchema>;
 
@@ -199,10 +202,24 @@ export const ElementSchema = v.variant('type', [
   v.strictObject({ ...elementBase, type: v.literal('button'), label: v.array(TextSegmentSchema) }),
   v.strictObject({ ...elementBase, type: v.literal('field'), script: v.string(), placeholder: v.exactOptional(v.string()) }),
   v.strictObject({ ...elementBase, type: v.literal('list'), items: v.array(v.array(TextSegmentSchema)) }),
-  v.strictObject({ ...elementBase, type: v.literal('conversation'), contact: v.string(), items: v.array(ConversationItemSchema) }),
+  v.strictObject({
+    ...elementBase,
+    type: v.literal('conversation'),
+    contact: v.string(),
+    /** When the actor's messages show as read: never, once sent, or when the contact's next message arrives. */
+    readWhen: v.picklist(['never', 'sent', 'reply']),
+    items: v.array(ConversationItemSchema),
+  }),
   v.strictObject({ ...elementBase, type: v.literal('video'), mediaId: IdSchema, loop: v.boolean(), autoplay: v.boolean() }),
   v.strictObject({ ...elementBase, type: v.literal('shape') }),
-  v.strictObject({ ...elementBase, type: v.literal('touchZone') }),
+  v.strictObject({
+    ...elementBase,
+    type: v.literal('touchZone'),
+    /** Free zone: a polygon in the frame's own coordinates; without it, the whole frame. */
+    points: v.exactOptional(v.pipe(v.array(v.strictObject({ x: v.number(), y: v.number() })), v.minLength(3))),
+    /** Visual response to a touch: shaded while pressed (default), a flash where touched, or none. */
+    feedback: v.exactOptional(v.picklist(['press', 'flash', 'none'])),
+  }),
   /**
    * A component of the device's system pack (an incoming call, the lock
    * screen...), drawn with the pack's look. Its texts fill the component's

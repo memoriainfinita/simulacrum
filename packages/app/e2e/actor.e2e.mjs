@@ -78,6 +78,21 @@ async function run(name) {
     assert.ok(page.url().startsWith(BASE));
     step('Back goes to the previous screen, the page stays');
 
+    // Coming back to a screen finds it as it was left: the typed text, the messages and the scroll.
+    const left = await page.evaluate(() => JSON.stringify(globalThis.simHost.state.screenStates['s-chat']));
+    await page.getByRole('button', { name: 'Aceptar' }).click();
+    await waitScreen(page, 's-chat');
+    await composerLength(page, 2);
+    assert.equal(await page.getByRole('log').getByText(/D.nde est.s/).count(), 1, 'the message is there once, not again');
+    const back = JSON.parse(await page.evaluate(() => JSON.stringify(globalThis.simHost.state.screenStates['s-chat'])));
+    const was = JSON.parse(left);
+    assert.deepEqual(back.typed, was.typed);
+    assert.deepEqual(back.scroll, was.scroll);
+    assert.equal(back.conversations['e-conv']?.revealed ?? null, was.conversations['e-conv']?.revealed ?? null);
+    await page.evaluate(() => history.back());
+    await waitScreen(page, 's-call');
+    step('returning to the chat keeps the typed text, the messages and the scroll');
+
     // Hidden gesture: hold the top-right corner for 2 s.
     // Full screen may have changed the window (Firefox headless goes to 1366x768): find the device's corner.
     const box = await page.locator('[data-device]').boundingBox();

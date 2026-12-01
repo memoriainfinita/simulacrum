@@ -153,8 +153,10 @@ export function conversationView(ctx: EngineContext, s: DeviceState, elementId: 
   const conv = st?.conversations[elementId];
   const sceneUs = sceneTimeAt(s.clock, centralUs);
   const pending = conv?.pending;
+  const readWhen = found.element.readWhen;
+  const shown = found.element.items.slice(0, conv?.revealed ?? 0);
   return {
-    items: found.element.items.slice(0, conv?.revealed ?? 0).map((i) => ({ id: i.id, from: i.from, text: i.text, read: i.read })),
+    items: shown.map((i, n) => ({ id: i.id, from: i.from, text: i.text, read: i.from === 'actor' && readNow(readWhen, shown, n) })),
     typing: pending !== null && pending !== undefined && sceneUs >= pending.typingFromUs && sceneUs < pending.atUs,
     scroll: st?.scroll[elementId] ?? 0,
   };
@@ -184,4 +186,11 @@ export function mediaPositions(s: DeviceState, centralUs: number) {
     sounds: s.sounds.map((x) => ({ key: x.key, mediaId: x.mediaId, offsetUs: sceneUs - x.startedAtUs, loop: x.loop })),
     videos: s.videos.map((v) => ({ elementId: v.elementId, mediaId: v.mediaId, offsetUs: sceneUs - v.startedAtUs, loop: v.loop })),
   };
+}
+
+/** Whether the actor's item at `index` shows as read, by the conversation's rule. */
+function readNow(readWhen: 'never' | 'sent' | 'reply', shown: readonly { from: 'contact' | 'actor' }[], index: number): boolean {
+  if (readWhen === 'never') return false;
+  if (readWhen === 'sent') return true;
+  return shown.slice(index + 1).some((i) => i.from === 'contact');
 }

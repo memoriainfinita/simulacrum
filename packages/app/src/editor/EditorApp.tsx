@@ -125,6 +125,8 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
       ? null
       : selection.kind === 'screen'
         ? selection.screenId
+        : selection.kind === 'element'
+          ? `element:${selection.elementId}`
         : selection.kind === 'media'
           ? selection.mediaId
           : selection.kind === 'rule'

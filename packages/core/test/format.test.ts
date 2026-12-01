@@ -3,18 +3,22 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/v1/llamada-de-marta.json' with { type: 'json' };
 import { loadProject, loadSystemPack } from '../src/format/load.ts';
 import { checkChain, type Migration, type MigrationChain } from '../src/format/migrate.ts';
+import { v1to2 } from '../src/format/v2.ts';
 import { newLog, parseLog, serializeLog } from '../src/log/inputLog.ts';
 import { Driver, phone, structuredCloneJson } from './helpers.ts';
 
 const doc = () => structuredCloneJson(fixture) as unknown as Record<string, unknown>;
 
 describe('loadProject', () => {
-  it('opens the example without notices', () => {
+  it('opens the example (version 1) without notices, migrated', () => {
     const r = loadProject(doc());
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
       expect(r.notices).toEqual([]);
-      expect(r.migratedFrom).toBeUndefined();
+      expect(r.migratedFrom).toBe(1);
+      expect(r.value.formatVersion).toBe(2);
+      const again = loadProject(structuredCloneJson(r.value) as unknown as Record<string, unknown>);
+      expect(again.status === 'ok' && again.migratedFrom).toBeUndefined();
     }
   });
 
@@ -80,7 +84,7 @@ describe('migrations', () => {
     from: 1,
     to: 2,
     project: (d) => {
-      const { name, ...rest } = d;
+      const { name, ...rest } = v1to2.project(d);
       return { ...rest, title: name ?? '' };
     },
   };
@@ -160,5 +164,24 @@ describe('system pack', () => {
     const r = loadSystemPack(pack);
     expect(r.status === 'ok' && r.notices).toEqual([{ code: 'fontWithoutLicense', params: { family: 'Sans' } }]);
     expect(loadSystemPack({ ...pack, formatVersion: 2 })).toEqual({ status: 'newer', version: 2 });
+  });
+});
+
+describe('version 2', () => {
+  const conv = (read: boolean[]) => ({
+    formatVersion: 1,
+    scenes: [{ participants: [{ screens: [{ elements: [{ id: 'c', type: 'conversation', items: read.map((r, i) => ({ id: `i${i}`, read: r })) }] }] }] }],
+    trash: [{ kind: 'screen', item: { elements: [{ id: 'd', type: 'conversation', items: [{ id: 'x', read: false }] }] } }],
+  });
+
+  it('moves read from the items to the conversation, also in the trash', () => {
+    const out = v1to2.project(conv([false, true]) as never) as unknown as ReturnType<typeof conv> & {
+      scenes: { participants: { screens: { elements: { readWhen: string; items: object[] }[] }[] }[] }[];
+      trash: { item: { elements: { readWhen: string; items: object[] }[] } }[];
+    };
+    const el = out.scenes[0]!.participants[0]!.screens[0]!.elements[0]!;
+    expect(el.readWhen).toBe('sent');
+    expect(el.items).toEqual([{ id: 'i0' }, { id: 'i1' }]);
+    expect(out.trash[0]!.item.elements[0]!.readWhen).toBe('never');
   });
 });

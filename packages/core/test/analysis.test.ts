@@ -84,4 +84,11 @@ describe('conversation rules', () => {
     ]);
     expect(r.items.every((i) => i.arrival.after === 'previous')).toBe(true);
   });
+
+  it('keeps the contact a conversation already has, whoever writes first', () => {
+    let n = 0;
+    const r = importConversationText('Ana: Llego tarde\nMarta: Te espero', 2 * S, () => `i${++n}`, 'Marta');
+    expect(r.contact).toBe('Marta');
+    expect(r.items.map((i) => i.from)).toEqual(['actor', 'contact']);
+  });
 });

@@ -93,6 +93,67 @@ async function run(name) {
     assert.equal(await sceneId(page), scene1, 'undo goes back to the remaining scene');
     step('new scene with a copied flow, then undone');
 
+    // Duplicate, edit the copy, go back to the first scene: undo switches to the copy first.
+    await sceneMenu('Duplicar escena');
+    p = await project(page);
+    assert.equal(p.scenes.length, 2);
+    const copy = await sceneId(page);
+    assert.notEqual(copy, scene1);
+    await sceneMenu('Ajustes de la escena');
+    await inspector.getByLabel('Operador de red').fill('Copia');
+    await inspector.getByLabel('Operador de red').press('Tab');
+    await topbar.locator('.sim-scene-button').click();
+    await page.locator('.sim-scene-list').getByRole('button', { name: /^Escena 1\b/ }).first().click();
+    assert.equal(await sceneId(page), scene1);
+    await topbar.getByRole('button', { name: 'Deshacer' }).click();
+    assert.equal(await sceneId(page), copy, 'undo of a step in another scene goes there first');
+    p = await project(page);
+    assert.equal(p.scenes.find((s) => s.id === copy).fiction.carrier, 'Portadora');
+    step('duplicated scene; undo switches to the scene of the step');
+
+    // Rename and reorder; then the copy to the trash and back under another name.
+    await sceneMenu('Renombrar y reordenar…');
+    const arrange = page.getByRole('dialog', { name: 'Renombrar y reordenar' });
+    await arrange.getByLabel('Nombre de la escena 2').fill('Ensayo');
+    await arrange.getByLabel('Nombre de la escena 2').press('Alt+ArrowUp');
+    p = await project(page);
+    assert.deepEqual(p.scenes.map((s) => [s.id, s.name]), [[copy, 'Ensayo'], [scene1, 'Escena 1']]);
+    await arrange.getByLabel('Nombre de la escena 2').fill('Ensayo');
+    await arrange.getByRole('button', { name: 'Cerrar' }).click();
+    p = await project(page);
+    assert.deepEqual(p.scenes.map((s) => s.name), ['Ensayo', 'Ensayo'], 'the second name is free text, clash allowed');
+    await topbar.locator('.sim-scene-button').click();
+    await page.locator('.sim-scene-menu').getByRole('button', { name: /Eliminar escena/ }).click();
+    await page.locator('.sim-scene-menu').getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();
+    p = await project(page);
+    assert.deepEqual(p.scenes.map((s) => s.id), [scene1]);
+    assert.equal(await sceneId(page), scene1);
+    await openTrash();
+    await trashDialog.locator('[data-kind="scene"] input[type="checkbox"]').check();
+    await trashDialog.getByRole('button', { name: 'Restaurar' }).click();
+    const clash = trashDialog.getByRole('region', { name: 'Restaurar Ensayo' });
+    await clash.getByText('Restaurar como «Ensayo (2)»').waitFor();
+    await clash.getByText('Cambiar el nombre').click();
+    await clash.getByLabel('Nombre nuevo').fill('Ensayo B');
+    await trashDialog.locator('.sim-restore').getByRole('button', { name: 'Restaurar' }).click();
+    await page.waitForFunction(() => globalThis.simEditor.store.project.value.trash.length === 0);
+    p = await project(page);
+    assert.deepEqual(p.scenes.map((s) => [s.id, s.name]), [[scene1, 'Ensayo'], [copy, 'Ensayo B']]);
+    await trashDialog.getByRole('button', { name: 'Cerrar' }).click();
+    step('renamed and reordered; a scene trashed and restored with a new name');
+
+    // Changing the laptop's type asks first, with the rules it loses.
+    await page.evaluate(() => globalThis.simEditor.store.setDevice('dev-laptop'));
+    await page.evaluate(() => globalThis.simEditor.store.select({ kind: 'device' }));
+    await inspector.getByRole('group', { name: 'Tipo' }).getByText('Monitor', { exact: true }).click();
+    const ask = inspector.getByRole('alertdialog', { name: 'Tipo' });
+    const lost = await ask.locator('p').textContent();
+    // The laptop's click rule, once in each of the two scenes, has no place on a monitor.
+    assert.equal(lost, '2 reglas dejan de funcionar con este tipo');
+    await ask.getByRole('button', { name: 'Cancelar' }).click();
+    assert.equal((await project(page)).devices.find((d) => d.id === 'dev-laptop').type, 'pc');
+    step(`type change asks first (${lost})`);
+
     // Add a tablet from the top bar.
     await topbar.getByRole('button', { name: '+ Dispositivo', exact: true }).click();
     const addDevice = page.getByRole('dialog', { name: 'Añadir dispositivo' });
@@ -124,6 +185,24 @@ async function run(name) {
     p = await project(page);
     assert.equal(p.scenes[0].participants.length, 2);
     assert.deepEqual(p.trash.map((e) => e.kind), ['flow']);
+    // Back with "Añadir a esta escena…": then the trashed flow cannot come back over it; undo, and it can.
+    await sceneMenu('Añadir a esta escena…');
+    const addTo = page.getByRole('dialog', { name: /^Añadir a / });
+    assert.equal(await addTo.getByLabel('Dispositivo').inputValue(), tablet.id);
+    await addTo.getByRole('button', { name: 'Añadir', exact: true }).click();
+    assert.equal(await lastLabel(page), 'addToScene');
+    assert.equal((await project(page)).scenes[0].participants.length, 3);
+    await topbar.locator('.sim-scene-button').click();
+    assert.ok(await page.locator('.sim-scene-menu').getByRole('button', { name: 'Añadir a esta escena…' }).isDisabled(), 'nobody left out');
+    await page.keyboard.press('Escape');
+    await openTrash();
+    await trashDialog.locator('[data-kind="flow"] input[type="checkbox"]').check();
+    await trashDialog.getByRole('button', { name: 'Restaurar' }).click();
+    assert.equal(await page.evaluate(() => globalThis.simEditor.store.notice.value?.code), 'alreadyInScene');
+    assert.equal((await project(page)).trash.length, 1);
+    await trashDialog.getByRole('button', { name: 'Cerrar' }).click();
+    await topbar.getByRole('button', { name: 'Deshacer' }).click();
+    assert.equal((await project(page)).scenes[0].participants.length, 2);
     await openTrash();
     await trashDialog.getByRole('button', { name: 'Flujos' }).click();
     assert.equal(await trashDialog.locator('[data-entry]').count(), 1);

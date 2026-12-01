@@ -111,11 +111,9 @@ function SceneList({ ctx, onClose, onDialog }: { ctx: EditorContext; onClose: ()
       <button type="button" class="sim-menu-item" onClick={() => onDialog('device')}>
         {t.sc.addDevice}
       </button>
-      {outside.length > 0 && (
-        <button type="button" class="sim-menu-item" onClick={() => onDialog('addTo')}>
-          {t.sc.addToScene}
-        </button>
-      )}
+      <button type="button" class="sim-menu-item" disabled={outside.length === 0} title={outside.length === 0 ? t.sc.allInScene : undefined} onClick={() => onDialog('addTo')}>
+        {t.sc.addToScene}
+      </button>
       <hr />
       <button type="button" class="sim-menu-item" disabled={only} title={only ? t.sc.deleteLast : undefined} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
         <span>{t.sc.deleteScene}</span>

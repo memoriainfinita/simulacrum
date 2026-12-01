@@ -16,7 +16,7 @@ Orden de los bloques, confirmado por mykl el 2026-11-26. Las letras son tableros
 5. Base del editor y Mapa (A, AU, AL, M1)
 6. Datos (Q, P, M4): variables, mensajes y órdenes; biblioteca de medios con OPFS e importación (`96ac27e`)
 7. Reglas (AD, AU): selector de eventos y acciones, Inspector de la regla, reglas del dispositivo, conectar pantallas arrastrando o con dos toques (`ae1d052`)
-8. Editor de pantalla (G, H, AZ, BA, AN): Construir y Sobre imagen, marcadores y visibilidad, Conversación
+8. Editor de pantalla (G, H, AZ, BA, AN): Construir y Sobre imagen, marcadores y visibilidad, Conversación (`7125c86`)
 
 ## Por hacer
 

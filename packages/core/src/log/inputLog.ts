@@ -127,6 +127,34 @@ export function parseLog(text: string, chain: MigrationChain = projectChain): Pa
   return { status: 'ok', log: { header: header.output, inputs }, engineDiffers: header.output.engineVersion !== ENGINE_VERSION };
 }
 
+/**
+ * A log moved in central time, to replay it live on another timebase: the
+ * origin, each input's instant and the central instants inside it (clock
+ * commands, variable writes, messages) move by the same amount.
+ */
+export function shiftLog(log: InputLog, deltaUs: number): InputLog {
+  const inputs = log.inputs.map((input): EngineInput => {
+    const centralUs = input.centralUs + deltaUs;
+    switch (input.type) {
+      case 'clock':
+        return input.command.kind === 'reset' ? { ...input, centralUs } : { ...input, centralUs, command: { ...input.command, atCentralUs: input.command.atCentralUs + deltaUs } };
+      case 'variableOp':
+        return { ...input, centralUs, op: { ...input.op, atUs: input.op.atUs + deltaUs } };
+      case 'message':
+        return { ...input, centralUs, envelope: { ...input.envelope, sentAtUs: input.envelope.sentAtUs + deltaUs } };
+      default:
+        return { ...input, centralUs };
+    }
+  });
+  return { header: { ...log.header, origin: { ...log.header.origin, centralUs: log.header.origin.centralUs + deltaUs } }, inputs };
+}
+
+/** Central instant of the first Iniciar in the log: where the take's scene clock first ran. */
+export function firstStartUs(log: InputLog): number | null {
+  for (const input of log.inputs) if (input.type === 'clock' && input.command.kind === 'start') return input.command.atCentralUs;
+  return null;
+}
+
 /** Replays every input in order. */
 export function replay(ctx: EngineContext, initial: DeviceState, inputs: readonly EngineInput[]): { state: DeviceState; effects: Effect[] } {
   let state = initial;

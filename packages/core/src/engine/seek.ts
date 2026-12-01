@@ -10,6 +10,28 @@ import type { DeviceState, Effect } from './types.ts';
 import { presentation } from './view.ts';
 
 /**
+ * A state reached on the virtual timebase, moved onto a real one so a live
+ * runtime can carry on from it: what is kept in central time (the last
+ * instant processed, the origin, the variable writes) moves by the same
+ * amount, so their order stays; scene times do not change. Paused states only:
+ * the clock keeps its scene time and anchors at `centralUs`.
+ */
+export function rebaseState(state: DeviceState, centralUs: number): DeviceState {
+  if (state.clock.running) throw new Error('rebaseState needs a paused clock');
+  const delta = centralUs - state.centralUs;
+  const ops: DeviceState['vars']['ops'] = {};
+  for (const [id, list] of Object.entries(state.vars.ops)) ops[id] = list.map((op) => ({ ...op, atUs: op.atUs + delta }));
+  return {
+    ...state,
+    centralUs,
+    origin: { ...state.origin, centralUs: state.origin.centralUs + delta },
+    clock: { ...state.clock, anchorUs: centralUs },
+    pauseAtCentralUs: null,
+    vars: { ...state.vars, ops },
+  };
+}
+
+/**
  * The state at `targetSceneUs`, paused, and the effects that put the output
  * there (sounds and videos from their position), not the ones that led there.
  * Virtual timebase: central time equals scene time.

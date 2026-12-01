@@ -509,6 +509,58 @@ try {
     step(`phone ${sel}: opened from Más, a sheet, closed by touch`, edges);
   }
 
+  // Tiempo and Tomas by touch (block 10, board M2).
+  const rehearsal = () =>
+    page.evaluate(() => {
+      const r = globalThis.simEditor.ctx.rehearsal;
+      return { running: r.clock.value.running, nowUs: r.sceneNow() };
+    });
+  const navEl = page.locator('.sim-phone-nav');
+  await tap(await center(navEl.getByRole('button', { name: /^(Tiempo|Time)$/ })));
+  const tlBar = page.locator('.sim-tl-bar');
+  await tlBar.waitFor();
+  const barBox = await tlBar.boundingBox();
+  assert.ok(barBox.y < 140, `clock at the top: ${barBox.y}`);
+  await tap(await center(tlBar.getByRole('button', { name: /^(Iniciar|Start)$/ })));
+  await sleep(1500);
+  await tap(await center(tlBar.getByRole('button', { name: /^(Parar|Stop)$/ })));
+  let r = await rehearsal();
+  assert.ok(!r.running && r.nowUs > 1_000_000, `ran and paused: ${JSON.stringify(r)}`);
+  await tap(await center(page.locator('.sim-tl-clockbutton')));
+  await page.locator('.sim-tl-jump').waitFor();
+  await page.keyboard.type('00:25');
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  r = await rehearsal();
+  assert.ok(Math.abs(r.nowUs - 25_000_000) < 200_000, `jumped to 25 s: ${r.nowUs}`);
+  step('phone time: Iniciar, Parar, a tap on the clock to type an instant', r);
+  const chips = page.locator('.sim-tl-chips .sim-chip');
+  await tap(await center(chips.nth(1)));
+  assert.equal(await chips.nth(1).getAttribute('aria-pressed'), 'true');
+  await tap(await center(chips.nth(0)));
+  const cueEl = page.locator('.sim-tl-cue:not(.sim-tl-derived)').first();
+  const cueBox = await cueEl.boundingBox();
+  assert.ok(cueBox.height >= 44, `cue a finger high: ${cueBox.height}`);
+  await tap(await center(cueEl));
+  await page.locator('.sim-sheet').waitFor();
+  assert.equal(await page.evaluate(() => globalThis.simEditor.store.selection.value?.kind), 'rule');
+  await closeSheet();
+  step('phone time: lane chips; a cue opens its rule in the sheet', { cue: Math.round(cueBox.height) });
+  await tap(await center(more));
+  await tap(await center(page.locator('.sim-more').getByRole('menuitemradio', { name: /^(Tomas|Takes)$/ })));
+  const takesEl = page.locator('.sim-takes');
+  await takesEl.waitFor();
+  const takeRows = takesEl.locator('.sim-takes-row');
+  const takeCount = await takeRows.count();
+  const takeSteps = await doneSteps();
+  await tap(await center(takesEl.getByRole('button', { name: /^\+ (Toma|Take)$/ })));
+  assert.equal(await takeRows.count(), takeCount + 1);
+  assert.equal(await takeRows.last().getAttribute('aria-pressed'), 'true');
+  await tap(await center(page.locator('.sim-topbar').getByRole('button', { name: /^(Deshacer|Undo)$/ })));
+  assert.equal(await doneSteps(), takeSteps, 'the new take undone');
+  await tap(await center(takeRows.first()));
+  step('phone takes: from Más, + Toma by touch, undone', { takes: takeCount });
+
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });
   await page.waitForFunction(() => innerWidth === 1024 && document.querySelector('.dv-tab') !== null, null, { timeout: 10000 });

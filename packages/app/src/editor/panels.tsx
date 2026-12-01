@@ -8,19 +8,19 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Signal } from '@preact/signals';
 import type { Device, SystemPack } from '@simulacrum/core';
-import { ActorHost } from '../actor/host.ts';
+import type { ActorHost } from '../actor/host.ts';
 import { Stage } from '../actor/stage.tsx';
-import { browserClock } from '../ports/clock.ts';
 import type { MediaStore } from '../ports/mediaFiles.ts';
 import { MediaPanel } from './MediaPanel.tsx';
 import { VariablesPanel } from './VariablesPanel.tsx';
-import { noStorage } from '../ports/storage.ts';
-import { noTransport } from '../ports/transport.ts';
+import type { Rehearsal } from './rehearsal.ts';
 import { t } from '../i18n.ts';
 import type { Layouts, PanelId } from './layouts.ts';
 import { InspectorPanel } from './InspectorPanel.tsx';
 import { MapPanel } from './MapPanel.tsx';
 import { ScreenPanel } from './ScreenPanel.tsx';
+import { TimelinePanel } from './TimelinePanel.tsx';
+import { TakesPanel } from './TakesPanel.tsx';
 import type { EditorStore } from './store.ts';
 import { previewLayout, type Rect } from './previewGrid.ts';
 
@@ -44,6 +44,8 @@ export interface EditorContext {
   visible: Signal<ReadonlySet<PanelId>>;
   settings: Signal<EditorSettings>;
   startup: Signal<StartupNotice | null>;
+  /** The scene clock of the previews: Iniciar, Parar, Reiniciar, Saltar a, and the take they play. */
+  rehearsal: Rehearsal;
 }
 
 export const panelName = (id: PanelId): string => t.panels[id];
@@ -84,6 +86,8 @@ function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'inspector') return <InspectorPanel ctx={ctx} />;
   if (id === 'media') return <MediaPanel ctx={ctx} />;
   if (id === 'variables') return <VariablesPanel ctx={ctx} />;
+  if (id === 'timeline') return <TimelinePanel ctx={ctx} />;
+  if (id === 'takes') return <TakesPanel ctx={ctx} />;
   return (
     <div class="sim-placeholder" aria-label={panelName(id)}>
       {panelName(id)}
@@ -153,47 +157,12 @@ interface TileProps {
 }
 
 function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProps) {
-  const [host, setHost] = useState<ActorHost | null>(null);
-  const fps = ctx.settings.value.previewFps;
-  // A while after each change to what the device shows, the preview starts again with it.
-  const version = ctx.store.previewVersion.value;
+  // The rehearsal owns the device's preview: it starts, stops and jumps them all together.
+  const host = ctx.rehearsal.hosts.value.get(device.id) ?? null;
   useEffect(() => {
-    const project = ctx.store.project.peek();
-    const scene = ctx.store.scene.peek();
-    let started: ActorHost | null = null;
-    let gone = false;
-    // A preview of its own: no snapshot, no log and no messages, so the real device and the operator never see it.
-    void ActorHost.start({
-      project,
-      sceneId: scene.id,
-      deviceId: device.id,
-      takeId: scene.takes[0]?.id ?? null,
-      autoStart: true,
-      mode: 'preview',
-      clock: browserClock,
-      transport: noTransport,
-      storage: noStorage,
-      files: ctx.files,
-      fps,
-    }).then((h) => {
-      h.sounds.muted = true;
-      if (gone) {
-        h.stop();
-        return;
-      }
-      started = h;
-      previews.set(device.id, h);
-      setHost(h);
-    });
-    return () => {
-      gone = true;
-      if (started) {
-        started.stop();
-        if (previews.get(device.id) === started) previews.delete(device.id);
-      }
-    };
-  }, [device.id, fps, version]);
-  useEffect(() => host?.setDrawing(active), [host, active]);
+    host?.setDrawing(active);
+    return () => host?.setDrawing(false);
+  }, [host, active]);
   return (
     <figure class="sim-preview" data-preview={device.id} data-enlarged={enlarged || undefined} style={{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }}>
       <figcaption>

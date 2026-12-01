@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The editor's rehearsal (boards J and M2): one scene clock for every preview
+// of the scene, started, stopped, restarted and moved to an instant together.
+// The editor plays the central: the previews get the clock commands and each
+// other's messages and variables through a bus in this page, as devices on set
+// get them through the network. A preview starts either at an instant (a jump,
+// paused there) or as a new attempt at the take from 00:00, recorded in an
+// input log marked as made in the editor (the log's mode is 'preview'). A
+// recorded attempt plays back in the previews from its logs, input by input
+// at its instant, with no bus: what the devices sent each other is in the
+// logs already.
+import { batch, effect, signal, type ReadonlySignal } from '@preact/signals';
+import {
+  createContext,
+  createDeviceState,
+  firstStartUs,
+  initialState,
+  nextRun,
+  parseLog,
+  pauseClock,
+  rebaseState,
+  sceneTimeAt,
+  seekScene,
+  shiftLog,
+  startClock,
+  stoppedClock,
+  type Clock,
+  type DeviceState,
+  type InputLog,
+  type Project,
+  type SceneClock,
+  type Transport,
+  type Wire,
+} from '@simulacrum/core';
+import { ActorHost } from '../actor/host.ts';
+import type { MediaFiles } from '../ports/mediaFiles.ts';
+import { listLogs, logStorage, noStorage, readStoredLog } from '../ports/storage.ts';
+import { noTransport } from '../ports/transport.ts';
+import type { EditorStore } from './store.ts';
+
+/** Messages between the previews of this page, as the central would carry them. */
+export class LocalBus {
+  private readonly handlers = new Map<string, (m: Wire) => void>();
+
+  /** The transport of one device: what it sends reaches every other device. */
+  port(deviceId: string): Transport {
+    return {
+      send: (m) => this.deliver(m, deviceId),
+      onReceive: (handler) => {
+        this.handlers.set(deviceId, handler);
+        return () => {
+          if (this.handlers.get(deviceId) === handler) this.handlers.delete(deviceId);
+        };
+      },
+    };
+  }
+
+  /** From the editor (the clock commands): to every device. */
+  broadcast(m: Wire): void {
+    this.deliver(m, null);
+  }
+
+  private deliver(m: Wire, from: string | null): void {
+    // To the devices there when it is sent, after the step that sent it, as it would arrive over the network.
+    const to = [...this.handlers].filter(([id]) => id !== from).map(([, handler]) => handler);
+    queueMicrotask(() => {
+      for (const handler of to) handler(m);
+    });
+  }
+}
+
+export interface RehearsalOptions {
+  store: EditorStore;
+  files: MediaFiles;
+  fps: ReadonlySignal<number>;
+  clock: Clock;
+}
+
+/** The attempt being recorded: from 00:00 of the take until a jump, an edit or a restart. */
+export interface Attempt {
+  takeId: string;
+  run: number;
+}
+
+export class Rehearsal {
+  /** The running preview of each device of the scene. */
+  readonly hosts = signal<ReadonlyMap<string, ActorHost>>(new Map());
+  /** The editor's copy of the scene clock, on the previews' central time. */
+  readonly clock = signal<SceneClock>(stoppedClock());
+  /** Active take of each scene: the one the clock plays and Reiniciar starts again. */
+  readonly activeTakes = signal<Readonly<Record<string, string | null>>>({});
+  readonly attempt = signal<Attempt | null>(null);
+  /** Each recorded attempt that ends raises it: the take's list reads the logs again. */
+  readonly recorded = signal(0);
+  /** The recorded attempt playing back in the previews. */
+  readonly replaying = signal<Attempt | null>(null);
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly bus = new LocalBus();
+  /** At 00:00 since the last restart or jump there: Iniciar begins a new attempt. */
+  private pristine = true;
+  private generation = 0;
+  private sceneId: string;
+
+  constructor(private readonly options: RehearsalOptions) {
+    this.sceneId = options.store.scene.peek().id;
+    // After an edit, the previews go on from the same instant with the flow as it is now.
+    let version = options.store.previewVersion.peek();
+    let fps = options.fps.peek();
+    effect(() => {
+      const v = options.store.previewVersion.value;
+      const scene = options.store.scene.value;
+      const f = options.fps.value;
+      if (scene.id !== this.sceneId) {
+        this.sceneId = scene.id;
+        version = v;
+        this.restart();
+        return;
+      }
+      if (v === version && f === fps) return;
+      version = v;
+      fps = f;
+      this.jump(this.sceneNow(), this.clock.peek().running);
+    });
+    this.restart();
+  }
+
+  /** The take the scene plays: the one chosen, while it exists; else the first; null without takes. */
+  takeId(project: Project = this.options.store.project.peek(), sceneId: string = this.sceneId): string | null {
+    const scene = project.scenes.find((s) => s.id === sceneId);
+    if (!scene) return null;
+    const chosen = this.activeTakes.peek()[sceneId];
+    if (chosen && scene.takes.some((t) => t.id === chosen)) return chosen;
+    return scene.takes[0]?.id ?? null;
+  }
+
+  /** Scene time now, as the previews have it. */
+  sceneNow(): number {
+    return Math.max(0, sceneTimeAt(this.clock.peek(), this.options.clock.monotonic()));
+  }
+
+  setTake(takeId: string): void {
+    this.activeTakes.value = { ...this.activeTakes.peek(), [this.sceneId]: takeId };
+    this.restart();
+  }
+
+  /** Iniciar. From 00:00 after a restart it begins a new attempt, recorded when the scene says so. */
+  async start(): Promise<void> {
+    if (this.clock.peek().running) return;
+    const project = this.options.store.project.peek();
+    const scene = project.scenes.find((s) => s.id === this.sceneId);
+    const takeId = this.takeId(project);
+    if (this.pristine && scene && takeId !== null && scene.recordInputs) {
+      const runs = await listLogs(project.id, takeId).catch(() => []);
+      const run = nextRun(runs.map((l) => l.run));
+      const now = this.options.clock.monotonic();
+      const states: Record<string, DeviceState> = {};
+      for (const p of scene.participants) {
+        states[p.deviceId] = createDeviceState(createContext(project, scene.id, p.deviceId), { centralUs: now, takeId, autoStart: false, mode: 'preview', run });
+      }
+      await this.build(project, states, { attempt: { takeId, run } });
+    }
+    this.pristine = false;
+    const at = this.options.clock.monotonic();
+    const preRoll = scene?.slate.enabled ? scene.slate.durationUs : 0;
+    this.clock.value = startClock(this.clock.peek(), at, preRoll);
+    this.bus.broadcast({ type: 'clock', command: { kind: 'start', atCentralUs: at } });
+  }
+
+  /** Parar: every preview pauses at the same instant; Iniciar goes on from there. Playing back, it stays where it is. */
+  pause(): void {
+    if (!this.clock.peek().running) return;
+    if (this.replaying.peek()) {
+      this.jump(this.sceneNow());
+      return;
+    }
+    const at = this.options.clock.monotonic();
+    this.clock.value = pauseClock(this.clock.peek(), at);
+    this.bus.broadcast({ type: 'clock', command: { kind: 'pause', atCentralUs: at } });
+  }
+
+  /** Reiniciar: back to 00:00 of the take, paused, showing where it starts. */
+  restart(): void {
+    this.pristine = true;
+    this.jump(0, false, true);
+  }
+
+  /**
+   * Saltar a: every preview at that instant, by the time signals alone (the
+   * actor's inputs are not replayed). A recorded attempt ends here.
+   */
+  jump(sceneUs: number, play = false, keepPristine = false): void {
+    if (!keepPristine) this.pristine = false;
+    const project = this.options.store.project.peek();
+    const scene = project.scenes.find((s) => s.id === this.sceneId);
+    if (!scene) return;
+    const target = Math.max(0, Math.round(sceneUs));
+    const now = this.options.clock.monotonic();
+    const seeked = seekScene(project, scene.id, this.takeId(project), target);
+    const states: Record<string, DeviceState> = {};
+    for (const [id, r] of Object.entries(seeked)) states[id] = rebaseState(r.state, now);
+    this.clock.value = { running: false, baseUs: target, anchorUs: now };
+    void this.build(project, states, { attempt: null }).then((built) => {
+      if (!built || !play) return;
+      const at = this.options.clock.monotonic();
+      this.clock.value = startClock(this.clock.peek(), at, 0);
+      this.bus.broadcast({ type: 'clock', command: { kind: 'start', atCentralUs: at } });
+    });
+  }
+
+  /**
+   * "Reproducir la toma": the attempt's logs, one per device, play back in the
+   * previews from 00:00 of the take, each input at its instant. Devices
+   * without a log in it start the take and follow their flow. False when the
+   * logs cannot be read.
+   */
+  async replay(takeId: string, run: number): Promise<boolean> {
+    const project = this.options.store.project.peek();
+    const scene = project.scenes.find((s) => s.id === this.sceneId);
+    if (!scene) return false;
+    const logs = new Map<string, InputLog>();
+    for (const p of scene.participants) {
+      const text = await readStoredLog(project.id, takeId, run, p.deviceId).catch(() => null);
+      if (text === null) continue;
+      const parsed = parseLog(text);
+      if (parsed.status === 'ok') logs.set(p.deviceId, parsed.log);
+    }
+    const starts = [...logs.values()].map(firstStartUs).filter((x): x is number => x !== null);
+    if (starts.length === 0) return false;
+    // The first Iniciar of the attempt lands a moment from now, so every preview is there before it.
+    const delta = this.options.clock.monotonic() + 300_000 - Math.min(...starts);
+    const states: Record<string, DeviceState> = {};
+    const shifted = new Map<string, InputLog>();
+    for (const p of scene.participants) {
+      const ctx = createContext(project, scene.id, p.deviceId);
+      const log = logs.get(p.deviceId);
+      if (log) {
+        const moved = shiftLog(log, delta);
+        shifted.set(p.deviceId, moved);
+        states[p.deviceId] = initialState(ctx, moved.header);
+      } else {
+        states[p.deviceId] = createDeviceState(ctx, { centralUs: this.options.clock.monotonic(), takeId, autoStart: false, mode: 'preview', run });
+      }
+    }
+    this.pristine = false;
+    this.clock.value = stoppedClock();
+    const built = await this.build(project, states, { attempt: null, replay: { takeId, run } });
+    if (!built) return false;
+    const hosts = this.hosts.peek();
+    const lead = [...shifted.keys()][0];
+    for (const [deviceId, log] of shifted) {
+      const host = hosts.get(deviceId);
+      if (!host) continue;
+      for (const input of log.inputs) {
+        const timer = setTimeout(
+          () => {
+            this.timers.delete(timer);
+            host.inject(input);
+            if (input.type === 'clock' && deviceId === lead) this.clock.value = host.state.clock;
+          },
+          Math.max(0, (input.centralUs - this.options.clock.monotonic()) / 1000),
+        );
+        this.timers.add(timer);
+      }
+    }
+    // A device without a log still starts with the others.
+    const first = Math.min(...starts) + delta;
+    for (const [deviceId, host] of hosts) {
+      if (shifted.has(deviceId)) continue;
+      const timer = setTimeout(() => host.inject({ type: 'clock', command: { kind: 'start', atCentralUs: first }, centralUs: first }), Math.max(0, (first - this.options.clock.monotonic()) / 1000));
+      this.timers.add(timer);
+    }
+    return true;
+  }
+
+  /** Replaces the previews; false when a later call replaced them first. */
+  private async build(project: Project, states: Record<string, DeviceState>, how: { attempt: Attempt | null; replay?: Attempt }): Promise<boolean> {
+    const { attempt } = how;
+    const generation = ++this.generation;
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    const old = this.hosts.peek();
+    const wasRecording = this.attempt.peek() !== null;
+    const created = await Promise.all(
+      Object.entries(states).map(([deviceId, state]) =>
+        ActorHost.start({
+          project,
+          sceneId: state.sceneId,
+          deviceId,
+          takeId: state.takeId,
+          autoStart: false,
+          mode: 'preview',
+          clock: this.options.clock,
+          transport: how.replay ? noTransport : this.bus.port(deviceId),
+          storage: attempt ? logStorage : noStorage,
+          noSnapshot: true,
+          files: this.options.files,
+          fps: this.options.fps.peek(),
+          state,
+        }).then((h) => {
+          h.sounds.muted = true;
+          // Drawn only while its tile is on screen.
+          h.setDrawing(false);
+          return [deviceId, h] as const;
+        }),
+      ),
+    );
+    if (generation !== this.generation) {
+      for (const [, h] of created) void h.stop();
+      return false;
+    }
+    batch(() => {
+      this.hosts.value = new Map(created);
+      this.attempt.value = attempt;
+      this.replaying.value = how.replay ?? null;
+    });
+    // The old previews write what their log still holds, then the takes list reads it.
+    const flushed = Promise.all([...old.values()].map((h) => h.stop()));
+    if (wasRecording) void flushed.then(() => this.recorded.value++);
+    return true;
+  }
+
+  /** Writes what the recording previews still hold (leaving the page). */
+  flush(): Promise<unknown> {
+    return Promise.all([...this.hosts.peek().values()].map((h) => h.save()));
+  }
+
+  /** Stops every preview (leaving the editor). */
+  dispose(): Promise<unknown> {
+    this.generation++;
+    return Promise.all([...this.hosts.peek().values()].map((h) => h.stop()));
+  }
+}

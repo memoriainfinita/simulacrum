@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
+Siguiente paso: probar el bloque 10 en el Xiaomi (`e2e/editor.phone.mjs`, pasos de Tiempo y Tomas ya escritos) y que mykl decida las decisiones de la implementación de `docs/captura-2026-12-01-c.md`; después, diseñar el bloque 11 de `docs/plan.md` (Proyecto e inicio).
 
 ## Project
 
@@ -95,6 +95,14 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Inestable en el PC, sin relación con el bloque: en Chrome, `e2e/data.e2e.mjs` a veces no abre `grabacion.webm` al importar (2 de 4 pasadas el 2026-12-01)
   - Arreglos que salieron al probar: campos numéricos y selectores sin estilo, filtros de la papelera en columna, nombre de escena nueva con cero delante, barra superior del móvil sin sitio (las pestañas de dispositivo medían 0 px desde antes), y en el móvil tocar un elemento ya seleccionado no abría su hoja
   - Lienzo actualizado: AM, AH, AT y BC (versión 113)
+- Tiempo y tomas (bloque 10, 2026-12-01, diseño aprobado por mykl ese día, registrando desde las vistas previas del editor con la marca "Editor"; todo en `docs/captura-2026-12-01-c.md`):
+  - Formato 4 (`format/v4.ts`): `scene.recordInputs` (activado por la migración) y tomas en la papelera. Núcleo: `captureInitial`, `nextRun`, `rebaseState`, `shiftLog`, `firstStartUs`, `DeviceRuntime.inject`
+  - Reloj de ensayo (`editor/rehearsal.ts`): el editor hace de central para todas las vistas previas, con un bus local entre ellas. Paradas en 00:00 hasta Iniciar; Iniciar desde 00:00 abre un intento nuevo de la toma activa, registrado en OPFS (`projects/<id>/logs/<toma>.<intento>.<dispositivo>.jsonl`, cabecera con modo `preview`) si la escena registra; Saltar a reconstruye las vistas con `seekScene` sin registrar; Reiniciar salta a 00:00; tras una edición siguen desde el mismo instante. Una vista previa oculta sigue en marcha sin dibujar
+  - Panel Línea de tiempo (`editor/TimelinePanel.tsx`, `timelineModel.ts`): reloj con duración y hora de la ficción, Iniciar, Parar, Reiniciar, toma activa, Saltar a, "+ Señal" y Ajustar; una pista por dispositivo y otra de variables; señales de tiempo de escena (reglas del dispositivo) que se arrastran en un paso, se mueven con flechas y abren su regla; las de tiempo en pantalla, de solo lectura; zoom con Ctrl+rueda y dos dedos; regla como deslizador. Estrecho (menos de 560 px): chips de pista y el reloj como botón que abre el campo del instante
+  - Panel Tomas (`editor/TakesPanel.tsx`): lista, "+ Toma", nombre, duración prevista, estado inicial por dispositivo y variable, "Usar el estado actual", Duplicar, Eliminar (a la papelera; vaciarla borra sus registros), "Registrar lo que hace el actor", intentos numerados con marca Editor o Dispositivo, aviso de flujo cambiado, Reproducir (se para donde se paró el intento) y Descargar por dispositivo. En el móvil, en Más
+  - Pruebas: Vitest 192 en el núcleo y 83 en la app; `e2e/timeline.e2e.mjs` nuevo en Chrome y Firefox, y `editor.e2e.mjs` ajustado a las vistas previas que siguen en marcha ocultas. `pnpm --dir packages/app e2e` corre los siete, todos en verde. Build: módulo del editor 969 KB (233 KB gzip)
+  - Sin probar en el Xiaomi: el teléfono no estaba conectado. Los pasos de Tiempo y Tomas en `e2e/editor.phone.mjs` están escritos sin ejecutar
+  - Lienzo actualizado: J, AE y M2 (versión 115)
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva
@@ -104,7 +112,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
-- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día. Desde el 2026-11-25 el lienzo tiene dos páginas, Diseño y Archivo (M1 a M6 pasaron a Diseño); versión 113
+- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día. Desde el 2026-11-25 el lienzo tiene dos páginas, Diseño y Archivo (M1 a M6 pasaron a Diseño); versión 115
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
 - Tipos de dispositivo: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor (salida sin interacción); PC añadido el 2026-11-25
 - Dock: dockview-core 8.9.0 exacta con capa propia (8.6.1 hasta el 2026-11-26; mykl aprobó subir ese día). dockview-core es MIT; la navegación espacial y el acoplado por teclado son de pago (dockview-enterprise) y no se usan: el teclado lo hace la capa propia. Alternativas revisadas el 2026-11-26 sin nada mejor (detalle en `docs/captura-2026-11-26.md`)
@@ -132,7 +140,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] La PWA instalada en el Xiaomi apunta a `localhost:5181` (solo funciona con el cable y `adb reverse`); desinstalarla cuando ya no sirva. Desde el 2026-11-26 sin service worker: lo quita `e2e/editor.phone.mjs`, y la app lo vuelve a registrar al abrirla. Su icono abre la app sin `?mute`: con el cable puesto suena el tono del ejemplo
 - [ ] Probar el modo actor en Firefox de Android y con el dedo de verdad (la prueba del 2026-11-26 fue con toques de adb)
 
-- [ ] Lienzo: actualizar AE (varios intentos por toma, numerados) y el operador E y R (aviso de duración pasada) antes de construir esas pantallas (decidido el 2026-11-26)
+- [ ] Lienzo: actualizar el operador E y R (aviso de duración pasada) antes de construir esas pantallas (decidido el 2026-11-26; AE quedó al día en el bloque 10)
+- [ ] Probar el bloque 10 en el Xiaomi con `e2e/editor.phone.mjs` (Tiempo y Tomas por toque) y limpiar después el Chrome del móvil
 - [ ] Limpiar en el Chrome del móvil lo que dejaron las pruebas del 2026-11-04 (service worker de `localhost:5180/pwa/` y pestañas de prueba, 22 en total entonces; el 2026-11-26 quedó al menos una pestaña más de `localhost:5181`); comprobar antes qué sigue ahí
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
 - [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor

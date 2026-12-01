@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Project trash (board BC). What is deleted whole goes here: scenes, screens,
-// devices (with their flow in every scene), media and system packs. Deleting
+// devices (with their flow in every scene), media, system packs and takes
+// (with their input logs, which the host keeps by take id). Deleting
 // is a history step, so undo puts it back in place. Restoring says first what
 // else it needs from the trash and which names clash; deleting for good is
 // not a history step and cuts the history (cutForPurge).
-import type { Device, Media, Participant, Project, Scene, Screen } from '../model/schema.ts';
+import type { Device, Media, Participant, Project, Scene, Screen, Take } from '../model/schema.ts';
 import { notice } from '../notice.ts';
 import type { IdSource } from '../ports.ts';
 import type { EditResult } from './history.ts';
@@ -13,8 +14,8 @@ import { done, invalid, renewIds } from './ops.ts';
 import { locate, type Ref } from './refs.ts';
 import { Tx, type Path } from './tx.ts';
 
-export type TrashKind = 'scene' | 'screen' | 'device' | 'media' | 'system' | 'flow';
-export type TrashRef = Extract<Ref, { kind: TrashKind }>;
+export type TrashKind = 'scene' | 'screen' | 'device' | 'media' | 'system' | 'flow' | 'take';
+export type TrashRef = Extract<Ref, { kind: TrashKind }> | { kind: 'take'; sceneId: string; id: string };
 
 /** A device's flow taken out of one scene ("Quitar de esta escena"); the device stays in the project. */
 export interface TrashedFlow {
@@ -81,6 +82,7 @@ export function moveToTrash(project: Project, ref: TrashRef, entryId: string, de
     origin.sceneId = ref.sceneId;
     origin.deviceId = ref.deviceId;
   }
+  if (ref.kind === 'take') origin.sceneId = ref.sceneId;
   if (ref.kind === 'device') {
     const participants: TrashedDevice['participants'] = [];
     project.scenes.forEach((scene, s) => {
@@ -108,6 +110,8 @@ function idOfRef(ref: TrashRef): string {
       return ref.systemId;
     case 'screen':
       return ref.screenId;
+    case 'take':
+      return ref.id;
   }
 }
 
@@ -168,6 +172,12 @@ export function planRestore(project: Project, entryIds: readonly string[]): Rest
         const deviceEntry = byItemId('device', deviceId!);
         if (deviceEntry) requires.add(deviceEntry.id);
       }
+    } else if (entry.kind === 'take') {
+      const sceneId = entry.origin.sceneId!;
+      const scene = project.scenes.find((s) => s.id === sceneId);
+      const sceneEntry = scene ? undefined : byItemId('scene', sceneId);
+      if (sceneEntry) requires.add(sceneEntry.id);
+      siblings = (scene ?? (sceneEntry?.item as Scene | undefined))?.takes.map((t) => t.name) ?? [];
     } else if (entry.kind === 'scene') {
       siblings = project.scenes.map((s) => s.name);
       // A participant needs its device: without it the scene does not run on that device.
@@ -195,7 +205,7 @@ export interface RestoreChoice {
   target?: { sceneId: string; deviceId: string };
 }
 
-const ORDER: readonly TrashKind[] = ['system', 'media', 'device', 'scene', 'flow', 'screen'];
+const ORDER: readonly TrashKind[] = ['system', 'media', 'device', 'scene', 'flow', 'screen', 'take'];
 
 /** Restores the chosen entries in one history step. Packs and media go first, screens last. */
 export function restore(project: Project, choices: readonly RestoreChoice[], ids: IdSource): EditResult {
@@ -271,6 +281,18 @@ export function restore(project: Project, choices: readonly RestoreChoice[], ids
         names.push(screen.name);
         break;
       }
+      case 'take': {
+        const sceneId = e.origin.sceneId!;
+        const target = takesPath(tx.value, sceneId);
+        if (!target) return { status: 'refused', notice: notice('notFound', { kind: 'scene', id: sceneId }) };
+        const takes = tx.get<Take[]>(target);
+        const take = e.item as Take;
+        if (takes.some((t) => t.id === take.id)) return { status: 'refused', notice: notice('duplicateId', { kind: 'take', id: take.id }) };
+        const item = named(take, choice, takes.map((t) => t.name));
+        tx.push(target, item);
+        names.push(item.name);
+        break;
+      }
     }
     const index = tx.get<TrashEntry[]>(['trash']).findIndex((x) => x.id === e.id);
     tx.remove(['trash'], index);
@@ -294,6 +316,21 @@ function participantsPath(project: Project, sceneId: string): Path | null {
   return t >= 0 ? ['trash', t, 'item', 'participants'] : null;
 }
 
+/** Where the takes of a scene are: in the project, or inside its trash entry. */
+function takesPath(project: Project, sceneId: string): Path | null {
+  const s = project.scenes.findIndex((x) => x.id === sceneId);
+  if (s >= 0) return ['scenes', s, 'takes'];
+  const t = project.trash.findIndex((e) => e.kind === 'scene' && (e.item as Scene).id === sceneId);
+  return t >= 0 ? ['trash', t, 'item', 'takes'] : null;
+}
+
+/** Takes whose input logs an entry holds: the host keeps logs by take id and deletes them on purge. */
+export function takeIdsOf(entry: TrashEntry): string[] {
+  if (entry.kind === 'take') return [(entry.item as Take).id];
+  if (entry.kind === 'scene') return (entry.item as Scene).takes.map((t) => t.id);
+  return [];
+}
+
 /** Files inside the archive that an entry holds: media, the pack folder, a scene's take logs. */
 export function filesOf(entry: TrashEntry): string[] {
   switch (entry.kind) {
@@ -303,6 +340,8 @@ export function filesOf(entry: TrashEntry): string[] {
       return [(entry.item as SystemRef).path];
     case 'scene':
       return (entry.item as Scene).takes.flatMap((t) => t.recordings.map((r) => r.file));
+    case 'take':
+      return (entry.item as Take).recordings.map((r) => r.file);
     default:
       return [];
   }

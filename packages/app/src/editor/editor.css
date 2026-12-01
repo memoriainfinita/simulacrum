@@ -2415,3 +2415,365 @@ button.sim-place:hover {
 .sim-more .sim-more-trash {
   justify-content: space-between;
 }
+
+/* Línea de tiempo (boards J and M2): the clock on top, then a lane per device and the variables. */
+.sim-timeline {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.sim-tl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+}
+.sim-tl-clock {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.sim-tl-clock > .sim-mono:first-child {
+  font-size: 15px;
+}
+.sim-tl-over > .sim-mono:first-child {
+  color: #e8a84a;
+}
+.sim-tl-dim {
+  color: var(--sim-muted);
+}
+.sim-tl-clockbutton {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: inherit;
+  min-height: 44px;
+  text-align: left;
+}
+.sim-tl-clockbutton:hover,
+.sim-tl-clockbutton:focus-visible {
+  border-color: var(--sim-line);
+}
+.sim-tl-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.sim-tl-take {
+  max-width: 180px;
+}
+.sim-tl-jumplabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sim-muted);
+}
+.sim-tl-jump {
+  width: 84px;
+}
+.sim-tl-rec {
+  font-size: 12px;
+  color: #f2a6a6;
+}
+.sim-tl-rec::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+  margin-right: 6px;
+}
+.sim-tl-chips {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sim-tl-chips .sim-chip {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.sim-tl-chips .sim-chip[aria-pressed='true'] {
+  border-color: var(--sim-accent);
+  color: var(--sim-text);
+}
+.sim-tl-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+.sim-tl-grid {
+  position: relative;
+  min-width: 100%;
+}
+.sim-tl-lane {
+  display: flex;
+  height: 72px;
+  border-bottom: 1px solid var(--sim-line);
+}
+.sim-tl-rulerlane {
+  height: 28px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--sim-bg);
+}
+.sim-tl-name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  width: 140px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--sim-surface);
+  border-right: 1px solid var(--sim-line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-tl-track,
+.sim-tl-ruler {
+  position: relative;
+  flex: 1 1 auto;
+}
+.sim-tl-ruler {
+  cursor: pointer;
+  touch-action: none;
+  font-size: 10px;
+  color: var(--sim-muted);
+}
+.sim-tl-ruler:focus-visible {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: -2px;
+}
+.sim-tl-tick {
+  position: absolute;
+  top: 8px;
+  padding-left: 3px;
+  border-left: 1px solid var(--sim-line);
+  white-space: nowrap;
+}
+.sim-tl-ghost {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--sim-muted);
+}
+.sim-tl-block {
+  position: absolute;
+  top: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #232834;
+  border: 1px solid #333a49;
+  color: #c0c7d4;
+}
+.sim-tl-overlay {
+  top: 20px;
+  height: 22px;
+  background: #2c2540;
+  border-color: #4a3d6b;
+}
+.sim-tl-open {
+  border-right: 1px dashed #6b7385;
+  background: repeating-linear-gradient(135deg, #232834 0 6px, #1d212b 6px 12px);
+}
+.sim-tl-sound {
+  position: absolute;
+  top: 58px;
+  height: 3px;
+  border-radius: 2px;
+  background: #d3b6f7;
+}
+.sim-tl-cue {
+  position: absolute;
+  top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-11px);
+  min-height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #c0c7d4;
+  font: 10px ui-monospace, 'Cascadia Mono', monospace;
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+.sim-tl-cue i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: #6c9be0;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  flex: none;
+}
+.sim-tl-cue:focus-visible {
+  outline: 2px solid var(--sim-accent);
+}
+.sim-tl-selected i {
+  background: var(--sim-accent);
+}
+.sim-tl-selected {
+  color: var(--sim-text);
+}
+.sim-tl-derived {
+  cursor: default;
+  pointer-events: auto;
+}
+.sim-tl-derived i {
+  background: none;
+  border: 1.5px solid #6c9be0;
+  box-sizing: border-box;
+}
+.sim-tl-vars .sim-tl-track {
+  overflow: visible;
+}
+.sim-tl-var {
+  position: absolute;
+  top: 24px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #1d2a3a;
+  border: 1px solid #2f4560;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sim-tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--sim-accent);
+  pointer-events: none;
+  z-index: 2;
+}
+.sim-tl-note {
+  padding: 6px 12px;
+}
+@media (pointer: coarse) {
+  .sim-tl-cue {
+    min-height: 44px;
+    top: -8px;
+    min-width: 44px;
+    justify-content: flex-start;
+  }
+}
+
+/* Tomas (board AE) */
+.sim-takes-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+.sim-takes-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  background: none;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  color: var(--sim-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sim-takes-row:hover {
+  background: var(--sim-raised);
+}
+.sim-takes-row[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--sim-accent) 16%, transparent);
+  border-inline-start-color: var(--sim-accent);
+}
+.sim-takes-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sim-take-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px;
+}
+.sim-take-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 12px;
+}
+.sim-take-sub {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sim-muted);
+}
+.sim-take-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sim-take-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-attempts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-attempt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+}
+.sim-attempt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-attempt-head > :last-child {
+  margin-inline-start: auto;
+}
+.sim-attempt-facts {
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .sim-takes-row {
+    min-height: 44px;
+  }
+}

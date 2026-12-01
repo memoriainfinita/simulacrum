@@ -78,6 +78,11 @@ export class DeviceRuntime {
     return this.run({ ...body, centralUs: this.stamp() } as EngineInput);
   }
 
+  /** An input with its own instant (replaying a log): taken no earlier than what was already processed. */
+  inject(input: EngineInput): Effect[] {
+    return this.run({ ...input, centralUs: Math.max(input.centralUs, this.current.centralUs) } as EngineInput);
+  }
+
   /** Called by the host when nextWakeMonotonic() is due. */
   wake(): Effect[] {
     return this.run({ type: 'advance', centralUs: this.stamp() });

@@ -414,6 +414,8 @@ export const SceneSchema = v.strictObject({
   messages: v.array(MessageDefSchema),
   commands: v.array(CommandDefSchema),
   takes: v.array(TakeSchema),
+  /** The devices record what the actor does, one input log per attempt at a take (board AE). */
+  recordInputs: v.boolean(),
   slate: SlateSchema,
 });
 export type Scene = v.InferOutput<typeof SceneSchema>;
@@ -421,7 +423,7 @@ export type Scene = v.InferOutput<typeof SceneSchema>;
 export const TrashEntrySchema = v.strictObject({
   id: IdSchema,
   /** A flow is a device's participant taken out of one scene, the device staying in the project. */
-  kind: v.picklist(['scene', 'screen', 'device', 'media', 'system', 'flow']),
+  kind: v.picklist(['scene', 'screen', 'device', 'media', 'system', 'flow', 'take']),
   deletedAt: v.string(),
   origin: v.strictObject({ sceneId: v.exactOptional(IdSchema), deviceId: v.exactOptional(IdSchema) }),
   item: v.unknown(),

@@ -4,14 +4,15 @@
 // and screens whose device is gone), delete for good and empty. Deleting for
 // good removes the files too and cuts the history: it cannot be undone.
 import { useState } from 'preact/hooks';
-import { planRestore, restore, type Media, type Participant, type Project, type RestorePlan, type Scene, type TrashedDevice, type TrashedFlow, type TrashEntry, type TrashKind } from '@simulacrum/core';
+import { planRestore, restore, takeIdsOf, type Media, type Participant, type Project, type RestorePlan, type Scene, type TrashedDevice, type TrashedFlow, type TrashEntry, type TrashKind } from '@simulacrum/core';
 import { t } from '../i18n.ts';
+import { removeLogs } from '../ports/storage.ts';
 import { formatBytes } from './dataModel.ts';
 import type { EditorContext } from './panels.tsx';
 import { Modal } from './popover.tsx';
 
 type Filter = 'all' | TrashKind;
-const FILTERS: Filter[] = ['all', 'scene', 'screen', 'device', 'flow', 'media', 'system'];
+const FILTERS: Filter[] = ['all', 'scene', 'screen', 'device', 'flow', 'take', 'media', 'system'];
 
 const bytesOf = (e: TrashEntry): number => (e.kind === 'media' ? ((e.item as Media).bytes ?? 0) : 0);
 
@@ -51,6 +52,8 @@ function detailOf(e: TrashEntry, names: ReturnType<typeof lookups>): string {
       return t.trash.deviceDetail((e.item as TrashedDevice).participants.length);
     case 'media':
       return t.trash.mediaKind[(e.item as Media).kind] ?? '';
+    case 'take':
+      return names.scene(e.origin.sceneId);
     default:
       return '';
   }
@@ -91,8 +94,11 @@ export function TrashDialog({ ctx, onClose }: { ctx: EditorContext; onClose: () 
   const total = entries.reduce((n, e) => n + bytesOf(e), 0);
 
   const purgeNow = (ids: string[] | 'all') => {
+    // A take's logs, and those of a scene's takes, go with it; this browser keeps them by take id.
+    const takeIds = project.trash.filter((e) => ids === 'all' || ids.includes(e.id)).flatMap(takeIdsOf);
     const files = store.purge(ids);
     for (const f of files) void ctx.files.remove(f).catch(() => {});
+    void removeLogs(project.id, takeIds).catch(() => {});
     setPicked(new Set());
     setStep({ kind: 'list' });
   };

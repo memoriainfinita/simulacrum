@@ -127,8 +127,9 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - `reservedId`: variable del usuario con el prefijo `system:`.
 - Ningún aviso bloquea la carga.
 - Migraciones encadenadas de n a n+1. Migrar un proyecto migra también las líneas de sus registros.
-- Versiones: `FORMAT_VERSION = 3` y `ENGINE_VERSION = 1`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
+- Versiones: `FORMAT_VERSION = 4` y `ENGINE_VERSION = 1`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
 - La migración de 2 a 3 (`format/v3.ts`, 2026-12-01, bloque 9) rellena los campos nuevos, también en la papelera: en la simulación de cada dispositivo, `hiddenGesture.sizePx` 64 (en coordenadas del perfil), `flashUs` 120000, `scripted` activada y `autoStartDelayUs` 0; en la hora de la ficción, `carrier` vacío (el operador de red, que la barra de estado muestra solo si tiene texto). `participant.system` (batería, cobertura y wifi propios del dispositivo en la escena) es opcional y no se rellena.
+- La migración de 3 a 4 (`format/v4.ts`, 2026-12-01, bloque 10) añade `recordInputs` a cada escena, activado, también en la papelera. La papelera admite tomas (`kind: 'take'`, con la escena de origen).
 
 ## Registro, instantánea y runtime
 
@@ -147,6 +148,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - escribe el registro con `flushLog()`, uno por intento: un reinicio completo (otro `run`, de la misma toma o de otra) abre un registro nuevo con su propia cabecera, y la entrada del reinicio queda en el anterior;
   - escribe la instantánea con `saveSnapshot()`;
   - al reanudar, primero se pone al día con lo que venció mientras estaba cerrado; de eso solo salen los mensajes, las variables y los avisos, y después aplica `presentation`.
+- Ensayo del editor (bloque 10): `rebaseState` (`engine/seek.ts`) lleva un estado buscado con `seekScene`, con el reloj parado, al reloj monótono real (desplaza el instante del central, el origen, las operaciones de variables y el ancla del reloj). `shiftLog` desplaza un registro entero en el tiempo del central, órdenes de reloj, variables y envíos incluidos, para reproducirlo en vivo; `firstStartUs` da su primer Iniciar. `DeviceRuntime.inject` procesa una entrada de un registro con su propio instante, sin bajar del último procesado.
 - Efectos que no entran en el vídeo limpio: la claqueta va en `frameView().slate`; calibración, tracking y temperatura de color no pasan por el motor.
 
 ## Análisis (`analysis/`)
@@ -203,13 +205,15 @@ Diseño aprobado por mykl el 2026-11-25.
   - Un flujo necesita su escena y su dispositivo si están en la papelera, y no se restaura sobre un dispositivo que ya está en la escena (`alreadyInScene`).
   - `restore` restaura en un solo paso, primero paquetes y medios, luego dispositivos, escenas y flujos, y al final pantallas, cada cosa al final de su lista, no en su posición original. Una pantalla llevada a otro flujo recibe ids nuevos si chocan.
   - Las entradas de la papelera no se validan al cargar (`item` admite cualquier tipo). Una migración del formato debe migrar también los elementos de la papelera según su `kind`.
+  - Una toma va a la papelera con su escena de origen y vuelve a ella; si la escena también está en la papelera, la necesita (o vuelve dentro de su entrada). `takeIdsOf` da las tomas de una entrada (la toma, o las de una escena) para que el host borre sus registros al vaciar.
   - `purge` elimina para siempre y devuelve los archivos que el host puede borrar (medio, carpeta del paquete, registros de las tomas de una escena). No es un paso del historial: después, `cutForPurge` corta el historial tras el último paso que tocó la papelera, para que no se pueda deshacer hacia algo que ya no existe.
+- Tomas (`takes.ts`, AE): `captureInitial` guarda como estado inicial de una toma solo lo que difiere del flujo (pantallas de inicio) y de la escena (valores de las variables de usuario; las del sistema no); `nextRun` da el número del intento siguiente.
 - `usages` dice dónde se usa un medio, paquete, dispositivo, pantalla, variable, mensaje u orden, con la escena, el dispositivo, la pantalla, el elemento y la regla de cada uso.
 - Con el reloj en marcha se puede editar; no se envía nada (`guardWhileRunning`).
 
 ## Tests
 
-- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 176 tests (2026-12-01).
+- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 192 tests (2026-12-01; los del bloque 10 en `test/takes.test.ts`).
 - Comandos desde la raíz: `pnpm test` y `pnpm typecheck`.
 
 ## Siguiente

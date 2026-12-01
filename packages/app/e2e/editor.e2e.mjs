@@ -87,11 +87,17 @@ async function run(name) {
     const firstDevice = await page.getByRole('dialog').locator('fieldset').nth(1).locator('label').first();
     await firstDevice.locator('input').uncheck();
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => globalThis.simEditor.previews.size === 1);
+    // Its device keeps running with the others (the rehearsal clock, the messages); only its tile goes.
+    await page.waitForFunction(() => document.querySelectorAll('[data-preview]').length === 1);
+    assert.equal(await page.evaluate(() => globalThis.simEditor.previews.size), 2, 'the hidden device still runs');
+    const off = await draws(page);
+    await page.waitForTimeout(400);
+    const offAfter = await draws(page);
+    assert.equal(offAfter.filter((n, i) => n === off[i]).length, 1, 'the hidden device draws nothing');
     await page.getByRole('button', { name: 'Paneles' }).click();
     await firstDevice.locator('input').check();
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => globalThis.simEditor.previews.size === 2);
+    await page.waitForFunction(() => document.querySelectorAll('[data-preview]').length === 2);
     step('device preview switched off and on');
 
     // Panels stay alive when moved: the preview hosts are the same objects.
@@ -307,7 +313,7 @@ async function run(name) {
       return out;
     });
     assert.deepEqual(scrolled, [], 'no container scrolled by the focus');
-    await page.getByRole('button', { name: 'Ajustar' }).click();
+    await page.locator('.sim-map').getByRole('button', { name: 'Ajustar' }).click();
     step('focus on a node out of view scrolls nothing');
 
     // Keyboard: arrows move the focused node, one step per burst; Shift moves 10 px.
@@ -346,7 +352,7 @@ async function run(name) {
     assert.equal(await store(() => globalThis.simEditor.store.project.value.trash.length), 1);
     await page.locator('body').press('Control+z');
     await page.waitForFunction(() => document.querySelectorAll('[data-screen-node]').length === 5);
-    await page.getByRole('button', { name: 'Ajustar' }).click();
+    await page.locator('.sim-map').getByRole('button', { name: 'Ajustar' }).click();
     await page.waitForTimeout(300);
     await node('s-lock').click();
     await page.locator('.sim-inspector').getByRole('button', { name: 'Borrar' }).click();

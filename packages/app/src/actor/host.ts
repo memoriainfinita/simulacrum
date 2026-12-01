@@ -14,6 +14,7 @@ import {
   type DeviceState,
   type Effect,
   type EngineContext,
+  type EngineInput,
   type FrameView,
   type InputBody,
   type Notice,
@@ -58,6 +59,10 @@ export interface HostOptions {
   resume?: boolean;
   /** Frames drawn per second at most (the editor's previews); the screen's own rate when absent. */
   fps?: number;
+  /** Start from this state instead of a new take (the editor's rehearsal: a jump, or an attempt with its run). */
+  state?: DeviceState;
+  /** Save no snapshot (the editor's previews: the snapshot belongs to the real device of this browser). */
+  noSnapshot?: boolean;
 }
 
 const SAVE_EVERY_MS = 2000;
@@ -87,7 +92,17 @@ export class ActorHost {
 
   static async start(options: HostOptions): Promise<ActorHost> {
     const host = new ActorHost(options);
-    const ports = { clock: options.clock, transport: options.transport, storage: options.storage, output: { apply: (e: Effect) => host.apply(e) } };
+    // What arrives (the clock, messages, variables) may bring the next wake closer: schedule again after it.
+    const transport: Transport = {
+      send: (m) => options.transport.send(m),
+      onReceive: (handler) =>
+        options.transport.onReceive((m) => {
+          handler(m);
+          host.schedule();
+          if (host.drawing) host.draw();
+        }),
+    };
+    const ports = { clock: options.clock, transport, storage: options.storage, output: { apply: (e: Effect) => host.apply(e) } };
     const projectId = options.project.id;
     let runtime: DeviceRuntime | null = null;
     if (options.resume) {
@@ -97,6 +112,7 @@ export class ActorHost {
         runtime = DeviceRuntime.resume(host.ctx, snapshot, ports, projectId);
       }
     }
+    if (!runtime && options.state) runtime = new DeviceRuntime(host.ctx, options.state, ports, { projectId, offsetUs: 0 });
     if (!runtime) {
       const centralUs = options.clock.monotonic();
       const state = createDeviceState(host.ctx, { centralUs, takeId: options.takeId, autoStart: options.autoStart, mode: options.mode ?? 'simulation' });
@@ -125,12 +141,22 @@ export class ActorHost {
     this.draw();
   }
 
-  async save(): Promise<void> {
-    await this.runtime.flushLog();
-    await this.runtime.saveSnapshot();
+  /** An input of a recorded log, with its own instant (the editor replaying an attempt). */
+  inject(input: EngineInput): void {
+    if (this.stopped) return;
+    this.runtime.inject(input);
+    this.schedule();
+    if (this.drawing) this.draw();
   }
 
-  stop(): void {
+  async save(): Promise<void> {
+    await this.runtime.flushLog();
+    if (!this.options.noSnapshot) await this.runtime.saveSnapshot();
+  }
+
+  /** Stops it; what the log still holds is written first. */
+  stop(): Promise<void> {
+    if (this.stopped) return Promise.resolve();
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     if (this.saver) clearInterval(this.saver);
@@ -139,6 +165,7 @@ export class ActorHost {
     document.removeEventListener('visibilitychange', this.onHide);
     this.sounds.stopAll();
     this.runtime.dispose();
+    return this.runtime.flushLog();
   }
 
   /** A notice for this device's panel and for the operator's. */

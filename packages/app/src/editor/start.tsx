@@ -2,14 +2,16 @@
 // The editor's entry, loaded only with ?editor: the actor on set never parses
 // the dock's code nor gets its styles.
 import { render } from 'preact';
-import { signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { loadProject, type Project, type Storage, type SystemPack } from '@simulacrum/core';
 import { copyMissing, opfsMediaStore, orphans, staleCache, type MediaStore } from '../ports/mediaFiles.ts';
+import { browserClock } from '../ports/clock.ts';
 import { browserStorage } from '../ports/storage.ts';
 import { readPref } from '../ports/userPrefs.ts';
 import { EditorApp, LAYOUTS_KEY, currentDock } from './EditorApp.tsx';
 import { normalizeLayouts, type PanelId } from './layouts.ts';
 import { previews, type EditorContext, type EditorSettings, type StartupNotice } from './panels.tsx';
+import { Rehearsal } from './rehearsal.ts';
 import { createStore } from './store.ts';
 import './editor.css';
 
@@ -69,14 +71,23 @@ export async function startEditor(root: HTMLElement, options: { project: Project
   } catch {
     // No IndexedDB (a private window in some browsers): the built-in layouts, for this visit.
   }
+  const settings = signal<EditorSettings>({ hiddenPreviews: 'paused', previewFps: 30 });
+  const rehearsal = new Rehearsal({ store, files, fps: computed(() => settings.value.previewFps), clock: browserClock });
+  addEventListener('pagehide', () => void rehearsal.flush());
+  // The tests read the running previews by device.
+  effect(() => {
+    previews.clear();
+    for (const [id, host] of rehearsal.hosts.value) previews.set(id, host);
+  });
   const ctx: EditorContext = {
     store,
     files,
     packFor: (systemId) => options.packFor(store.project.peek(), systemId),
     layouts: signal(normalizeLayouts(stored)),
     visible: signal<ReadonlySet<PanelId>>(new Set()),
-    settings: signal<EditorSettings>({ hiddenPreviews: 'paused', previewFps: 30 }),
+    settings,
     startup: signal(opened.notice),
+    rehearsal,
   };
   document.documentElement.lang = navigator.language;
   if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files } });

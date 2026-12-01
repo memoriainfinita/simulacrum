@@ -48,7 +48,7 @@ export const ITEM_SCHEMA: Record<ItemKind, v.GenericSchema> = {
 };
 
 /** Deleted to the trash, never removed outright. */
-export const TRASHED_KINDS: readonly ItemKind[] = ['scene', 'screen', 'device', 'media', 'system'];
+export const TRASHED_KINDS: readonly ItemKind[] = ['scene', 'screen', 'device', 'media', 'system', 'take'];
 
 /** Lists whose items have their own Ref: not replaced whole through update(). */
 const CHILD_LISTS = new Set(['scenes', 'devices', 'media', 'systems', 'participants', 'screens', 'elements', 'rules', 'variables', 'messages', 'commands', 'takes', 'trash']);
@@ -288,6 +288,7 @@ export function createScene(project: Project, spec: NewScene, ids: IdSource): Ed
     messages,
     commands: [],
     takes: [],
+    recordInputs: true,
     slate: { enabled: false, durationUs: 500_000, layout: 'full', size: 1, deviceIds: [] },
   };
   const r = create(project, { kind: 'project' }, 'scene', scene as unknown as Record<string, unknown>);

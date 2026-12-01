@@ -232,6 +232,8 @@ export function describeStep(label: EditLabel, w: Texts): string {
       return w.se.steps['restore']!(String(p['names'] ?? ''));
     case 'addRule':
       return w.stepAddRule(w.eventNames[String(p['event'])] ?? String(p['event'] ?? ''));
+    case 'addSignal':
+      return w.stepAddSignal(String(p['at'] ?? ''));
     default: {
       const say = w.se.steps[label.code];
       return say ? say(name) : w.stepOther;

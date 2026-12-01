@@ -132,15 +132,15 @@ export function filesInUse(project: Project): Set<string> {
  * Files under assets/ that nothing points to and that have not been written in
  * the last day: another window may have just imported one and not saved yet.
  */
-export function orphans(files: readonly StoredFile[], project: Project, now: number, graceMs = 24 * 3600_000): string[] {
+export function orphans(files: readonly StoredFile[], project: Project, now: number, graceMs = 24 * 3600_000, alsoUsed: ReadonlySet<string> = new Set()): string[] {
   const used = filesInUse(project);
-  return files.filter((f) => f.path.startsWith('assets/') && !used.has(f.path) && now - f.lastModified > graceMs).map((f) => f.path);
+  return files.filter((f) => f.path.startsWith('assets/') && !used.has(f.path) && !alsoUsed.has(f.path) && now - f.lastModified > graceMs).map((f) => f.path);
 }
 
 /** Cached thumbnails whose file is gone. */
-export function staleCache(files: readonly StoredFile[], project: Project): string[] {
+export function staleCache(files: readonly StoredFile[], project: Project, alsoUsed: ReadonlySet<string> = new Set()): string[] {
   const used = filesInUse(project);
-  return files.filter((f) => f.path.startsWith('cache/') && !used.has(cacheSource(f.path))).map((f) => f.path);
+  return files.filter((f) => f.path.startsWith('cache/') && !used.has(cacheSource(f.path)) && !alsoUsed.has(cacheSource(f.path))).map((f) => f.path);
 }
 
 /** Where a file's thumbnail or waveform is kept: cache/<file path>.<kind>. */

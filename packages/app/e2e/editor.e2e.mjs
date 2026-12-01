@@ -49,7 +49,7 @@ async function run(name) {
   const step = (label) => console.log(`  ${name}: ${label}`);
   try {
     // The actor does not load the dock.
-    await page.goto(`${BASE}?mute`);
+    await page.goto(`${BASE}?actor&mute`);
     await page.waitForSelector('[data-device]');
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.dv-tab'))), false, 'actor without dock styles');
     step('actor page without the dock');
@@ -90,6 +90,8 @@ async function run(name) {
     // Its device keeps running with the others (the rehearsal clock, the messages); only its tile goes.
     await page.waitForFunction(() => document.querySelectorAll('[data-preview]').length === 1);
     assert.equal(await page.evaluate(() => globalThis.simEditor.previews.size), 2, 'the hidden device still runs');
+    // A frame already asked for may still land, as when the stage is hidden.
+    await page.waitForTimeout(200);
     const off = await draws(page);
     await page.waitForTimeout(400);
     const offAfter = await draws(page);

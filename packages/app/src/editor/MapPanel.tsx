@@ -22,6 +22,8 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { connectScreens, create, duplicate, mapPositions, moveToTrash, removeAction, uniqueName, update, type EditLabel, type Participant, type RuleEvent } from '@simulacrum/core';
+import { matches } from '../system/shortcuts.ts';
+import { theme } from '../settings.ts';
 import { t } from '../i18n.ts';
 import { ANY_NODE, mapModel, NODE_W, positionsToSave, STEP_X, type MapEdgeModel, type MapModel, type ScreenNodeData } from './mapModel.ts';
 import type { EditorContext } from './panels.tsx';
@@ -310,7 +312,7 @@ function MapView({ ctx }: { ctx: EditorContext }) {
 
   const onKey = (e: KeyboardEvent, id: string) => {
     const from = connectFromRef.current;
-    if (!e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'c' && !from) {
+    if (matches(e, 'connect') && !from) {
       e.preventDefault();
       e.stopPropagation();
       setConnectFrom(id);
@@ -465,7 +467,7 @@ function MapView({ ctx }: { ctx: EditorContext }) {
     store.select(still ? { kind: 'rule', ruleId: s.ruleId } : null);
   };
   const onPanelKey = (e: KeyboardEvent) => {
-    if (editable(e.target) || e.altKey || e.metaKey) return;
+    if (editable(e.target)) return;
     const k = e.key.toLowerCase();
     if (k === 'escape' && connectFrom) {
       e.preventDefault();
@@ -475,13 +477,13 @@ function MapView({ ctx }: { ctx: EditorContext }) {
         e.preventDefault();
         removeArrow();
       }
-    } else if (e.ctrlKey && k === 'd') {
+    } else if (matches(e, 'duplicateScreen')) {
       e.preventDefault();
       dup();
-    } else if (!e.ctrlKey && k === 'n') {
+    } else if (matches(e, 'newScreen')) {
       e.preventDefault();
       add();
-    } else if (!e.ctrlKey && k === 'f') {
+    } else if (matches(e, 'fitMap')) {
       e.preventDefault();
       void rf.fitView({ ...FIT, duration: 200 });
     }
@@ -552,7 +554,7 @@ function MapView({ ctx }: { ctx: EditorContext }) {
           onlyRenderVisibleElements={nodes.length > VISIBLE_ONLY_FROM}
           minZoom={0.1}
           maxZoom={2}
-          colorMode="dark"
+          colorMode={theme.value}
           proOptions={{ hideAttribution: true }}
           fitView
           fitViewOptions={FIT}

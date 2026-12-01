@@ -154,7 +154,8 @@ export class Rehearsal {
     const project = this.options.store.project.peek();
     const scene = project.scenes.find((s) => s.id === this.sceneId);
     const takeId = this.takeId(project);
-    if (this.pristine && scene && takeId !== null && scene.recordInputs) {
+    // A tab that only shows the project (another one edits it) records nothing: both would write the same attempt.
+    if (this.pristine && scene && takeId !== null && scene.recordInputs && !this.options.store.readOnly.peek()) {
       const runs = await listLogs(project.id, takeId).catch(() => []);
       const run = nextRun(runs.map((l) => l.run));
       const now = this.options.clock.monotonic();

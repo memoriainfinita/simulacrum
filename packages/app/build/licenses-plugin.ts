@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Writes third-party-licenses.txt next to the app: each package whose code
+// ends up in the bundle, with its version, its licence and the text of its
+// licence file. Settings links to it ("Licencias de terceros"). Only on build:
+// in development the link finds nothing.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Plugin } from 'vite';
+
+/** The package folder of a module inside node_modules (pnpm's layout included), or null for the app's own code. */
+export function packageRoot(id: string): string | null {
+  const path = id.replace(/\\/g, '/').replace(/[?#].*$/, '').replace(/^\0/, '');
+  const at = path.lastIndexOf('/node_modules/');
+  if (at < 0) return null;
+  const rest = path.slice(at + '/node_modules/'.length).split('/');
+  const name = rest[0]?.startsWith('@') ? `${rest[0]}/${rest[1]}` : rest[0];
+  return name ? `${path.slice(0, at)}/node_modules/${name}` : null;
+}
+
+export function licenses(): Plugin {
+  return {
+    name: 'simulacrum-licenses',
+    apply: 'build',
+    generateBundle() {
+      const roots = new Set<string>();
+      for (const id of this.getModuleIds()) {
+        const root = packageRoot(id);
+        if (root) roots.add(root);
+      }
+      const entries = [...roots]
+        .map((root) => {
+          const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name: string; version: string; license?: string; author?: string | { name?: string } };
+          const file = existsSync(root) ? readdirSync(root).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f)) : undefined;
+          const text = file ? readFileSync(join(root, file), 'utf8').trim() : '';
+          return { name: pkg.name, version: pkg.version, license: pkg.license ?? 'UNKNOWN', text };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const body = [
+        'simulacrum includes the following third-party software.',
+        '',
+        ...entries.flatMap((e) => ['='.repeat(72), `${e.name} ${e.version} (${e.license})`, '='.repeat(72), e.text || '(no licence file in the package)', '']),
+      ].join('\n');
+      this.emitFile({ type: 'asset', fileName: 'third-party-licenses.txt', source: body });
+    },
+  };
+}

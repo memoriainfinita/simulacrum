@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
-    "e2e": "node e2e/actor.e2e.mjs && node e2e/editor.e2e.mjs && node e2e/data.e2e.mjs && node e2e/rules.e2e.mjs && node e2e/screen.e2e.mjs && node e2e/scenes.e2e.mjs && node e2e/timeline.e2e.mjs",
+    "e2e": "node e2e/actor.e2e.mjs && node e2e/editor.e2e.mjs && node e2e/data.e2e.mjs && node e2e/rules.e2e.mjs && node e2e/screen.e2e.mjs && node e2e/scenes.e2e.mjs && node e2e/timeline.e2e.mjs && node e2e/project.e2e.mjs",
     "media": "python -I scripts/example_media.py",
     "icons": "node scripts/make-icons.mjs"
   },

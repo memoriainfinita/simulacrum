@@ -45,7 +45,7 @@ async function run(name) {
   page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   const step = (label) => console.log(`  ${name}: ${label}`);
   try {
-    await page.goto(`${BASE}?mute`);
+    await page.goto(`${BASE}?actor&mute`);
     // Slate first (0.5 s), then the first screen of the take.
     await waitScreen(page, 's-call');
     // The call is the pack's component, placed by the author and filled from the flow.
@@ -141,7 +141,7 @@ async function runPc(name) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const step = (label) => console.log(`  ${name} pc: ${label}`);
   try {
-    await page.goto(`${BASE}?device=dev-laptop&mute`);
+    await page.goto(`${BASE}?actor&device=dev-laptop&mute`);
     await waitScreen(page, 's-desk');
     const at = async (x, y) => {
       const b = await page.locator('[data-device]').boundingBox();

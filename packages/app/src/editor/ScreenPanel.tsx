@@ -26,6 +26,7 @@ import { ScreenView } from '../actor/stage.tsx';
 import type { DrawContext } from '../actor/elements.tsx';
 import { role as packRole } from '../actor/styles.ts';
 import { componentFor } from '../system/part.tsx';
+import { matches } from '../system/shortcuts.ts';
 import { t } from '../i18n.ts';
 import { addScreen } from './MapPanel.tsx';
 import type { EditorContext } from './panels.tsx';
@@ -272,7 +273,7 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       removeElement(el);
-    } else if (mod && e.key.toLowerCase() === 'd') {
+    } else if (matches(e, 'duplicateElement')) {
       e.preventDefault();
       duplicateElement(el);
     } else if (mod && e.key.toLowerCase() === 'c') {
@@ -281,10 +282,10 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
     } else if (mod && e.key.toLowerCase() === 'v') {
       e.preventDefault();
       paste();
-    } else if (mod && (e.key === ']' || e.code === 'BracketRight')) {
+    } else if (matches(e, 'bringForward')) {
       e.preventDefault();
       layer(el, 1);
-    } else if (mod && (e.key === '[' || e.code === 'BracketLeft')) {
+    } else if (matches(e, 'sendBackward')) {
       e.preventDefault();
       layer(el, -1);
     } else if (e.key === 'Escape') {

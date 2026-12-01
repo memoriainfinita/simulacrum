@@ -5,19 +5,20 @@
 // Both show the same panel nodes.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signal, useSignal } from '@preact/signals';
+import { matches } from '../system/shortcuts.ts';
+import { usePhone } from '../system/usePhone.ts';
 import { t } from '../i18n.ts';
 import { writePref } from '../ports/userPrefs.ts';
 import { DockShell, type MoveTarget, type TabMenuRequest } from './dock.ts';
 import { activeLayout, deleteLayout, isBuiltIn, PANELS, replaceActiveDock, resetLayout, saveAs, setActive, setPreviewShown, type Layouts, type PanelId } from './layouts.ts';
 import { PanelSlot, panelName, type EditorContext } from './panels.tsx';
 import { usePopover } from './popover.tsx';
-import { AddDeviceButton, ProjectMenu, SceneMenu } from './ScenesBar.tsx';
+import { AddDeviceButton, SceneMenu } from './ScenesBar.tsx';
+import { ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from './ProjectMenu.tsx';
 import type { EditorStore } from './store.ts';
-import { TrashDialog } from './TrashDialog.tsx';
 import { describeStep } from './words.ts';
 
 export const LAYOUTS_KEY = 'layouts';
-const PHONE = '(max-width: 767px)';
 
 /** The dock in use, for the browser tests. */
 export const currentDock = signal<DockShell | null>(null);
@@ -28,16 +29,6 @@ function store(ctx: EditorContext, next: Layouts): void {
   void writePref(LAYOUTS_KEY, next).catch(() => {});
 }
 
-function usePhone(): boolean {
-  const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
-  useEffect(() => {
-    const m = matchMedia(PHONE);
-    const on = () => setPhone(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return phone;
-}
 
 export function EditorApp({ ctx }: { ctx: EditorContext }) {
   const phone = usePhone();
@@ -46,6 +37,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
   const tabMenu = useSignal<TabMenuRequest | null>(null);
   const panelsButton = useRef<HTMLButtonElement>(null);
   useUndoKeys(ctx.store);
+  useProjectKeys(ctx);
   return (
     <div class="sim-editor">
       <header class="sim-topbar">
@@ -65,14 +57,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
           </button>
         )}
       </header>
-      {ctx.startup.value && (
-        <div role="alert" class="sim-notice sim-startup-notice">
-          <span>{ctx.startup.value.code === 'unreadableKept' ? t.startupUnreadableKept : t.startupUnreadableNotKept}</span>
-          <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => (ctx.startup.value = null)}>
-            ×
-          </button>
-        </div>
-      )}
+      <ProjectNotices ctx={ctx} />
       {dock?.failed.value && (
         <p role="status" class="sim-notice">
           {t.layoutFailed}
@@ -127,8 +112,6 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
   const [view, setView] = useState<PanelId>('map');
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const [trash, setTrash] = useState(false);
-  const trashCount = ctx.store.project.value.trash.length;
   // Selecting a screen, a medium or a variable opens its inspector as a sheet (boards M1 and M4).
   const selection = ctx.store.selection.value;
   const selected =
@@ -198,18 +181,6 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
           <button
             type="button"
             role="menuitem"
-            class="sim-menu-item sim-more-trash"
-            onClick={() => {
-              setMore(false);
-              setTrash(true);
-            }}
-          >
-            <span>{t.sc.trash}</span>
-            <small>{trashCount > 0 ? String(trashCount) : ''}</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
             class="sim-menu-item"
             onClick={() => {
               setMore(false);
@@ -218,9 +189,9 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
           >
             {t.panelsButton}
           </button>
+          <ProjectMoreItems ctx={ctx} onPicked={() => setMore(false)} />
         </div>
       )}
-      {trash && <TrashDialog ctx={ctx} onClose={() => setTrash(false)} />}
       {history && <HistoryPanel store={ctx.store} onClose={() => setHistory(false)} />}
       <nav class="sim-phone-nav">
         {PHONE_TABS.map((tab) => (
@@ -426,14 +397,13 @@ function TabMenu({ request, dock, onClose }: { request: TabMenuRequest; dock: Do
 
 const editable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
-/** Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere but in a text field, which keeps its own undo. */
+/** Undo and redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, or as changed in Settings) anywhere but in a text field, which keeps its own undo. */
 function useUndoKeys(store: EditorStore): void {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || editable(e.target)) return;
-      const k = e.key.toLowerCase();
-      if (k === 'z' && !e.shiftKey) store.undo();
-      else if ((k === 'z' && e.shiftKey) || k === 'y') store.redo();
+      if (editable(e.target)) return;
+      if (matches(e, 'undo')) store.undo();
+      else if (matches(e, 'redo') || matches(e, 'redoAlt')) store.redo();
       else return;
       e.preventDefault();
     };

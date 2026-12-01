@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The Project menu (board L) and what the editor says about the project
+// (board U). The project lives in this browser and saves itself; a
+// .simulacrum file is for taking it elsewhere and bringing others in.
+import { signal } from '@preact/signals';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { moveToTrash } from '@simulacrum/core';
+import { t } from '../i18n.ts';
+import { ARCHIVE_ACCEPT, pickFiles } from '../ports/files.ts';
+import { duplicateProject } from '../ports/projects.ts';
+import { comboFor, comboLabel, matches } from '../system/shortcuts.ts';
+import { describeImport, exportToFile, importFiles } from '../home/importing.ts';
+import { NewProjectDialog } from '../home/NewProjectDialog.tsx';
+import { SettingsView } from '../settings/SettingsView.tsx';
+import type { EditorContext } from './panels.tsx';
+import { Modal, usePopover } from './popover.tsx';
+import { TrashDialog } from './TrashDialog.tsx';
+
+/** A line about the last thing done from the menu (an export, an import). */
+const message = signal<{ lines: string[]; failed: boolean } | null>(null);
+
+const editorUrl = (id: string) => `?editor&project=${encodeURIComponent(id)}`;
+
+type Dialog = 'new' | 'trash' | 'settings' | null;
+
+export interface ProjectActions {
+  run(id: ProjectItemId): Promise<void>;
+  dialog: Dialog;
+  close(): void;
+}
+
+export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'trash' | 'settings';
+
+/** The menu's items in order; some need the project kept in this browser. */
+export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boolean }[] = [
+  { id: 'home' },
+  { id: 'new', stored: true },
+  { id: 'open', shortcut: 'open', stored: true },
+  { id: 'duplicate', stored: true },
+  { id: 'export', stored: true },
+  { id: 'import', stored: true },
+  { id: 'trash' },
+  { id: 'settings' },
+];
+
+function useProjectActions(ctx: EditorContext): ProjectActions {
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const id = ctx.store.project.value.id;
+  const leave = async (url: string) => {
+    await ctx.store.flush();
+    location.assign(url);
+  };
+  const open = async () => {
+    const files = await pickFiles(ARCHIVE_ACCEPT, false);
+    if (files.length === 0) return;
+    const [report] = await importFiles(files);
+    if (report?.result.status === 'ok') await leave(editorUrl(report.result.id));
+    else if (report) message.value = { lines: [describeImport(report)], failed: true };
+  };
+  return {
+    dialog,
+    close: () => setDialog(null),
+    async run(item) {
+      message.value = null;
+      try {
+        switch (item) {
+          case 'home':
+            return await leave('./');
+          case 'new':
+          case 'trash':
+          case 'settings':
+            return setDialog(item);
+          case 'open':
+            return await open();
+          case 'duplicate':
+            await ctx.store.flush();
+            return await leave(editorUrl(await duplicateProject(id)));
+          case 'export': {
+            await ctx.store.flush();
+            const missing = await exportToFile(id);
+            message.value = { lines: [missing.length > 0 ? t.proj.exportedWithout(missing.length) : t.proj.exported], failed: false };
+            return;
+          }
+          case 'import': {
+            const files = await pickFiles(ARCHIVE_ACCEPT, true);
+            if (files.length === 0) return;
+            const reports = await importFiles(files);
+            message.value = { lines: reports.map(describeImport), failed: reports.some((r) => r.result.status !== 'ok') };
+            return;
+          }
+        }
+      } catch {
+        message.value = { lines: [t.proj.failed], failed: true };
+      }
+    },
+  };
+}
+
+function Dialogs({ ctx, actions, onClosed }: { ctx: EditorContext; actions: ProjectActions; onClosed: () => void }) {
+  const close = () => {
+    actions.close();
+    onClosed();
+  };
+  if (actions.dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then(() => location.assign(editorUrl(id)))} />;
+  if (actions.dialog === 'trash') return <TrashDialog ctx={ctx} onClose={close} />;
+  if (actions.dialog === 'settings')
+    return (
+      <Modal label={t.settings.heading} onClose={close} wide>
+        <SettingsView projectId={ctx.session.stored ? ctx.store.project.value.id : null} onClose={close} />
+      </Modal>
+    );
+  return null;
+}
+
+function ItemLabel({ id, ctx }: { id: ProjectItemId; ctx: EditorContext }) {
+  const item = PROJECT_ITEMS.find((x) => x.id === id)!;
+  const count = ctx.store.project.value.trash.length;
+  return (
+    <>
+      <span>{t.proj.items[id]}</span>
+      {item.shortcut && <kbd class="sim-kbd">{comboLabel(comboFor(item.shortcut)).join('+')}</kbd>}
+      {id === 'trash' && <small>{count > 0 ? String(count) : ''}</small>}
+    </>
+  );
+}
+
+/** The menu on the top bar (PC and tablet). */
+export function ProjectMenu({ ctx }: { ctx: EditorContext }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const actions = useProjectActions(ctx);
+  const back = () => button.current?.focus();
+  return (
+    <>
+      <button ref={button} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t.sc.project}
+      </button>
+      {open && (
+        <ProjectPopover
+          onClose={() => {
+            setOpen(false);
+            back();
+          }}
+        >
+          {PROJECT_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              class={`sim-menu-item sim-project-item${item.id === 'trash' ? ' sim-more-trash' : ''}`}
+              disabled={item.stored === true && !ctx.session.stored}
+              onClick={() => {
+                setOpen(false);
+                void actions.run(item.id);
+              }}
+            >
+              <ItemLabel id={item.id} ctx={ctx} />
+            </button>
+          ))}
+        </ProjectPopover>
+      )}
+      <Dialogs ctx={ctx} actions={actions} onClosed={back} />
+    </>
+  );
+}
+
+function ProjectPopover({ onClose, children }: { onClose: () => void; children: preact.ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePopover(ref, onClose);
+  return (
+    <div ref={ref} role="dialog" aria-label={t.sc.project} class="sim-popover sim-project-menu">
+      {children}
+    </div>
+  );
+}
+
+/** The same items under Más, on a phone. */
+export function ProjectMoreItems({ ctx, onPicked }: { ctx: EditorContext; onPicked: () => void }) {
+  const actions = useProjectActions(ctx);
+  return (
+    <>
+      <p class="sim-menu-heading">{t.sc.project}</p>
+      {PROJECT_ITEMS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="menuitem"
+          class={`sim-menu-item${item.id === 'trash' ? ' sim-more-trash' : ''}`}
+          disabled={item.stored === true && !ctx.session.stored}
+          onClick={() => {
+            if (item.id !== 'trash' && item.id !== 'settings' && item.id !== 'new') onPicked();
+            void actions.run(item.id);
+          }}
+        >
+          <ItemLabel id={item.id} ctx={ctx} />
+        </button>
+      ))}
+      <Dialogs ctx={ctx} actions={actions} onClosed={onPicked} />
+    </>
+  );
+}
+
+/** Ctrl+S saves now (the project saves itself; this only does not wait) and Ctrl+O opens a file. */
+export function useProjectKeys(ctx: EditorContext): void {
+  const actions = useProjectActions(ctx);
+  const run = useRef(actions.run);
+  run.current = actions.run;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (matches(e, 'save')) {
+        e.preventDefault();
+        void ctx.store.flush();
+      } else if (matches(e, 'open') && ctx.session.stored) {
+        e.preventDefault();
+        void run.current('open');
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+}
+
+/** What the editor says about the project: read-only, migrated, media that do not load, the last export or import. */
+export function ProjectNotices({ ctx }: { ctx: EditorContext }) {
+  const startup = ctx.startup.value;
+  const missing = ctx.session.missing.value;
+  const media = ctx.store.project.value.media;
+  const names = missing.map((id) => media.find((m) => m.id === id)?.name).filter((n): n is string => n !== undefined);
+  const [busy, setBusy] = useState(false);
+  const removeMissing = () => {
+    const gesture = `missing-${Date.now()}`;
+    for (const id of missing) ctx.store.apply(moveToTrash(ctx.store.project.peek(), { kind: 'media', mediaId: id }, ctx.store.ids.next(), new Date().toISOString()), gesture);
+    ctx.session.missing.value = [];
+  };
+  const m = message.value;
+  return (
+    <>
+      {startup?.code === 'readOnly' && (
+        <div role="alert" class="sim-notice sim-startup-notice sim-readonly-notice">
+          <span>{t.proj.readOnly}</span>
+          <button type="button" class="sim-button" onClick={() => ctx.session.takeOver()}>
+            {t.proj.editHere}
+          </button>
+        </div>
+      )}
+      {startup?.code === 'migrated' && (
+        <div role="status" class="sim-notice sim-startup-notice">
+          <span>{t.proj.migratedBanner(startup.from)}</span>
+          <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => (ctx.startup.value = null)}>
+            ×
+          </button>
+        </div>
+      )}
+      {names.length > 0 && (
+        <div role="alert" class="sim-notice sim-startup-notice sim-missing-notice">
+          <span>{t.proj.missingMedia(names)}</span>
+          <button
+            type="button"
+            class="sim-button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void ctx.session.retryMissing().finally(() => setBusy(false));
+            }}
+          >
+            {t.proj.retry}
+          </button>
+          <button type="button" class="sim-button" disabled={ctx.store.readOnly.value} title={t.proj.removeMissingHint} onClick={removeMissing}>
+            {t.proj.removeMissing}
+          </button>
+        </div>
+      )}
+      {m && (
+        <div role={m.failed ? 'alert' : 'status'} class="sim-notice sim-startup-notice">
+          <span>
+            {m.lines.map((line, i) => (
+              <span key={i} class="sim-notice-line">
+                {line}
+              </span>
+            ))}
+          </span>
+          <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => (message.value = null)}>
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

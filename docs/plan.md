@@ -19,10 +19,10 @@ Orden de los bloques, confirmado por mykl el 2026-11-26. Las letras son tableros
 8. Editor de pantalla (G, H, AZ, BA, AN): Construir y Sobre imagen, marcadores y visibilidad, Conversación (`7125c86`)
 9. Escenas y dispositivos (AT, AF, AM, AH, BC, AY): escenas del proyecto, añadir dispositivo, ajustes de la escena y del dispositivo, ajustes de simulación, papelera, zonas seguras. Las medidas de encaje por navegador de AY van con el bloque 12 (`efa12d1`)
 10. Tiempo y tomas (J, AE, M2): reloj de ensayo de las vistas previas, línea de tiempo con señales, tomas con estado inicial, intentos registrados desde el editor y reproducidos
+11. Proyecto e inicio (O, L, W, U, M6): Inicio con proyectos recientes, archivo `.simulacrum`, copias de seguridad, solo lectura en otra pestaña, Ajustes, avisos de proyecto
 
 ## Por hacer
 
-11. Proyecto e inicio (O, L, W, U, M6): proyectos recientes, archivo `.simulacrum`, Ajustes, avisos de proyecto
 12. Red y operador (F, D, E, R, N, N2, AX, AV, AW, BB, L): emparejamiento, central y operadores, envío de escenas, Preparar, asignar dispositivo, toma de control, escenas durante el rodaje
 13. Paquetes de sistema (I, V, AG, AQ, M3): editor del paquete y de componentes, importar y exportar, escrituras; paquetes consola angular, móvil claro y escritorio oscuro
 14. Rodaje (K, AK, AP, AS, AI, M5): modo tracking, calibración, claqueta, comprobaciones del rodaje, pantallas de salida

@@ -10,6 +10,10 @@
     <title>simulacrum</title>
     <style>
       html, body, #app { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      /* Inicio and the editor, before their styles arrive: the theme's background, not the actor's black. */
+      :root[data-theme] body, :root[data-theme] #app { background: #101216; }
+      :root[data-theme='light'] body, :root[data-theme='light'] #app { background: #eef1f7; }
+      @media (prefers-color-scheme: light) { :root[data-theme='system'] body, :root[data-theme='system'] #app { background: #eef1f7; } }
       @keyframes sim-caret { 50% { opacity: 0; } }
     </style>
   </head>

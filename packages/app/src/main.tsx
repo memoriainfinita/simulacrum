@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Entry point: the actor mode (the device plays its flow) or, with ?editor, the editor.
-// Query: ?scene=<id>&device=<id>&take=<id>&operator (waits for the operator
+// Entry point. Without a query, Inicio (board O): the projects kept in this
+// browser; the installed app opens there too. ?editor&project=<id> edits one
+// (?editor alone opens the last one opened, or a copy of the example if there
+// is none). ?actor plays the built-in example as a device, until block 12
+// brings real devices:
+// ?actor&scene=<id>&device=<id>&take=<id>&operator (waits for the operator
 // instead of starting the clock by itself) &resume (from the saved snapshot)
 // &mute (no sound at all: tests, rehearsing on a shared machine)
 // &closewatcher (trial: Back through Chrome's CloseWatcher).
 import { render } from 'preact';
-import { signal } from '@preact/signals';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { ActorHost } from './actor/host.ts';
@@ -17,11 +20,12 @@ import { broadcastTransport } from './ports/transport.ts';
 import { builtinPack } from './system/packs.ts';
 import { t } from './i18n.ts';
 import { DeviceServices } from './actor/deviceServices.ts';
-import { startServiceWorker, type ApplyUpdate } from './sw/register.ts';
+import { startServiceWorker } from './sw/register.ts';
+import { pendingUpdate as update } from './sw/pending.ts';
+import { applySettings, settings } from './settings.ts';
 
 const root = document.getElementById('app')!;
-// A new version waits here until it is accepted with the scene clock stopped.
-const update = signal<ApplyUpdate | null>(null);
+// A new version waits here until it is accepted (by the actor, with the scene clock stopped).
 void startServiceWorker((apply) => (update.value = apply)).catch(() => {});
 
 function packFor(project: Project, systemId: string): SystemPack | null {
@@ -38,17 +42,24 @@ async function main() {
   }
   const project = loaded.value;
   const q = new URLSearchParams(location.search);
-  const scene = project.scenes.find((s) => s.id === q.get('scene')) ?? project.scenes[0]!;
-  if (q.has('editor')) {
-    // Before anything of the actor's: no full screen, wake lock or Back trap in the editor.
-    const { startEditor } = await import('./editor/start.tsx');
-    await startEditor(root, { project, sceneId: scene.id, exampleBase: new URL('example/', location.href).href, packFor });
+  const exampleBase = new URL('example/', location.href).href;
+  if (!q.has('actor')) {
+    // Before anything of the actor's: no full screen, wake lock or Back trap in the editor or Inicio.
+    applySettings(settings.peek());
+    if (q.has('editor')) {
+      const { startEditor } = await import('./editor/start.tsx');
+      await startEditor(root, { example: project, projectId: q.get('project'), sceneId: q.get('scene'), exampleBase, packFor });
+    } else {
+      const { startHome } = await import('./home/start.tsx');
+      await startHome(root, { example: project, exampleBase, packFor });
+    }
     return;
   }
+  const scene = project.scenes.find((s) => s.id === q.get('scene')) ?? project.scenes[0]!;
   const participant = scene.participants.find((p) => p.deviceId === q.get('device')) ?? scene.participants[0]!;
   const device = project.devices.find((d) => d.id === participant.deviceId)!;
   const take = scene.takes.find((t) => t.id === q.get('take')) ?? scene.takes[0] ?? null;
-  const files = httpMediaFiles(new URL('example/', location.href).href);
+  const files = httpMediaFiles(exampleBase);
   const host = await ActorHost.start({
     project,
     sceneId: scene.id,

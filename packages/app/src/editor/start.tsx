@@ -3,93 +3,171 @@
 // the dock's code nor gets its styles.
 import { render } from 'preact';
 import { computed, effect, signal } from '@preact/signals';
-import { loadProject, type Project, type Storage, type SystemPack } from '@simulacrum/core';
+import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import { copyMissing, opfsMediaStore, orphans, staleCache, type MediaStore } from '../ports/mediaFiles.ts';
 import { browserClock } from '../ports/clock.ts';
 import { browserStorage } from '../ports/storage.ts';
+import { backupFiles, createExampleCopy, getMeta, keepBackup, listProjects, markOpened, readProjectJson } from '../ports/projects.ts';
+import { lockProject } from '../ports/projectLock.ts';
 import { readPref } from '../ports/userPrefs.ts';
+import { applySettings, loadSettings, settings } from '../settings.ts';
+import { t } from '../i18n.ts';
 import { EditorApp, LAYOUTS_KEY, currentDock } from './EditorApp.tsx';
 import { normalizeLayouts, type PanelId } from './layouts.ts';
-import { previews, type EditorContext, type EditorSettings, type StartupNotice } from './panels.tsx';
+import { previews, type EditorContext, type StartupNotice } from './panels.tsx';
 import { Rehearsal } from './rehearsal.ts';
 import { createStore } from './store.ts';
+import { CannotOpen } from './CannotOpen.tsx';
 import './editor.css';
+import '../home/home.css';
 
-/**
- * Until the Inicio screen exists (board O), the editor opens this browser's
- * copy of the example, made from it the first time and kept from then on. A
- * copy that no longer loads is never saved over: it is kept aside under
- * another key, and the editor says so.
- */
-async function openProject(example: Project, storage: Storage): Promise<{ project: Project; notice: StartupNotice | null }> {
-  let stored: unknown;
-  try {
-    stored = await storage.loadProject(example.id);
-  } catch {
-    // No IndexedDB: the example, for this visit.
-    return { project: example, notice: null };
-  }
-  if (stored === null) return { project: example, notice: null };
-  const loaded = loadProject(stored);
-  if (loaded.status === 'ok') return { project: loaded.value, notice: null };
-  const key = `${example.id}~unreadable~${new Date().toISOString()}`;
-  try {
-    await storage.saveProject(key, stored);
-  } catch {
-    // Could not keep it aside: do not touch it either. The editor opens the example without saving.
-    return { project: example, notice: { code: 'unreadableNotKept' } };
-  }
-  return { project: example, notice: { code: 'unreadableKept', key } };
+export interface EditorStart {
+  example: Project;
+  /** ?project=: the project to open; without it, the last one opened. */
+  projectId: string | null;
+  sceneId: string | null;
+  exampleBase: string;
+  packFor(project: Project, systemId: string): SystemPack | null;
 }
 
-/** The project's files in OPFS: what the example serves and is missing gets copied; what nothing uses goes. */
-async function prepareFiles(files: MediaStore, project: Project, exampleBase: string): Promise<void> {
+/**
+ * Which project ?editor opens: the one asked for; otherwise the last one
+ * opened that is still there; otherwise a new copy of the example. Null when
+ * this browser keeps nothing (no IndexedDB): the example, for this visit.
+ */
+async function pick(options: EditorStart): Promise<string | null> {
   try {
-    await copyMissing(files, project, exampleBase);
-    const now = Date.now();
-    for (const path of orphans(await files.list('assets'), project, now)) await files.remove(path);
-    for (const path of staleCache(await files.list('cache'), project)) await files.remove(path);
+    if (options.projectId !== null) return options.projectId;
+    for (const meta of await listProjects()) if ((await readProjectJson(meta.id)) !== null) return meta.id;
+    return await createExampleCopy(options.example, options.exampleBase);
+  } catch {
+    return null;
+  }
+}
+
+/** The project's files in OPFS: an example's missing ones fetched again; what nothing uses, the backups included, goes. */
+async function prepareFiles(files: MediaStore, project: Project, exampleBase: string | null, sweep: boolean): Promise<void> {
+  try {
+    if (exampleBase) await copyMissing(files, project, exampleBase);
+    if (!sweep) return;
+    const kept = await backupFiles(project.id);
+    for (const path of orphans(await files.list('assets'), project, Date.now(), undefined, kept)) await files.remove(path);
+    for (const path of staleCache(await files.list('cache'), project, kept)) await files.remove(path);
   } catch {
     // No OPFS (private window): media show as missing; the editor still opens.
   }
 }
 
-export async function startEditor(root: HTMLElement, options: { project: Project; sceneId: string; exampleBase: string; packFor(project: Project, systemId: string): SystemPack | null }): Promise<void> {
-  const storage = browserStorage('editor');
-  const opened = await openProject(options.project, storage);
-  const project = opened.project;
+/** Media whose file this browser does not have. */
+async function missingMedia(files: MediaStore, project: Project): Promise<string[]> {
+  const out: string[] = [];
+  for (const m of project.media) if (!(await files.has(m.file).catch(() => false))) out.push(m.id);
+  return out;
+}
+
+export async function startEditor(root: HTMLElement, options: EditorStart): Promise<void> {
+  effect(() => applySettings(settings.value));
+  void loadSettings();
+  const id = await pick(options);
+  let project: Project;
+  let stored: unknown = null;
+  let migratedFrom: number | undefined;
+  if (id === null) {
+    project = options.example;
+  } else {
+    stored = await readProjectJson(id).catch(() => null);
+    if (stored === null) {
+      render(<CannotOpen reason={{ code: 'notFound' }} />, root);
+      return;
+    }
+    const loaded = loadProject(stored);
+    if (loaded.status === 'newer') {
+      render(<CannotOpen reason={{ code: 'newer', version: loaded.version }} />, root);
+      return;
+    }
+    if (loaded.status === 'invalid') {
+      render(<CannotOpen reason={{ code: 'invalid', projectId: id, detail: loaded.issues.map((i) => `${i.path}: ${i.message}`).join('\n') }} />, root);
+      return;
+    }
+    project = loaded.value;
+    migratedFrom = loaded.migratedFrom;
+    // The address names the project, so a reload or a bookmark opens this one.
+    const q = new URLSearchParams(location.search);
+    if (q.get('project') !== id) {
+      q.set('project', id);
+      history.replaceState(null, '', `?${q.toString().replace(/=(&|$)/g, '$1')}`);
+    }
+  }
+  document.title = `${project.name} · simulacrum`;
+  const storage = id === null ? { saveProject: async () => {} } : browserStorage('editor');
+  const sceneId = project.scenes.some((s) => s.id === options.sceneId) ? options.sceneId! : project.scenes[0]!.id;
+  // Filled in once the store exists; the lock may call them from then on.
+  const late = { flush: async () => {}, lost: () => {} };
+  const lock = id === null ? { held: true, takeOver: async () => location.reload() } : await lockProject(id, { flush: () => late.flush(), lost: () => late.lost() });
+  if (id !== null && lock.held) {
+    await keepBackup(id, stored).catch(() => {});
+    await markOpened(id).catch(() => {});
+  }
   const files = opfsMediaStore(project.id);
-  await prepareFiles(files, project, options.exampleBase);
-  // Without a place to keep it, the copy that did not load is not saved over.
-  const keep = opened.notice?.code === 'unreadableNotKept' ? { saveProject: async () => {} } : storage;
-  const store = createStore({ project, sceneId: options.sceneId, storage: keep });
+  const meta = id === null ? undefined : await getMeta(id).catch(() => undefined);
+  await prepareFiles(files, project, meta?.example ? options.exampleBase : null, lock.held);
+  const store = createStore({ project, sceneId, storage, readOnly: !lock.held });
+  const startup = signal<StartupNotice | null>(null);
+  late.flush = () => store.flush();
+  late.lost = () => {
+    store.setReadOnly(true);
+    startup.value = { code: 'readOnly' };
+  };
+  if (!lock.held) startup.value = { code: 'readOnly' };
+  else if (migratedFrom !== undefined) {
+    startup.value = { code: 'migrated', from: migratedFrom };
+    // Saved in the current format at once: the backup kept above has it as it was.
+    await storage.saveProject(project.id, project).catch(() => {});
+  }
   // Leaving the page saves what is waiting.
   addEventListener('pagehide', () => void store.flush());
-  let stored: unknown;
+  let layouts: unknown;
   try {
-    stored = await readPref(LAYOUTS_KEY);
+    layouts = await readPref(LAYOUTS_KEY);
   } catch {
     // No IndexedDB (a private window in some browsers): the built-in layouts, for this visit.
   }
-  const settings = signal<EditorSettings>({ hiddenPreviews: 'paused', previewFps: 30 });
-  const rehearsal = new Rehearsal({ store, files, fps: computed(() => settings.value.previewFps), clock: browserClock });
+  const editorSettings = computed(() => ({ hiddenPreviews: settings.value.hiddenPreviews, previewFps: settings.value.previewFps }));
+  const rehearsal = new Rehearsal({ store, files, fps: computed(() => editorSettings.value.previewFps), clock: browserClock });
   addEventListener('pagehide', () => void rehearsal.flush());
   // The tests read the running previews by device.
   effect(() => {
     previews.clear();
-    for (const [id, host] of rehearsal.hosts.value) previews.set(id, host);
+    for (const [deviceId, host] of rehearsal.hosts.value) previews.set(deviceId, host);
   });
+  const missing = signal<string[]>(await missingMedia(files, project));
   const ctx: EditorContext = {
     store,
     files,
     packFor: (systemId) => options.packFor(store.project.peek(), systemId),
-    layouts: signal(normalizeLayouts(stored)),
+    layouts: signal(normalizeLayouts(layouts)),
     visible: signal<ReadonlySet<PanelId>>(new Set()),
-    settings,
-    startup: signal(opened.notice),
+    settings: editorSettings,
+    startup,
     rehearsal,
+    session: {
+      stored: id !== null,
+      takeOver: () => void lock.takeOver(),
+      missing,
+      async retryMissing() {
+        if (meta?.example) await copyMissing(files, store.project.peek(), options.exampleBase).catch(() => []);
+        missing.value = await missingMedia(files, store.project.peek());
+        if (missing.value.length === 0) previewsAgain(rehearsal);
+      },
+    },
   };
-  document.documentElement.lang = navigator.language;
+  document.documentElement.lang = t.locale;
   if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files } });
   render(<EditorApp ctx={ctx} />, root);
+
+}
+
+/** Media that load now show in the previews: they start again from where they are. */
+function previewsAgain(rehearsal: Rehearsal): void {
+  rehearsal.jump(rehearsal.sceneNow(), rehearsal.clock.peek().running, true);
 }

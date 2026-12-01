@@ -33,7 +33,8 @@ try {
   assert.ok(phone, 'connected to the phone');
   let page = null;
   for (let t0 = Date.now(); Date.now() - t0 < 20000 && !page; await sleep(500)) {
-    for (const c of phone.contexts()) for (const p of c.pages()) if (p.url() === url) page = p;
+    // The editor adds the project it opened to the address.
+    for (const c of phone.contexts()) for (const p of c.pages()) if (p.url().startsWith(url)) page = p;
   }
   assert.ok(page, 'editor tab found on the phone');
   const errors = [];
@@ -51,25 +52,19 @@ try {
     await page.reload();
   }
   await page.waitForFunction(() => globalThis.simEditor !== undefined, null, { timeout: 15000 });
-  // The editor keeps its project in the browser: start from the example, whatever an earlier run left.
-  const kept = await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        const req = indexedDB.open('simulacrum');
-        req.onsuccess = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains('projects')) return (db.close(), resolve(false));
-          const tx = db.transaction('projects', 'readwrite');
-          tx.objectStore('projects').delete(globalThis.simEditor.store.project.value.id);
-          tx.oncomplete = () => (db.close(), resolve(true));
-        };
-        req.onerror = () => resolve(false);
-      }),
-  );
-  if (kept) {
-    await page.reload();
-    await page.waitForFunction(() => globalThis.simEditor !== undefined, null, { timeout: 15000 });
-  }
+  // The editor keeps its projects in the browser: start from a fresh copy of the example, whatever an earlier run left.
+  const earlier = await page.evaluate(async () => {
+    const n = (await indexedDB.databases()).some((d) => d.name === 'simulacrum');
+    await (await navigator.storage.getDirectory()).removeEntry('projects', { recursive: true }).catch(() => {});
+    await new Promise((resolve) => {
+      const req = indexedDB.deleteDatabase('simulacrum');
+      req.onsuccess = req.onerror = req.onblocked = () => resolve(null);
+    });
+    return n;
+  });
+  step('cleared earlier projects', earlier);
+  await page.goto(url);
+  await page.waitForFunction(() => globalThis.simEditor !== undefined, null, { timeout: 15000 });
   step('opened', await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints })));
 
   const cdp = await page.context().newCDPSession(page);

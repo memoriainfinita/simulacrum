@@ -71,6 +71,12 @@ export interface EditorStore {
   /** Grows with each change to what the devices show; the previews start again on it, a moment later. */
   previewVersion: ReadonlySignal<number>;
   saveState: ReadonlySignal<SaveState>;
+  /**
+   * Another tab is editing this project: this one shows it and plays its
+   * previews, but edits nothing, saves nothing and records no attempt.
+   */
+  readOnly: ReadonlySignal<boolean>;
+  setReadOnly(readOnly: boolean): void;
   ids: IdSource;
   /** Applies an edit's result. Edits of one gesture share `gesture` and are one step. Returns whether it was applied. */
   apply(result: EditResult, gesture?: string, label?: EditLabel): boolean;
@@ -100,6 +106,7 @@ export interface StoreOptions {
   deviceId?: string;
   storage: Pick<Storage, 'saveProject'>;
   ids?: IdSource;
+  readOnly?: boolean;
 }
 
 export function createStore(options: StoreOptions): EditorStore {
@@ -122,6 +129,7 @@ export function createStore(options: StoreOptions): EditorStore {
   const flowVersion = signal(0);
   const previewVersion = signal(0);
   const saveState = signal<SaveState>('saved');
+  const readOnly = signal(options.readOnly ?? false);
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let previewTimer: ReturnType<typeof setTimeout> | null = null;
@@ -130,6 +138,7 @@ export function createStore(options: StoreOptions): EditorStore {
   const save = (): Promise<void> => {
     if (saveTimer !== null) clearTimeout(saveTimer);
     saveTimer = null;
+    if (readOnly.peek()) return saving;
     const value = project.peek();
     saving = saving
       .then(() => options.storage.saveProject(value.id, value))
@@ -207,8 +216,13 @@ export function createStore(options: StoreOptions): EditorStore {
     notice,
     previewVersion,
     saveState,
+    readOnly,
+    setReadOnly(value) {
+      readOnly.value = value;
+    },
     ids: options.ids ?? randomIds,
     apply(result, gesture, label) {
+      if (readOnly.peek()) return false;
       if (result.status === 'refused') {
         notice.value = result.notice;
         return false;
@@ -225,6 +239,7 @@ export function createStore(options: StoreOptions): EditorStore {
       return true;
     },
     undo() {
+      if (readOnly.peek()) return;
       const step = history.peek().done.at(-1);
       const r = undoHistory(history.peek(), project.peek());
       if (!r || !step) return;
@@ -237,6 +252,7 @@ export function createStore(options: StoreOptions): EditorStore {
       changed(step.inverse);
     },
     redo() {
+      if (readOnly.peek()) return;
       const step = history.peek().undone.at(-1);
       const r = redoHistory(history.peek(), project.peek());
       if (!r || !step) return;
@@ -249,6 +265,7 @@ export function createStore(options: StoreOptions): EditorStore {
       changed(step.patches);
     },
     jumpTo(count) {
+      if (readOnly.peek()) return;
       const h = history.peek();
       const steps = count < h.done.length ? h.done.slice(count) : h.undone.slice(-(count - h.done.length));
       const r = jumpHistory(h, project.peek(), count);
@@ -274,6 +291,7 @@ export function createStore(options: StoreOptions): EditorStore {
       batch(() => openScene(id));
     },
     purge(entryIds) {
+      if (readOnly.peek()) return [];
       const r = purgeTrash(project.peek(), entryIds);
       if (r.project.trash.length === project.peek().trash.length) return [];
       batch(() => {

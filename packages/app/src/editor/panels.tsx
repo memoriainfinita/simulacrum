@@ -6,7 +6,7 @@
 // now, only their name.
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Signal } from '@preact/signals';
+import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { Device, SystemPack } from '@simulacrum/core';
 import type { ActorHost } from '../actor/host.ts';
 import { Stage } from '../actor/stage.tsx';
@@ -30,8 +30,22 @@ export interface EditorSettings {
   previewFps: 30 | 60;
 }
 
-/** Said once when the editor opens: the saved copy did not load. */
-export type StartupNotice = { code: 'unreadableKept'; key: string } | { code: 'unreadableNotKept' };
+/**
+ * Said when the editor opens (board U): another tab edits this project, so
+ * this one only shows it; or the project came from an older format.
+ */
+export type StartupNotice = { code: 'readOnly' } | { code: 'migrated'; from: number };
+
+/** The project as this tab holds it: kept in the browser or not, and its media that do not load. */
+export interface EditorSession {
+  /** False when the browser keeps nothing (no IndexedDB): the example, for this visit. */
+  stored: boolean;
+  /** "Editar aquí": the other tab saves and lets go, and this one reloads to edit. */
+  takeOver(): void;
+  /** Ids of media whose file this browser does not have. */
+  missing: Signal<string[]>;
+  retryMissing(): Promise<void>;
+}
 
 export interface EditorContext {
   /** The project being edited, its history and what is selected. */
@@ -42,8 +56,9 @@ export interface EditorContext {
   layouts: Signal<Layouts>;
   /** Panels on screen right now: in the dock, the tab shown in its group. */
   visible: Signal<ReadonlySet<PanelId>>;
-  settings: Signal<EditorSettings>;
+  settings: ReadonlySignal<EditorSettings>;
   startup: Signal<StartupNotice | null>;
+  session: EditorSession;
   /** The scene clock of the previews: Iniciar, Parar, Reiniciar, Saltar a, and the take they play. */
   rehearsal: Rehearsal;
 }

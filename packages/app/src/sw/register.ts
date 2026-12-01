@@ -37,3 +37,11 @@ export async function startServiceWorker(onUpdate: (apply: ApplyUpdate) => void)
     if (document.visibilityState === 'visible') registration.update().catch(() => {});
   });
 }
+
+/** Asks the server for a newer version now (Settings, "Buscar actualización"). */
+export async function checkForUpdate(): Promise<'checked' | 'unavailable'> {
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+  if (!registration) return 'unavailable';
+  await registration.update().catch(() => {});
+  return 'checked';
+}

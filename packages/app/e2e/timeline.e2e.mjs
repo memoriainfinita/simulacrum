@@ -24,7 +24,6 @@ const BROWSERS = {
   firefox: () => firefox.launch({ executablePath: firefoxPath(), firefoxUserPrefs: { 'media.volume_scale': '0.0' } }),
 };
 
-const tab = (page, name) => page.locator('.dv-tab', { hasText: name }).first();
 const ready = (page) => page.waitForFunction(() => globalThis.simEditor?.dock.value && globalThis.simEditor.previews.size > 0, null, { timeout: 10000 });
 const clock = (page) =>
   page.evaluate(() => {
@@ -106,6 +105,15 @@ async function run(name) {
     await page.keyboard.press('Escape');
     const takes = page.locator('.sim-takes');
     await takes.waitFor();
+    // Its first place is under the Inspector: the clock and the attempts are seen together.
+    assert.equal(await bar.isVisible(), true, 'the timeline stays in sight');
+    const below = await page.evaluate(() => {
+      const box = (id) => globalThis.simEditor.dock.value.api.getPanel(id).group.element.getBoundingClientRect();
+      const a = box('inspector');
+      const b = box('takes');
+      return Math.abs(a.left - b.left) < 4 && b.top >= a.bottom - 4;
+    });
+    assert.equal(below, true, 'Tomas under the Inspector');
     const attempt = takes.locator('.sim-attempt', { hasText: 'Intento 1' });
     await attempt.waitFor({ timeout: 5000 });
     await expectText(attempt, 'Editor');
@@ -134,20 +142,29 @@ async function run(name) {
     await expectText(takes, 'Sin intentos');
     await takes.getByLabel('Duración prevista').fill('00:10');
     await takes.getByLabel('Duración prevista').press('Enter');
-    // Tomas opens as a tab of the timeline's group: back to the clock to read it.
-    await tab(page, 'Línea de tiempo').click();
     await expectText(page.locator('.sim-tl-clock').first(), '00:10');
     step('+ Toma becomes active, with its planned length on the clock');
 
-    await tab(page, 'Tomas').click();
     await takes.getByLabel('Móvil de Ana', { exact: true }).selectOption({ label: 'Chat' });
-    await tab(page, 'Línea de tiempo').click();
     await bar.getByRole('button', { name: 'Reiniciar', exact: true }).click();
     await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.sceneNow() === 0);
     assert.equal(await phoneScreen(page), 's-chat', 'the take starts on its screen');
     step('the take starts from its initial state');
 
-    await tab(page, 'Tomas').click();
+    // An attempt closed by Reiniciar, with no Parar of its own: its log ends with one all the same.
+    await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
+    await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.sceneNow() > 1_500_000, null, { timeout: 8000 });
+    await bar.getByRole('button', { name: 'Reiniciar', exact: true }).click();
+    const closed = takes.locator('.sim-attempt', { hasText: 'Intento 1' });
+    await closed.waitFor({ timeout: 5000 });
+    await closed.getByRole('button', { name: 'Reproducir', exact: true }).click();
+    await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.replaying.value !== null, null, { timeout: 5000 });
+    await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.sceneNow() > 1_000_000, null, { timeout: 8000 });
+    await page.waitForFunction(() => !globalThis.simEditor.ctx.rehearsal.clock.value.running, null, { timeout: 8000 });
+    c = await clock(page);
+    assert.ok(c.nowUs > 1_500_000 && c.nowUs < 4_000_000, `the replay stops where Reiniciar closed it: ${c.nowUs}`);
+    step('an attempt closed by Reiniciar replays up to that instant');
+
     await takes.getByRole('button', { name: 'Eliminar', exact: true }).click();
     assert.equal(await rows.count(), count);
     await page.keyboard.press('Control+z');

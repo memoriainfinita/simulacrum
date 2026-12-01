@@ -14,6 +14,17 @@ import { t } from '../i18n.ts';
 import { dockOf, factoryDock, isBuiltIn, isPanel, panelState, resetSplit, sanitizeDock, splitAt, type DockJson, type PanelId, type SavedLayout } from './layouts.ts';
 import { panelName, panelNode, type EditorContext } from './panels.tsx';
 
+type Place = { with: string[]; direction?: 'left' | 'right' | 'above' | 'below' };
+
+/**
+ * Where a panel goes the first time it is shown, when it has no place of its
+ * own: Tomas under the operator or the Inspector, so the clock of the timeline
+ * and the attempts are seen together. Without one, the active group.
+ */
+const FIRST_PLACE: Partial<Record<PanelId, Place>> = {
+  takes: { with: ['operator', 'inspector'], direction: 'below' },
+};
+
 // The UMD build is a CommonJS module; the bundler hands it over as the namespace or as its default export.
 const dv = ((dvModule as { createDockview?: unknown }).createDockview ? dvModule : (dvModule as unknown as { default: typeof dvModule }).default) as typeof dvModule;
 
@@ -168,7 +179,7 @@ export class DockShell {
       return;
     }
     const s = panelState(id);
-    const place = this.places.get(id);
+    const place = this.places.get(id) ?? FIRST_PLACE[id];
     const anchor = place?.with.map((p) => this.api.getPanel(p)).find((p) => p !== undefined);
     let position: Parameters<DockviewApi['addPanel']>[0]['position'];
     if (anchor) position = place!.direction ? { referenceGroup: anchor.group, direction: place!.direction } : { referenceGroup: anchor.group };
@@ -176,7 +187,8 @@ export class DockShell {
     this.api.addPanel({ id, component: s.contentComponent, tabComponent: s.tabComponent, title: panelName(id), renderer: 'always', ...(position ? { position } : {}) });
   }
 
-  private readonly places = new Map<PanelId, { with: string[]; direction?: 'left' | 'right' | 'above' | 'below' }>();
+  /** Where each panel hidden in this session was, to show it there again. */
+  private readonly places = new Map<PanelId, Place>();
 
   private placeOf(panel: IDockviewPanel): { with: string[]; direction?: 'left' | 'right' | 'above' | 'below' } {
     const others = panel.group.panels.filter((p) => p !== panel).map((p) => p.id);

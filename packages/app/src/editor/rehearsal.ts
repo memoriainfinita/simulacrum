@@ -99,6 +99,8 @@ export class Rehearsal {
   /** At 00:00 since the last restart or jump there: Iniciar begins a new attempt. */
   private pristine = true;
   private generation = 0;
+  /** The project the previews were last built from: a later notice of an older change has nothing to redo. */
+  private builtFrom: Project | null = null;
   private sceneId: string;
 
   constructor(private readonly options: RehearsalOptions) {
@@ -117,8 +119,11 @@ export class Rehearsal {
         return;
       }
       if (v === version && f === fps) return;
+      const sameFps = f === fps;
       version = v;
       fps = f;
+      // Built after that change already (Iniciar, Reiniciar, a jump): an attempt just begun goes on.
+      if (sameFps && this.builtFrom === options.store.project.peek()) return;
       this.jump(this.sceneNow(), this.clock.peek().running);
     });
     this.restart();
@@ -189,7 +194,8 @@ export class Rehearsal {
    * actor's inputs are not replayed). A recorded attempt ends here.
    */
   jump(sceneUs: number, play = false, keepPristine = false): void {
-    if (!keepPristine) this.pristine = false;
+    // Paused at 00:00 the previews are as the take starts, whatever brought them there (an edit, a new take).
+    this.pristine = keepPristine || (sceneUs <= 0 && !play);
     const project = this.options.store.project.peek();
     const scene = project.scenes.find((s) => s.id === this.sceneId);
     if (!scene) return;
@@ -276,10 +282,12 @@ export class Rehearsal {
   private async build(project: Project, states: Record<string, DeviceState>, how: { attempt: Attempt | null; replay?: Attempt }): Promise<boolean> {
     const { attempt } = how;
     const generation = ++this.generation;
+    this.builtFrom = project;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
     const old = this.hosts.peek();
     const wasRecording = this.attempt.peek() !== null;
+    if (wasRecording) this.endAttempt(old);
     const created = await Promise.all(
       Object.entries(states).map(([deviceId, state]) =>
         ActorHost.start({
@@ -324,9 +332,22 @@ export class Rehearsal {
     return Promise.all([...this.hosts.peek().values()].map((h) => h.save()));
   }
 
+  /**
+   * An attempt ends (Reiniciar, a jump, another take, leaving): a Parar at
+   * this instant goes into each log still running, so its replay stops where
+   * the attempt did.
+   */
+  private endAttempt(hosts: ReadonlyMap<string, ActorHost>): void {
+    const at = this.options.clock.monotonic();
+    for (const h of hosts.values()) {
+      if (h.state.clock.running) h.inject({ type: 'clock', command: { kind: 'pause', atCentralUs: at }, centralUs: at });
+    }
+  }
+
   /** Stops every preview (leaving the editor). */
   dispose(): Promise<unknown> {
     this.generation++;
+    if (this.attempt.peek()) this.endAttempt(this.hosts.peek());
     return Promise.all([...this.hosts.peek().values()].map((h) => h.stop()));
   }
 }

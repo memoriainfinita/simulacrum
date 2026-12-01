@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: decidir la altura de la barra superior en el móvil (ver bloque 9 en Status), y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
+Siguiente paso: correr `e2e/editor.phone.mjs` en el Xiaomi con la barra superior en una fila, y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
 
 ## Project
 
@@ -88,10 +88,11 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Escenas y dispositivos (bloque 9, 2026-12-01, diseño aprobado por mykl ese día con las tres decisiones de producto recomendadas; todo en `docs/captura-2026-12-01-b.md`, con las decisiones de la implementación, aprobadas por mykl ese día; commits `efa12d1` y `30d1c1b`):
   - Formato 3 (`format/v3.ts`): gesto oculto con `sizePx`, `flashUs`, `scripted` y `autoStartDelayUs` en la simulación del dispositivo; `carrier` en la hora de la ficción; `participant.system` opcional (batería, cobertura y wifi propios en la escena); entrada `flow` en la papelera. Migración que cubre también la papelera
   - Núcleo: `removeFromScene`, `addToScene`, `setDeviceType` y `resizeDevice` (`edit/device.ts`); la última escena no va a la papelera; un flujo copiado se trae sus variables y mensajes; escritura libre con la guionizada desactivada
-  - Editor: menú de la escena en la barra superior (`editor/ScenesBar.tsx`: escenas, nueva, duplicar, renombrar y reordenar, ajustes, + Dispositivo, añadir a esta escena, eliminar), diálogo Añadir dispositivo, Inspector de la escena y del dispositivo (`editor/SceneInspector.tsx`), papelera tras el menú Proyecto (`editor/TrashDialog.tsx`), zonas seguras en el panel Pantalla, operador de red en la barra de estado de "Móvil oscuro". `Modal` con `<dialog>` nativo y `usePopover` en `editor/popover.tsx`. En el móvil, menús y diálogos como hojas inferiores, la barra superior en dos filas y la Papelera en Más
+  - Editor: menú de la escena en la barra superior (`editor/ScenesBar.tsx`: escenas, nueva, duplicar, renombrar y reordenar, ajustes, + Dispositivo, añadir a esta escena, eliminar), diálogo Añadir dispositivo, Inspector de la escena y del dispositivo (`editor/SceneInspector.tsx`), papelera tras el menú Proyecto (`editor/TrashDialog.tsx`), zonas seguras en el panel Pantalla, operador de red en la barra de estado de "Móvil oscuro". `Modal` con `<dialog>` nativo y `usePopover` en `editor/popover.tsx`. En el móvil, menús y diálogos como hojas inferiores, la barra superior en una fila (escena, dispositivos, Deshacer, Rehacer) y Historial, Papelera y Paneles en Más
   - Pruebas: Vitest 176 en el núcleo y 83 en la app; `e2e/scenes.e2e.mjs` en Chrome y Firefox (sin cubrir aún: arrastrar por el asa al reordenar escenas y el destino de una pantalla restaurada). `pnpm --dir packages/app e2e` corre los seis. Build: módulo del editor 945 KB (225 KB gzip)
   - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado: barra superior en dos filas, menú de la escena como hoja, escena nueva y deshacer con el dedo, Papelera desde Más. Tres pasos del bloque 8 se ajustaron porque al lienzo del panel Pantalla le quedan 273 px de alto en el móvil. Después se borraron del Chrome del móvil las bases, la carpeta `projects` de OPFS y las pestañas de prueba
-  - Pendiente de decidir: en el móvil, la barra superior en dos filas (109 px) deja al lienzo del panel Pantalla 273 px de alto
+  - Después mykl eligió una sola fila: la barra baja a 45 px y el lienzo del panel Pantalla sube a 335 px. Verificado en el panel del navegador a 366x675; falta correr en el Xiaomi la prueba ya ampliada (fila única, Historial y Paneles desde Más)
+  - Inestable en el PC, sin relación con el bloque: en Chrome, `e2e/data.e2e.mjs` a veces no abre `grabacion.webm` al importar (2 de 4 pasadas el 2026-12-01)
   - Arreglos que salieron al probar: campos numéricos y selectores sin estilo, filtros de la papelera en columna, nombre de escena nueva con cero delante, barra superior del móvil sin sitio (las pestañas de dispositivo medían 0 px desde antes), y en el móvil tocar un elemento ya seleccionado no abría su hoja
   - Lienzo actualizado: AM, AH, AT y BC (versión 113)
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz

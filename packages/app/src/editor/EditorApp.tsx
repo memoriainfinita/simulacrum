@@ -56,11 +56,14 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
         <span class="sim-spacer" />
         <SaveState store={ctx.store} />
         <UndoButtons store={ctx.store} />
-        <HistoryButton store={ctx.store} />
+        {/* On a phone one row holds only the scene, its devices and undo: the rest is under Más. */}
+        {!phone && <HistoryButton store={ctx.store} />}
         {!phone && <ProjectMenu ctx={ctx} />}
-        <button ref={panelsButton} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-          {t.panelsButton}
-        </button>
+        {!phone && (
+          <button ref={panelsButton} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+            {t.panelsButton}
+          </button>
+        )}
       </header>
       {ctx.startup.value && (
         <div role="alert" class="sim-notice sim-startup-notice">
@@ -75,7 +78,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
           {t.layoutFailed}
         </p>
       )}
-      {phone ? <PhoneShell ctx={ctx} /> : <DockArea ctx={ctx} onDock={setDock} onTabMenu={(r) => (tabMenu.value = r)} />}
+      {phone ? <PhoneShell ctx={ctx} onPanels={() => setMenuOpen(true)} /> :<DockArea ctx={ctx} onDock={setDock} onTabMenu={(r) => (tabMenu.value = r)} />}
       {menuOpen && (
         <PanelsMenu
           ctx={ctx}
@@ -119,7 +122,8 @@ const PHONE_TABS: { id: PanelId | 'more'; label: () => string }[] = [
 ];
 const PHONE_MORE: PanelId[] = PANELS.filter((p) => p !== 'map' && p !== 'screen' && p !== 'timeline' && p !== 'inspector');
 
-function PhoneShell({ ctx }: { ctx: EditorContext }) {
+function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => void }) {
+  const [history, setHistory] = useState(false);
   const [view, setView] = useState<PanelId>('map');
   const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -179,7 +183,18 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
               {panelName(p)}
             </button>
           ))}
-          {/* On a phone the top bar has no room for the Proyecto menu: its only entry lives here. */}
+          {/* On a phone the top bar has room for the scene, its devices and undo only: the rest lives here. */}
+          <button
+            type="button"
+            role="menuitem"
+            class="sim-menu-item sim-more-first"
+            onClick={() => {
+              setMore(false);
+              setHistory(true);
+            }}
+          >
+            {t.history}
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -192,9 +207,21 @@ function PhoneShell({ ctx }: { ctx: EditorContext }) {
             <span>{t.sc.trash}</span>
             <small>{trashCount > 0 ? String(trashCount) : ''}</small>
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="sim-menu-item"
+            onClick={() => {
+              setMore(false);
+              onPanels();
+            }}
+          >
+            {t.panelsButton}
+          </button>
         </div>
       )}
       {trash && <TrashDialog ctx={ctx} onClose={() => setTrash(false)} />}
+      {history && <HistoryPanel store={ctx.store} onClose={() => setHistory(false)} />}
       <nav class="sim-phone-nav">
         {PHONE_TABS.map((tab) => (
           <button
@@ -420,6 +447,10 @@ function DeviceTabs({ store }: { store: EditorStore }) {
   const project = store.project.value;
   const devices = store.scene.value.participants.map((p) => project.devices.find((d) => d.id === p.deviceId)).filter((d) => d !== undefined);
   const current = store.deviceId.value;
+  // On a narrow bar the tabs scroll: keep the chosen one in view.
+  useEffect(() => {
+    document.querySelector<HTMLElement>(`[data-device-tab="${CSS.escape(current)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [current]);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();

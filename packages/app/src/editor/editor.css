@@ -780,22 +780,39 @@ body,
 }
 
 @media (max-width: 767px) {
-  /* Two rows: the scene and its devices, then the actions. One row has no room for both. */
+  /* One row: the scene, its devices (scrolling when they do not fit) and undo. History, the trash and the panels are under Más. */
   .sim-topbar {
     gap: 6px;
-    padding: 4px 6px;
-    height: auto;
-    flex-wrap: wrap;
+    padding: 0 6px;
   }
   .sim-topbar .sim-scene-button {
     flex: none;
+    max-width: 110px;
   }
   .sim-topbar .sim-device-tabs {
     flex: 1 1 0;
+    scrollbar-width: none;
+  }
+  .sim-topbar .sim-device-tab {
+    flex: none;
+    white-space: nowrap;
   }
   .sim-topbar .sim-spacer {
-    flex-basis: 100%;
-    height: 0;
+    display: none;
+  }
+  .sim-topbar .sim-button {
+    padding-inline: 8px;
+  }
+  .sim-history,
+  .sim-panels-menu {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    box-sizing: border-box;
+    max-height: 80vh;
+    border-radius: 12px 12px 0 0;
   }
   .sim-brand,
   .sim-scene,
@@ -2383,9 +2400,6 @@ button.sim-place:hover {
   .sim-frame-preview {
     display: none;
   }
-  .sim-scene-button {
-    max-width: 140px;
-  }
 }
 @media (pointer: coarse) {
   .sim-scene-menu .sim-menu-item,
@@ -2395,7 +2409,9 @@ button.sim-place:hover {
     min-height: 44px;
   }
 }
-.sim-more .sim-more-trash {
+.sim-more .sim-more-first {
   border-top: 1px solid var(--sim-line);
+}
+.sim-more .sim-more-trash {
   justify-content: space-between;
 }

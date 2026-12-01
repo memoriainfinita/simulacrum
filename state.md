@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: que mykl revise las decisiones de la implementación del bloque 8 (`docs/captura-2026-12-01.md`); después, diseñar el bloque 9 de `docs/plan.md` (Escenas y dispositivos).
+Siguiente paso: diseñar el bloque 9 de `docs/plan.md` (Escenas y dispositivos).
 
 ## Project
 
@@ -76,7 +76,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado: asa que se toca a 34 % de zoom, conectar con dos toques, selector como hoja inferior, pulsación larga con lugar elegido, + Acción, Vibrar y dos Deshacer con el dedo. Después se borraron del Chrome del móvil las bases `simulacrum` y `simulacrum-user`, la carpeta `projects` de OPFS y las pestañas de prueba
   - Arreglos que salieron al probar: tocar el asa enfocaba el nodo y abría la hoja; un clic fantasma elegía opción; el asa medía 9 px a poco zoom
   - Lienzo actualizado: AD y AU (versión 109)
-- Editor de pantalla (bloque 8, 2026-12-01, diseño aprobado por mykl ese día; decisiones de producto e implementación en `docs/captura-2026-12-01.md`, las de implementación pendientes de su revisión):
+- Editor de pantalla (bloque 8, 2026-12-01, diseño aprobado por mykl ese día; decisiones de producto e implementación en `docs/captura-2026-12-01.md`, las de implementación aprobadas también ese día):
   - Formato 2 (`format/v2.ts`): leído pasa a la conversación (`readWhen`), con migración que cubre también la papelera; la Conversación gana la llegada "en un instante de la escena" y el evento `conversationEnded`; la zona táctil gana `points` (zona libre, recortada en el actor con `clip-path`) y `feedback` (sombreado, destello, ninguna). `ENGINE_VERSION` sigue en 1; el ejemplo sigue en el formato 1 y se migra al abrir
   - Panel Pantalla (`editor/ScreenPanel.tsx`, `screenModel.ts`): pantallas y capas a la izquierda (menú y cajón si el panel es estrecho), la pantalla dibujada con el `ScreenView` del actor y una capa de edición encima. Paleta con clic o arrastre, selector de medio y de rol, mover y redimensionar con guías (Alt las quita), un paso por gesto, teclado completo (Tab, flechas, Alt, Ctrl+D, Supr, Ctrl+[ y ], Ctrl+C y V), orden de capas arrastrando o con Alt+flechas, zoom con Ctrl+rueda, botones y Ajustar. Un elemento de menos de 28 px en pantalla se mueve desde dentro y sus esquinas van fuera. Sobre imagen: imagen de fondo, zona rectangular y zona libre punto a punto. El lienzo dibuja todos los mensajes y los elementos condicionales
   - Inspector del elemento (`editor/ElementInspector.tsx`): nombre, marco, campos de cada tipo, "+ Marcador" con los nombres en el idioma de la interfaz, estilo con roles del paquete o valor propio, "Visible si", reglas, Duplicar y Quitar. Zona: Destino (atajo a su regla de toque, o de clic en PC), Respuesta visual, forma y "Hacer rectangular". Conversación: contacto, leído, tabla de mensajes con detalle, "+ Mensaje", Alt+flechas, Importar texto con vista previa (respeta el contacto que ya tenga) y "+ Al terminar"

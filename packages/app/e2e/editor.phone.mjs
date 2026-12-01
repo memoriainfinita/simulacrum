@@ -631,6 +631,41 @@ try {
     d.load({ id: 'scene', name: '', dock: null });
   });
   await cdp.send('Emulation.clearDeviceMetricsOverride');
+
+  // Home on the phone (block 11): one column, a bottom bar with Home and Settings, settings a page at a time.
+  const projectId = await page.evaluate(() => globalThis.simEditor.store.project.value.id);
+  await page.goto(`http://localhost:${PORT}/?t=${Date.now()}`);
+  await page.waitForSelector('.sim-home[data-phone] .sim-card', { timeout: 15000 });
+  const homeNav = page.locator('.sim-home-nav');
+  const homeItems = (await homeNav.getByRole('button').allInnerTexts()).map((s) => s.trim());
+  assert.ok(homeItems.length === 2 && /^(Inicio|Home)$/.test(homeItems[0]) && /^(Ajustes|Settings)$/.test(homeItems[1]), 'bottom bar: Home and Settings');
+  const cards = page.locator('.sim-card');
+  const lefts = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+  assert.ok(lefts.length >= 2 && lefts.every((x) => x === lefts[0]), 'cards in one column');
+  const recent = page.locator('section[aria-labelledby="sim-recent"] .sim-card');
+  assert.equal(await recent.count(), 1, 'the project of this run is the only recent one');
+  assert.ok((await recent.locator('a.sim-card-open').getAttribute('href')).includes(encodeURIComponent(projectId)), 'its card opens it');
+  // The thumbnail is the start screen drawn, not an empty box.
+  await page.waitForFunction(() => (document.querySelector('section[aria-labelledby="sim-recent"] .sim-card-thumb')?.childElementCount ?? 0) > 0, null, { timeout: 10000 });
+  await tap(await center(recent.locator('.sim-card-menu-button')));
+  const cardMenu = page.getByRole('menu');
+  assert.equal(await cardMenu.getByRole('menuitem').count(), 5, 'Abrir, Duplicar, Exportar, Cambiar nombre, Eliminar');
+  await page.keyboard.press('Escape');
+  await cardMenu.waitFor({ state: 'detached' });
+  step('phone home: one column, a thumbnail, the card menu by touch', { cards: lefts.length });
+  await tap(await center(homeNav.getByRole('button').nth(1)));
+  const settingsNav = page.locator('.sim-settings-nav');
+  await settingsNav.waitFor();
+  assert.equal(await page.locator('.sim-settings-page').count(), 0, 'the list first');
+  await tap(await center(settingsNav.getByRole('button').nth(1)));
+  await page.locator('#sim-settings-title').waitFor();
+  assert.equal(await settingsNav.count(), 0, 'the category on its own page');
+  await tap(await center(page.locator('.sim-settings-head').getByRole('button')));
+  await settingsNav.waitFor();
+  await tap(await center(homeNav.getByRole('button').first()));
+  await page.waitForSelector('.sim-home .sim-card');
+  step('phone settings: the list, a category page, back, and Home again');
+  assert.deepEqual(errors, []);
 } catch (e) {
   failed = true;
   console.error('  FAILED', e);

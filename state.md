@@ -1,13 +1,13 @@
 ---
 created: 2026-11-04
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 ---
 
 # simulacrum — state
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: pasada del bloque 11 en el Xiaomi con `e2e/editor.phone.mjs` (pendiente: el móvil estaba bloqueado); después, diseñar el bloque 12 de `docs/plan.md` (Red y operador).
+Siguiente paso: diseñar el bloque 12 de `docs/plan.md` (Red y operador).
 
 ## Project
 
@@ -112,6 +112,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Avisos: formato más nuevo, proyecto dañado con sus copias, migrado, medios que no cargan con Reintentar y Quitar, resultado de exportar e importar
   - Arreglo que salió: las reglas del tema del dock y las pestañas de 44 px de tableta nunca se aplicaban (`className` de dockview no llega a `.dv-shell`)
   - Pruebas: Vitest 192 en el núcleo y 102 en la app; `e2e/project.e2e.mjs` nuevo en Chrome y Firefox; los demás e2e pasan a `?actor` o a abrir un proyecto. `pnpm --dir packages/app e2e` corre los ocho. Build: módulo del editor 947 KB (228 KB gzip), Inicio 57 KB (19 KB gzip)
+  - Probado en el Xiaomi el 2026-12-02 con `e2e/editor.phone.mjs` ampliado, que pasa entera: Inicio en una columna con la miniatura dibujada, el menú de la tarjeta con el dedo, la barra de abajo con Inicio y Ajustes, y Ajustes como lista y una página por categoría con vuelta atrás. Después se borraron del Chrome del móvil las bases, OPFS y las pestañas de prueba
   - Inestable: `editor.e2e` en Chrome, un clic sin respuesta en 30 s en la pasada entera (no se repitió en seis pasadas sueltas)
   - Lienzo actualizado: O, L, W, U y M6 (versión 118); las versiones anteriores, en Archivo
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz

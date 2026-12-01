@@ -17,10 +17,10 @@ Orden de los bloques, confirmado por mykl el 2026-11-26. Las letras son tableros
 6. Datos (Q, P, M4): variables, mensajes y órdenes; biblioteca de medios con OPFS e importación (`96ac27e`)
 7. Reglas (AD, AU): selector de eventos y acciones, Inspector de la regla, reglas del dispositivo, conectar pantallas arrastrando o con dos toques (`ae1d052`)
 8. Editor de pantalla (G, H, AZ, BA, AN): Construir y Sobre imagen, marcadores y visibilidad, Conversación (`7125c86`)
+9. Escenas y dispositivos (AT, AF, AM, AH, BC, AY): escenas del proyecto, añadir dispositivo, ajustes de la escena y del dispositivo, ajustes de simulación, papelera, zonas seguras. Las medidas de encaje por navegador de AY van con el bloque 12 (`efa12d1`)
 
 ## Por hacer
 
-9. Escenas y dispositivos (AT, AF, AM, AH, BC, AY): escenas del proyecto, añadir dispositivo, hora de la ficción, ajustes de simulación, papelera, encaje
 10. Tiempo y tomas (J, AE, M2): línea de tiempo, saltar a un instante, tomas y registro de entradas
 11. Proyecto e inicio (O, L, W, U, M6): proyectos recientes, archivo `.simulacrum`, Ajustes, avisos de proyecto
 12. Red y operador (F, D, E, R, N, N2, AX, AV, AW, BB, L): emparejamiento, central y operadores, envío de escenas, Preparar, asignar dispositivo, toma de control, escenas durante el rodaje

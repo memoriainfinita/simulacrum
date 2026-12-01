@@ -7,7 +7,7 @@ last_updated: 2026-12-01
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: diseñar el bloque 9 de `docs/plan.md` (Escenas y dispositivos).
+Siguiente paso: que mykl revise las decisiones de la implementación del bloque 9 (`docs/captura-2026-12-01-b.md`), correr `e2e/editor.phone.mjs` en el Xiaomi, y después diseñar el bloque 10 de `docs/plan.md` (Tiempo y tomas).
 
 ## Project
 
@@ -85,6 +85,14 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado. Después se borraron del Chrome del móvil las bases, la carpeta `projects` de OPFS y las pestañas de prueba
   - Arreglos que salieron al probar: la consulta de contenedor no podía cambiar el propio contenedor (el panel estrecho no se apilaba); los tiradores tapaban un elemento pequeño; el aviso de la herramienta reajustaba la vista al aparecer; roles de color sin traducir
   - Lienzo actualizado: G, H, AZ, AN y M1 (versión 111)
+- Escenas y dispositivos (bloque 9, 2026-12-01, diseño aprobado por mykl ese día con las tres decisiones de producto recomendadas; todo en `docs/captura-2026-12-01-b.md`, donde las decisiones de la implementación esperan aprobación; commit `efa12d1`):
+  - Formato 3 (`format/v3.ts`): gesto oculto con `sizePx`, `flashUs`, `scripted` y `autoStartDelayUs` en la simulación del dispositivo; `carrier` en la hora de la ficción; `participant.system` opcional (batería, cobertura y wifi propios en la escena); entrada `flow` en la papelera. Migración que cubre también la papelera
+  - Núcleo: `removeFromScene`, `addToScene`, `setDeviceType` y `resizeDevice` (`edit/device.ts`); la última escena no va a la papelera; un flujo copiado se trae sus variables y mensajes; escritura libre con la guionizada desactivada
+  - Editor: menú de la escena en la barra superior (`editor/ScenesBar.tsx`: escenas, nueva, duplicar, renombrar y reordenar, ajustes, + Dispositivo, añadir a esta escena, eliminar), diálogo Añadir dispositivo, Inspector de la escena y del dispositivo (`editor/SceneInspector.tsx`), papelera tras el menú Proyecto (`editor/TrashDialog.tsx`), zonas seguras en el panel Pantalla, operador de red en la barra de estado de "Móvil oscuro". `Modal` con `<dialog>` nativo y `usePopover` en `editor/popover.tsx`. En el móvil, menús y diálogos como hojas inferiores, la barra superior en dos filas y la Papelera en Más
+  - Pruebas: Vitest 176 en el núcleo y 83 en la app; `e2e/scenes.e2e.mjs` en Chrome y Firefox. `pnpm --dir packages/app e2e` corre los seis. Build: módulo del editor 945 KB (225 KB gzip)
+  - Sin probar en el Xiaomi: no estaba conectado. `e2e/editor.phone.mjs` ya lleva los pasos del bloque 9
+  - Arreglos que salieron al probar: campos numéricos y selectores sin estilo, filtros de la papelera en columna, nombre de escena nueva con cero delante, barra superior del móvil sin sitio (las pestañas de dispositivo medían 0 px desde antes)
+  - Lienzo actualizado: AM, AH, AT y BC (versión 113)
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva
@@ -94,7 +102,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - Registro completo de las pruebas del PC y del Xiaomi: `docs/pruebas-2026-11-04.md`
 - Git local iniciado el 2026-11-04 (rama `main`, sin remoto). `.gitignore` deja fuera `node_modules`, `spikes/dist-flow`, `spikes/results/pc/` y los binarios de resultados (PNG, MP4, WebM, audio). Tras un clon: `pnpm install`, `pnpm exec vite build` y regenerar con `tests/render.mjs` el vídeo `results/render/chrome-A.mp4` que usan `render3` y `render4`; `pages/assets/georgia.ttf` es una copia de la fuente de Windows y hay que ponerla a mano. Antes de publicar: revisar IPs de la red local, el nombre de la wifi del router y rutas locales en `state.md`, `docs/` y `spikes/results/*.json`
 - `spikes/pages/assets/georgia.ttf` es una copia de la fuente de Windows solo para pruebas: no publicar ni subir a ningún repositorio
-- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día. Desde el 2026-11-25 el lienzo tiene dos páginas, Diseño y Archivo (M1 a M6 pasaron a Diseño); versión 111
+- Lienzo de interfaz: https://claude.ai/artifact/AAFMgpJLrHaF8qCyXPZ9aK. Tableros A a W confirmados por mykl (disposición C como base, con layout personalizable por el usuario). Del 2026-11-05, aceptados AE, AJ y AL. Revisados el 2026-11-25 (detalle en `docs/captura-2026-11-25.md`): AT, AU, AV, Y, AD, AI, AF, AH, AW, AX, AY, AZ, BA, BB, AM a AS, AG, AK, M1 a M6; reabiertos por el tipo PC N e I, y añadido N2 (preparar en PC). Todos los tableros revisados; añadido BC (papelera del proyecto); el inventario (M) está al día. Desde el 2026-11-25 el lienzo tiene dos páginas, Diseño y Archivo (M1 a M6 pasaron a Diseño); versión 113
 - Marca: logo 6 (visor), acento orquídea #b183f0 (texto sobre acento #100d1a), acento del tema claro #8c5dd7 (texto blanco); lo descartado está en la página "Archivo" del lienzo
 - Tipos de dispositivo: móvil, tableta, PC (interactivo, con teclado y ratón) y monitor (salida sin interacción); PC añadido el 2026-11-25
 - Dock: dockview-core 8.9.0 exacta con capa propia (8.6.1 hasta el 2026-11-26; mykl aprobó subir ese día). dockview-core es MIT; la navegación espacial y el acoplado por teclado son de pago (dockview-enterprise) y no se usan: el teclado lo hace la capa propia. Alternativas revisadas el 2026-11-26 sin nada mejor (detalle en `docs/captura-2026-11-26.md`)
@@ -116,6 +124,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 ## TODO
 
+- [ ] Bloque 9 en el Xiaomi: correr `e2e/editor.phone.mjs` (barra superior en dos filas, menú de la escena como hoja, escena nueva y deshacer con el dedo, Papelera desde Más) y limpiar después el Chrome del móvil
 - [ ] Capa de color de la calibración (temperatura de color y corrección): va con la calibración (decidido el 2026-11-26)
 - [ ] "Móvil oscuro" aún no tiene diálogo ni icono de app (ni los de PC: ventana, menú, escritorio, barra de tareas)
 - [ ] En una pestaña de Chrome (sin instalar) sigue pasando: el primer Atrás sale de la pantalla completa y el aviso de Chrome abajo se come toques unos segundos. La preparación debe pedir instalar la app en los dispositivos Android

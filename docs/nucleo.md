@@ -74,7 +74,9 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - Retroceso borra un paso;
   - Intro con el guion completo lanza "Texto enviado";
   - un campo con foco se queda con todas las teclas, Esc incluida, y las reglas de tecla no saltan;
-  - un toque o clic en un campo o una Conversación le da el foco; en cualquier otro sitio lo suelta.
+  - un toque o clic en un campo o una Conversación le da el foco; en cualquier otro sitio lo suelta;
+  - desactivada en el dispositivo (`scripted: false`, desde el formato 3), el actor escribe libremente: cada tecla añade su carácter, Retroceso borra el último, e Intro envía lo escrito si no está vacío y lanza "Texto enviado". Lo escrito vive en el estado de la pantalla (`free`) y se vacía al enviarlo.
+- Arranque sin operador: el reloj arranca tras la claqueta más `autoStartDelayUs` del dispositivo (desde el formato 3).
 - Teclas: la entrada lleva el carácter (`key`) y, si lo hay, la tecla física (`code`). Una regla con modificadores y `code` compara la tecla física, porque el carácter cambia con la distribución (Mayús+2 da "@" o '"'); sin modificadores, o sin `code`, compara el carácter sin distinguir mayúsculas.
 - Conversación:
   - "tras el anterior" cuenta desde la última llegada; para el primer mensaje, desde la primera entrada en la pantalla;
@@ -100,7 +102,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
 - Una operación repetida (mismo dispositivo y secuencia) se ignora.
 - Compactación: cada variable guarda solo las operaciones desde su última escritura; lo anterior ya no cuenta. Una operación que llega tarde y es anterior a esa escritura se ignora, porque la escritura la taparía. El valor es el mismo que con la lista entera, y la lista no crece sin límite en una toma larga.
 - "Variable cambia" salta con las escrituras de otros dispositivos solo si cambia el valor final.
-- Batería, cobertura y wifi son variables `system:*` de cada dispositivo. Toman su valor inicial de la hora de la ficción y no se difunden a la red.
+- Batería, cobertura y wifi son variables `system:*` de cada dispositivo. Toman su valor inicial de la hora de la ficción, o del propio del participante en esa escena (`participant.system`, desde el formato 3), y no se difunden a la red.
 - Los mensajes llevan el instante de envío en hora del central. Se descartan si llegan con más de 2 s de retraso, con el aviso `messageDropped` y `reason: late`.
 - Un mensaje repetido (mismo origen y secuencia) se ignora.
 
@@ -125,7 +127,8 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - `reservedId`: variable del usuario con el prefijo `system:`.
 - Ningún aviso bloquea la carga.
 - Migraciones encadenadas de n a n+1. Migrar un proyecto migra también las líneas de sus registros.
-- Versiones: `FORMAT_VERSION = 2` y `ENGINE_VERSION = 1`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
+- Versiones: `FORMAT_VERSION = 3` y `ENGINE_VERSION = 1`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
+- La migración de 2 a 3 (`format/v3.ts`, 2026-12-01, bloque 9) rellena los campos nuevos, también en la papelera: en la simulación de cada dispositivo, `hiddenGesture.sizePx` 64 (en coordenadas del perfil), `flashUs` 120000, `scripted` activada y `autoStartDelayUs` 0; en la hora de la ficción, `carrier` vacío (el operador de red, que la barra de estado muestra solo si tiene texto). `participant.system` (batería, cobertura y wifi propios del dispositivo en la escena) es opcional y no se rellena.
 
 ## Registro, instantánea y runtime
 
@@ -186,15 +189,19 @@ Diseño aprobado por mykl el 2026-11-25.
   - Cada edición, y cada restauración desde la papelera, comprueba el elemento que deja contra su esquema (`invalidEdit`); las referencias entre elementos siguen siendo avisos de `checkIntegrity`.
   - `id`, `type` y el dispositivo de un participante no se cambian, y las listas de dentro de un elemento (pantallas, reglas, tomas...) no se sustituyen enteras: se editan elemento a elemento, para que lo eliminado pase por la papelera y la pantalla de inicio siga protegida (`fieldNotEditable`).
   - Del proyecto mismo solo se edita el nombre (`{kind:'project'}`).
-  - Escenas, pantallas, dispositivos, medios y paquetes no se quitan con `remove`: van a la papelera (`useTrash`).
+  - Escenas, pantallas, dispositivos, medios y paquetes no se quitan con `remove`: van a la papelera (`useTrash`). La última escena no va a la papelera (`lastScene`).
   - Duplicar pantalla, elemento o regla da ids nuevos a todo lo copiado y apunta a las copias las referencias internas; una escena copiada conserva los ids de dentro, que son únicos por escena, salvo los de sus tomas, que son nuevos y sin grabaciones (los registros se guardan por id de toma). Un nombre repetido pasa a «(2)» (`uniqueName`).
-  - `createScene` (AT): cada dispositivo con mapa vacío o con su flujo copiado de otra escena; variables y mensajes copiados de otra escena si se pide.
+  - `createScene` (AT): cada dispositivo con mapa vacío o con su flujo copiado de otra escena; variables y mensajes copiados de otra escena si se pide. Un flujo copiado se trae además las variables y los mensajes que usa y que la escena nueva no tenga.
+  - `addToScene` (AT): un dispositivo del proyecto entra en una escena con mapa vacío o con su flujo copiado de otra, con las variables y mensajes que use; un dispositivo que ya está se rechaza (`alreadyInScene`).
+  - `setDeviceType` (`device.ts`, AF): cambia el tipo y ajusta lo que depende de él (teclado emulado, sin respuesta a toques en un monitor, la vibración pasa a destello fuera de móvil y tableta). Las reglas que dejan de funcionar no se tocan: dan `eventNotForDevice`.
+  - `resizeDevice` (`device.ts`, AF): cambia resolución y orientación del perfil; con "ajustar", escala en el mismo paso los marcos y los puntos de las zonas libres de todas las escenas, cada eje por su lado.
   - `createDevice` (AF): el dispositivo y su flujo en la escena que se edita, con mapa vacío o copiando el flujo de otro dispositivo en cada escena donde esté; un solo paso.
 - Historial (`history.ts`, AL): lineal y solo de la sesión; no se guarda, y tras la toma de control el nuevo central empieza vacío. Deshacer, rehacer y «Volver a este punto» (`jumpTo`). Los cambios con la misma clave de gesto (arrastrar, escribir en un campo) se funden en un paso. Una edición nueva borra lo que había para rehacer.
 - Papelera (`trash.ts`, BC):
-  - `moveToTrash` es un paso del historial. Un dispositivo se lleva su flujo de cada escena; los mensajes, la claqueta y las tomas que lo nombran se quedan y dan `brokenReference` hasta restaurarlo. La pantalla de inicio no se elimina hasta elegir otra (`startScreenInUse`).
+  - `moveToTrash` es un paso del historial. `removeFromScene` lleva a la papelera solo el flujo de un dispositivo en una escena (entrada `flow`, desde el formato 3); el dispositivo sigue en el proyecto. Un dispositivo se lleva su flujo de cada escena; los mensajes, la claqueta y las tomas que lo nombran se quedan y dan `brokenReference` hasta restaurarlo. La pantalla de inicio no se elimina hasta elegir otra (`startScreenInUse`).
   - `planRestore` dice qué otras entradas necesita cada una (medios, paquete, su dispositivo o su escena; una escena, los dispositivos de sus participantes), si el nombre está en uso y con cuál se restauraría, y si una pantalla necesita otro dispositivo de destino.
-  - `restore` restaura en un solo paso, primero paquetes y medios y al final pantallas, cada cosa al final de su lista, no en su posición original. Una pantalla llevada a otro flujo recibe ids nuevos si chocan.
+  - Un flujo necesita su escena y su dispositivo si están en la papelera, y no se restaura sobre un dispositivo que ya está en la escena (`alreadyInScene`).
+  - `restore` restaura en un solo paso, primero paquetes y medios, luego dispositivos, escenas y flujos, y al final pantallas, cada cosa al final de su lista, no en su posición original. Una pantalla llevada a otro flujo recibe ids nuevos si chocan.
   - Las entradas de la papelera no se validan al cargar (`item` admite cualquier tipo). Una migración del formato debe migrar también los elementos de la papelera según su `kind`.
   - `purge` elimina para siempre y devuelve los archivos que el host puede borrar (medio, carpeta del paquete, registros de las tomas de una escena). No es un paso del historial: después, `cutForPurge` corta el historial tras el último paso que tocó la papelera, para que no se pueda deshacer hacia algo que ya no existe.
 - `usages` dice dónde se usa un medio, paquete, dispositivo, pantalla, variable, mensaje u orden, con la escena, el dispositivo, la pantalla, el elemento y la regla de cada uso.
@@ -202,7 +209,7 @@ Diseño aprobado por mykl el 2026-11-25.
 
 ## Tests
 
-- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 140 tests.
+- Vitest sobre `fixtures/v1/llamada-de-marta.json`, una escena con un móvil y un PC. 176 tests (2026-12-01).
 - Comandos desde la raíz: `pnpm test` y `pnpm typecheck`.
 
 ## Siguiente

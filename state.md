@@ -103,7 +103,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Pruebas: Vitest 192 en el núcleo y 83 en la app; `e2e/timeline.e2e.mjs` nuevo en Chrome y Firefox, y `editor.e2e.mjs` ajustado a las vistas previas que siguen en marcha ocultas. `pnpm --dir packages/app e2e` corre los siete, todos en verde. Build: módulo del editor 969 KB (233 KB gzip)
   - Probado en el Xiaomi el 2026-12-01 con `e2e/editor.phone.mjs` ampliado, que pasa entera: el reloj fijo arriba, Iniciar y Parar con el dedo, tocar el reloj y escribir 00:25, chips de pista, una señal de 44 px que abre su regla en la hoja, Tomas desde Más y "+ Toma" deshecha con el dedo. El alto mínimo de la señal se compara con 43,5 px: con el DPR 2,95 del Xiaomi mide 43,999. Después se borraron del Chrome del móvil las bases, la carpeta `projects` de OPFS y las pestañas de prueba
   - Lienzo actualizado: J, AE y M2 (versión 115)
-- Proyecto e inicio (bloque 11, 2026-12-01, diseño aprobado por mykl ese día con la opción A: el proyecto vive en el navegador y se guarda solo; `.simulacrum` para exportar e importar; todo en `docs/captura-2026-12-01-d.md`):
+- Proyecto e inicio (bloque 11, 2026-12-01, diseño aprobado por mykl ese día con la opción A: el proyecto vive en el navegador y se guarda solo; `.simulacrum` para exportar e importar; decisiones de la implementación aprobadas por mykl ese día; todo en `docs/captura-2026-12-01-d.md`):
   - Inicio (`home/`) es la primera pantalla, también de la PWA: tarjetas con miniatura real, menú por tarjeta (Abrir, Duplicar, Exportar, Cambiar nombre, Eliminar con "Exportar antes"), Nuevo proyecto con primer dispositivo, Abrir archivo, Importar (varios, sin abrir), ejemplo como copia. En el móvil, una columna y barra con Inicio y Ajustes. `?editor` abre el proyecto pedido, el último abierto o una copia nueva del ejemplo; `?actor` abre el actor
   - Archivo `.simulacrum`: ZIP propio (`ports/zip.ts`) con ZIP64; `project.json`, `assets/`, `logs/`, `systems/`; sin papelera. Un id repetido se importa como copia; un formato más nuevo se rechaza
   - IndexedDB `simulacrum` versión 2 (`projects`, `snapshots`, `meta`, `backups`); una copia de seguridad al abrir, las 5 últimas, Recuperar como proyecto aparte
@@ -167,6 +167,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Importar medios con el selector de archivos de Android (la prueba del móvil inyecta los archivos; el selector es otra app)
 - [ ] Dock en una tableta real (en el Xiaomi está probado forzando 1024 px)
 - [ ] Dock: probar con lector de pantalla (NVDA) los anuncios y los menús
+- [ ] Atajos K y G de la línea de tiempo: añadirlos a `system/shortcuts.ts` cuando existan (decidido por mykl el 2026-12-01)
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar la señalización a través del central (operador con actor sin QR) y la toma de control cuando falla el central (decididas el 2026-11-08)
 - [ ] Probar "Reemparejar", si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador

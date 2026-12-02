@@ -3,7 +3,7 @@
 // (WebRTC, signalling) is outside the core; these are the envelopes and the
 // validation of what arrives.
 import * as v from 'valibot';
-import { IdSchema, MicrosSchema } from '../model/schema.ts';
+import { DeviceTypeSchema, IdSchema, MicrosSchema } from '../model/schema.ts';
 import { ClockCommandSchema, EnvelopeSchema, VarOpSchema } from '../log/schema.ts';
 
 const int = v.pipe(v.number(), v.integer(), v.minValue(0));
@@ -19,7 +19,28 @@ export const WireSchema = v.variant('type', [
     formatVersion: int,
     role: v.picklist(['central', 'operator', 'actor']),
   }),
+  /** Asked by a joining actor; the central answers with a new roster, whether it took it or not. */
   v.strictObject({ type: v.literal('assign'), instanceId: IdSchema, deviceId: IdSchema }),
+  /** From the central: the scene's devices and who holds each, for "¿Qué dispositivo eres?". */
+  v.strictObject({
+    type: v.literal('roster'),
+    projectId: IdSchema,
+    scene: v.strictObject({ id: IdSchema, name: v.string() }),
+    devices: v.array(
+      v.strictObject({
+        id: IdSchema,
+        name: v.string(),
+        type: DeviceTypeSchema,
+        profile: v.strictObject({ width: v.pipe(v.number(), v.minValue(1)), height: v.pipe(v.number(), v.minValue(1)), orientation: v.picklist(['portrait', 'landscape']) }),
+      }),
+    ),
+    /** deviceId → instanceId */
+    assignments: v.record(IdSchema, IdSchema),
+    /** Instances linked to the central right now. */
+    alive: v.array(IdSchema),
+    /** The device asked for, when this roster answers an `assign`: given if the assignments say so. */
+    answering: v.exactOptional(IdSchema),
+  }),
   // clock offset
   v.strictObject({ type: v.literal('ping'), t0: MicrosSchema }),
   v.strictObject({ type: v.literal('pong'), t0: MicrosSchema, t1: MicrosSchema, t2: MicrosSchema }),

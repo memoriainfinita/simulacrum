@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { assign, compatibility, guardWhileRunning, takeOverrun, projectForActor, projectForOperator, successionOrder, takeoverView, whoAmI } from '../src/protocol/control.ts';
+import { assign, compatibility, deviceChoices, guardWhileRunning, requestAssign, takeOverrun, projectForActor, projectForOperator, successionOrder, takeoverView, whoAmI } from '../src/protocol/control.ts';
 import { applyReplica, replicaUpdate } from '../src/protocol/replica.ts';
 import { parseWire } from '../src/protocol/wire.ts';
 import { loadProject } from '../src/format/load.ts';
@@ -44,6 +44,16 @@ describe('assignment', () => {
     expect(whoAmI(a, 'phone-2', null)).toEqual({ deviceId: 'dev-phone' });
     expect(whoAmI(a, 'phone-1', 'dev-phone')).toEqual({ replaced: 'dev-phone' });
     expect(whoAmI(a, 'phone-3', null)).toBeNull();
+  });
+
+  it('refuses a device held by a linked one and replaces one that does not answer', () => {
+    const a = { 'dev-phone': 'phone-1', 'dev-tv': 'tv-1' };
+    expect(requestAssign(a, new Set(['phone-1', 'tv-1']), 'dev-phone', 'phone-2')).toEqual({ status: 'taken' });
+    expect(requestAssign(a, new Set(['tv-1']), 'dev-phone', 'phone-2')).toEqual({ status: 'ok', assignments: { 'dev-phone': 'phone-2', 'dev-tv': 'tv-1' }, replaced: 'phone-1' });
+    // Choosing another device leaves the first one free.
+    expect(requestAssign(a, new Set(['phone-1', 'tv-1']), 'dev-laptop', 'phone-1')).toEqual({ status: 'ok', assignments: { 'dev-tv': 'tv-1', 'dev-laptop': 'phone-1' }, replaced: null });
+    expect(deviceChoices(['dev-phone', 'dev-tv', 'dev-laptop'], a, new Set(['phone-1']), 'phone-1')).toEqual({ 'dev-phone': 'mine', 'dev-tv': 'lost', 'dev-laptop': 'free' });
+    expect(deviceChoices(['dev-phone', 'dev-tv'], a, new Set(['phone-1', 'tv-1']), 'phone-2')).toEqual({ 'dev-phone': 'taken', 'dev-tv': 'taken' });
   });
 });
 

@@ -3,7 +3,10 @@
 // on the PC is the central; the phone's Chrome opens the join address (as the
 // system's camera would) over adb, answers, and the answer is pasted back. The
 // pages come over the cable (adb reverse, so the phone's page is a secure
-// localhost); the WebRTC link goes over the Wi-Fi, PC to phone. Needs the dev
+// localhost); the WebRTC link goes over the Wi-Fi, PC to phone. Then the phone
+// goes through Preparar with touches (AX, N, AS): it takes "Móvil de Ana",
+// is granted full screen, wake lock and orientation, tests the sound (muted),
+// and reaches "Listo". Needs the dev
 // server, adb, the phone unlocked on the same Wi-Fi as the PC, Chrome open.
 //   node packages/app/e2e/pair.phone.mjs
 import { spawnSync } from 'node:child_process';
@@ -37,7 +40,7 @@ try {
   step('central offer', { length: offer.length });
 
   const marker = `t=${Date.now()}`;
-  const url = `${BASE}?join&as=actor&${marker}#${offer}`;
+  const url = `${BASE}?join&as=actor&mute&${marker}#${offer}`;
   adb('shell', `am start -a android.intent.action.VIEW -d '${url}' com.android.chrome`);
   await sleep(2500);
   for (let i = 0; i < 8 && !phone; i++) {
@@ -69,6 +72,46 @@ try {
   const pcRow = (await row.innerText()).replace(/\s+/g, ' ');
   const phoneStatus = (await page.locator('[data-connected] .sim-join-status').innerText()).replace(/\s+/g, ' ');
   step('paired over the Wi-Fi', { openMs, pcRow, phoneStatus });
+
+  // Preparar with the finger (touches through CDP, which count as user gestures on release).
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const tap = async (locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    const b = await locator.boundingBox();
+    assert.ok(b, 'element on screen');
+    await touch('touchStart', b.x + b.width / 2, b.y + b.height / 2);
+    await sleep(60);
+    await touch('touchEnd', b.x + b.width / 2, b.y + b.height / 2);
+    await sleep(400);
+  };
+  await page.locator('.sim-choices').waitFor({ timeout: 10000 });
+  await tap(page.locator('.sim-choice', { hasText: 'Móvil de Ana' }));
+  assert.equal(await page.getByRole('note').count(), 0, 'a phone choosing a phone is not warned');
+  await tap(page.getByRole('button', { name: /^(Siguiente|Next)$/ }));
+  await page.locator('.sim-checks').waitFor({ timeout: 10000 });
+  await row.locator('.sim-peer-plays', { hasText: 'Móvil de Ana' }).waitFor({ timeout: 10000 });
+  const states = () => page.locator('.sim-check-row').evaluateAll((l) => Object.fromEntries(l.map((x) => [x.dataset.check, x.dataset.state])));
+  const first = await states();
+  await tap(page.locator('[data-check="fullscreen"]').getByRole('button', { name: /^(Permitir|Allow)$/ }));
+  await page.locator('[data-check="fullscreen"][data-state="ok"]').waitFor({ timeout: 5000 });
+  await tap(page.locator('[data-check="sound"]').getByRole('button', { name: /^(Probar|Test)$/ }));
+  await page.locator('[data-check="sound"][data-state="ok"]').waitFor({ timeout: 5000 });
+  const after = await states();
+  const fitHint = await page.locator('[data-check="fit"]').getAttribute('title');
+  step('checks on the phone', { before: first, after, fitHint, screen: await page.evaluate(() => [screen.width, screen.height, innerWidth, innerHeight]) });
+  assert.equal(after.wakeLock, 'ok', 'screen kept on');
+  assert.equal(after.orientation, 'ok', 'orientation locked');
+  await tap(page.getByRole('button', { name: /^(Siguiente|Next)$/ }));
+  await page.getByRole('heading', { name: /^(Antes de rodar|Before shooting)$/ }).waitFor();
+  const battery = await page.locator('[data-battery]').getAttribute('data-battery');
+  await tap(page.getByLabel(/^(Modo no molestar activado|Do not disturb on)$/));
+  assert.equal(await page.getByLabel(/^(Modo no molestar activado|Do not disturb on)$/).isChecked(), true);
+  await tap(page.getByRole('button', { name: /^(Siguiente|Next)$/ }));
+  await page.getByRole('heading', { name: 'Móvil de Ana' }).waitFor();
+  const ready = await page.evaluate(() => ({ w: innerWidth, scroll: document.documentElement.scrollWidth, fullscreen: document.fullscreenElement !== null }));
+  assert.ok(ready.scroll <= ready.w, 'no sideways scroll');
+  step('before shooting and ready', { battery, ...ready });
 
   await central.close();
   const t1 = Date.now();

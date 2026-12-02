@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Preparar on a device joined as actor, in four steps: which device of the
+// scene it is (AX), the checks (N on phones and tablets, N2 on a PC, AI on a
+// monitor), what is set by hand before shooting (AS), and ready (N). The
+// central sends the scene later in the block; until then "Entrar en
+// simulación" waits for it.
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { t } from '../i18n.ts';
+import { DeviceServices } from '../actor/deviceServices.ts';
+import { Modal } from '../editor/popover.tsx';
+import type { JoinedActor, RosterDevice } from '../net/joinedActor.ts';
+import { apparentType, beforeFor, checksFor, fitCheck, isWindows, LOW_BATTERY, typeMismatch, type CheckSpec } from './prepare.ts';
+import { playTestTone, unlockAudio } from './tone.ts';
+
+type Step = 'choose' | 'checks' | 'before' | 'ready';
+const STEPS: Step[] = ['choose', 'checks', 'before', 'ready'];
+
+export function ActorPrepare({ actor, muted }: { actor: JoinedActor; muted: boolean }) {
+  const [step, setStep] = useState<Step>('choose');
+  const device = actor.device.value;
+  const deviceId = actor.deviceId.value;
+  // The central gives the device asked for: on to the checks. Taken away (replaced): back to choosing.
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (deviceId !== null && deviceId === waitingFor) {
+      setWaitingFor(null);
+      setStep('checks');
+    }
+    if (deviceId === null && step !== 'choose') setStep('choose');
+  }, [deviceId, waitingFor]);
+  useEffect(() => {
+    if (actor.refused.value !== null) setWaitingFor(null);
+  }, [actor.refused.value]);
+  // One set of services for the whole preparation: the screen stays on through it.
+  const services = useMemo(
+    () =>
+      device
+        ? new DeviceServices({ orientation: device.profile.orientation, pc: device.type === 'pc' || device.type === 'monitor', unlockSound: unlockAudio, onAnyGesture: false })
+        : null,
+    [device?.id],
+  );
+  useEffect(() => () => services?.dispose(), [services]);
+
+  if (step === 'choose' || !device || !services)
+    return (
+      <ChooseDevice
+        actor={actor}
+        onChosen={(id) => {
+          if (actor.deviceId.peek() === id) setStep('checks');
+          else {
+            setWaitingFor(id);
+            actor.ask(id);
+          }
+        }}
+      />
+    );
+  const n = STEPS.indexOf(step) + 1;
+  const sub = `${device.name} · ${t.net.stepOf(n, STEPS.length)}`;
+  if (step === 'checks') return <Checks device={device} services={services} muted={muted} sub={sub} onBack={() => setStep('choose')} onNext={() => setStep('before')} />;
+  if (step === 'before') return <Before actor={actor} device={device} sub={sub} onBack={() => setStep('checks')} onNext={() => setStep('ready')} />;
+  return <Ready actor={actor} device={device} onBack={() => setStep('before')} />;
+}
+
+function Head({ title, sub }: { title: string; sub: string }) {
+  return (
+    <header class="sim-prep-head">
+      <h2 id="sim-prep-title">{title}</h2>
+      <p class="sim-muted-text">{sub}</p>
+    </header>
+  );
+}
+
+function Nav({ onBack, onNext, busy }: { onBack?: () => void; onNext: () => void; busy?: boolean }) {
+  return (
+    <div class="sim-prep-nav">
+      {onBack && (
+        <button type="button" class="sim-button" onClick={onBack}>
+          {t.net.back}
+        </button>
+      )}
+      <button type="button" class="sim-button sim-primary" onClick={onNext} disabled={busy} aria-busy={busy}>
+        {t.net.next}
+      </button>
+    </div>
+  );
+}
+
+function ChooseDevice({ actor, onChosen }: { actor: JoinedActor; onChosen: (deviceId: string) => void }) {
+  const roster = actor.roster.value;
+  const choices = actor.choices.value;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<RosterDevice | null>(null);
+  const asking = actor.asking.value;
+  const devices = roster?.devices ?? [];
+  // Its own device, or else the first free one, until the person picks.
+  const current = selected !== null && choices[selected] !== 'taken' ? selected : (devices.find((d) => choices[d.id] === 'mine') ?? devices.find((d) => choices[d.id] === 'free'))?.id ?? null;
+  const chosen = devices.find((d) => d.id === current) ?? null;
+  const looks = apparentType(navigator.userAgent, navigator.maxTouchPoints);
+  const refused = devices.find((d) => d.id === actor.refused.value);
+  if (!roster)
+    return (
+      <section class="sim-prep" aria-busy="true">
+        <p role="status" class="sim-muted-text">
+          {t.net.waitingRoster}
+        </p>
+      </section>
+    );
+  const next = () => {
+    if (!chosen) return;
+    if (choices[chosen.id] === 'lost') setConfirm(chosen);
+    else onChosen(chosen.id);
+  };
+  return (
+    <section class="sim-prep" aria-labelledby="sim-prep-title">
+      <header class="sim-prep-head">
+        <h2 id="sim-prep-title">{t.net.whichDevice}</h2>
+        <p class="sim-muted-text">{roster.scene.name}</p>
+      </header>
+      {actor.replaced.value && (
+        <p role="alert" class="sim-notice">
+          {t.net.replacedHere}
+        </p>
+      )}
+      {refused && (
+        <p role="alert" class="sim-notice">
+          {t.net.takenNow(refused.name)}
+        </p>
+      )}
+      {devices.length === 0 ? (
+        <p class="sim-muted-text">{t.net.noSceneDevices}</p>
+      ) : (
+        <fieldset class="sim-choices">
+          <legend class="sim-visually-hidden">{t.net.whichDevice}</legend>
+          {devices.map((d) => {
+            const state = choices[d.id] ?? 'free';
+            return (
+              <label key={d.id} class="sim-choice" data-state={state} data-device={d.id}>
+                <input type="radio" name="sim-device" checked={current === d.id} disabled={state === 'taken'} onChange={() => setSelected(d.id)} />
+                <span>
+                  {d.name}
+                  <small>
+                    {t.sc.types[d.type]} · {t.net.choice[state]}
+                  </small>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      {chosen && typeMismatch(chosen.type, looks) && (
+        <p class="sim-notice sim-caution" role="note">
+          {t.net.typeMismatch(t.net.article[looks], chosen.name, t.net.article[chosen.type])}
+        </p>
+      )}
+      <Nav onNext={next} busy={asking !== null || !chosen} />
+      {confirm && (
+        <Modal label={t.net.replaceTitle(confirm.name)} onClose={() => setConfirm(null)}>
+          <div class="sim-modal-form">
+            <h2>{t.net.replaceTitle(confirm.name)}</h2>
+            <p>{t.net.replaceBody}</p>
+            <div class="sim-modal-actions">
+              <button type="button" class="sim-button" onClick={() => setConfirm(null)}>
+                {t.net.cancel}
+              </button>
+              <button
+                type="button"
+                class="sim-button sim-primary"
+                onClick={() => {
+                  setConfirm(null);
+                  onChosen(confirm.id);
+                }}
+              >
+                {t.net.replace}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+type RowState = 'ok' | 'todo' | 'warn' | 'na';
+interface Row {
+  spec: CheckSpec;
+  state: RowState;
+  action?: { label: string; run: () => void; disabled?: boolean } | undefined;
+  pill?: string | undefined;
+  hint?: string | undefined;
+}
+
+function useScreenSize() {
+  const read = () => ({ w: screen.width, h: screen.height });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const on = () => setSize(read());
+    addEventListener('resize', on);
+    return () => removeEventListener('resize', on);
+  }, []);
+  return size;
+}
+
+type Persist = 'ok' | 'todo' | 'denied' | 'unavailable';
+
+function Checks({ device, services, muted, sub, onBack, onNext }: { device: RosterDevice; services: DeviceServices; muted: boolean; sub: string; onBack: () => void; onNext: () => void }) {
+  const st = services.status.value;
+  const [sound, setSound] = useState(false);
+  const [persist, setPersist] = useState<Persist>('todo');
+  const size = useScreenSize();
+  useEffect(() => {
+    const s = navigator.storage;
+    if (!s?.persist) setPersist('unavailable');
+    else void s.persisted().then((p) => p && setPersist('ok'));
+  }, []);
+  const enter = () => void services.enter();
+  const windows = isWindows(navigator.userAgent);
+  const nav = navigator as Navigator & { wakeLock?: unknown; keyboard?: { lock?: unknown } };
+  const orientationLock = typeof (screen.orientation as ScreenOrientation & { lock?: unknown }).lock === 'function';
+  const row = (spec: CheckSpec): Row => {
+    const ok = (yes: boolean, action?: Row['action'], hint?: string): Row => ({ spec, state: yes ? 'ok' : 'todo', action: yes ? undefined : action, hint });
+    const unavailable = (hint?: string): Row => ({ spec, state: 'na', pill: t.net.checkPills.unavailable, hint });
+    switch (spec.id) {
+      case 'installed':
+        return st.installed ? { spec, state: 'ok' } : { spec, state: spec.weight === 'optional' ? 'na' : 'todo', pill: spec.weight === 'optional' ? t.net.checkPills.optional : undefined, hint: t.net.checkHints.installed };
+      case 'fullscreen':
+        return document.fullscreenEnabled || st.fullscreen ? ok(st.fullscreen, { label: t.net.checkActions.allow, run: enter }) : unavailable();
+      case 'wakeLock':
+        return nav.wakeLock ? ok(st.wakeLock, { label: t.net.checkActions.allow, run: enter }) : unavailable();
+      case 'orientation':
+        return orientationLock ? ok(st.orientation, { label: t.net.checkActions.allow, run: enter }) : unavailable();
+      case 'fit': {
+        const f = fitCheck(device.profile, size.w, size.h);
+        return f.status === 'ok' ? { spec, state: 'ok' } : { spec, state: 'warn', pill: t.net.checkPills.bands, hint: t.net.checkHints.fitBands(f.screen, f.profile) };
+      }
+      case 'sound': {
+        // Done once the tone has played: "Permitir" starts the audio output, which is not hearing it.
+        const r = ok(sound, { label: t.net.checkActions.test, run: () => void playTestTone(muted).then(setSound) }, t.net.checkHints.sound);
+        return spec.weight === 'optional' && r.state !== 'ok' ? { ...r, pill: t.net.checkPills.optional } : r;
+      }
+      case 'storage':
+        if (persist === 'unavailable') return unavailable();
+        return {
+          spec,
+          state: persist === 'ok' ? 'ok' : 'todo',
+          action: persist === 'ok' ? undefined : { label: t.net.checkActions.ask, run: () => void navigator.storage.persist().then((p) => setPersist(p ? 'ok' : 'denied')) },
+          hint: persist === 'denied' ? t.net.checkHints.denied : t.net.checkHints.storage,
+        };
+      case 'calibration':
+        return { spec, state: 'na', action: { label: t.net.checkActions.calibrate, run: () => {}, disabled: true }, hint: t.net.checkHints.calibration };
+      case 'offline':
+        return { spec, state: navigator.serviceWorker?.controller ? 'ok' : 'todo', hint: navigator.serviceWorker?.controller ? undefined : t.net.checkHints.offline };
+      case 'inputLock':
+        return typeof nav.keyboard?.lock === 'function' ? ok(st.keyboardLock, { label: t.net.checkActions.test, run: enter }) : unavailable(t.net.checkHints.inputLockFirefox);
+      case 'noSleep':
+        return { spec, state: 'na', pill: windows ? t.net.checkPills.windows : undefined, hint: t.net.checkHints.noSleep };
+      case 'cursor':
+        // The simulation hides the system's cursor on a monitor.
+        return { spec, state: 'ok' };
+    }
+  };
+  const rows = checksFor(device.type).map(row);
+  return (
+    <section class="sim-prep" aria-labelledby="sim-prep-title">
+      <Head title={t.net.checksTitle} sub={sub} />
+      {device.type === 'monitor' && (
+        <ol class="sim-prep-steps">
+          {t.net.monitorSteps.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+      )}
+      <ul class="sim-checks">
+        {rows.map((r) => (
+          <li key={r.spec.id} class="sim-check-row" data-check={r.spec.id} data-state={r.state} title={r.hint}>
+            <CheckIcon state={r.state} />
+            <span class="sim-check-label">{t.net.checks[r.spec.id]}</span>
+            {r.pill && <span class="sim-pill">{r.pill}</span>}
+            {r.action && (
+              <button type="button" class="sim-button" onClick={r.action.run} disabled={r.action.disabled} title={r.action.disabled ? r.hint : undefined}>
+                {r.action.label}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Nav onBack={onBack} onNext={onNext} />
+    </section>
+  );
+}
+
+function CheckIcon({ state }: { state: RowState }) {
+  return (
+    <span class="sim-check-icon" data-state={state}>
+      {state === 'ok' && (
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M2 7.5L5.5 11L12 3.5" stroke="currentColor" stroke-width="2" fill="none" />
+        </svg>
+      )}
+      <span class="sim-visually-hidden">{t.net.checkState[state]}</span>
+    </span>
+  );
+}
+
+interface BatteryLike extends EventTarget {
+  level: number;
+  charging: boolean;
+}
+
+function useBattery(): { level: number; charging: boolean } | null | undefined {
+  // undefined while asking; null without the API (Firefox, Safari).
+  const [b, setB] = useState<{ level: number; charging: boolean } | null | undefined>(undefined);
+  useEffect(() => {
+    const get = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
+    if (!get) return setB(null);
+    let battery: BatteryLike | null = null;
+    const read = () => battery && setB({ level: battery.level, charging: battery.charging });
+    void get.call(navigator).then(
+      (x) => {
+        battery = x;
+        read();
+        x.addEventListener('levelchange', read);
+        x.addEventListener('chargingchange', read);
+      },
+      () => setB(null),
+    );
+    return () => {
+      battery?.removeEventListener('levelchange', read);
+      battery?.removeEventListener('chargingchange', read);
+    };
+  }, []);
+  return b;
+}
+
+function Before({ actor, device, sub, onBack, onNext }: { actor: JoinedActor; device: RosterDevice; sub: string; onBack: () => void; onNext: () => void }) {
+  const battery = useBattery();
+  const marked = actor.marked.value;
+  if (battery === undefined) return <section class="sim-prep" aria-busy="true" />;
+  const items = beforeFor(device.type, isWindows(navigator.userAgent), battery !== null);
+  const low = battery && !battery.charging && battery.level < LOW_BATTERY;
+  return (
+    <section class="sim-prep" aria-labelledby="sim-prep-title">
+      <Head title={t.net.beforeTitle} sub={sub} />
+      <div class="sim-choices">
+        {items.map((id) => (
+          <label key={id} class="sim-choice" data-before={id}>
+            <input type="checkbox" checked={marked.has(id)} onChange={(e) => actor.mark(id, e.currentTarget.checked)} />
+            <span>{t.net.before[id]}</span>
+          </label>
+        ))}
+      </div>
+      {device.type !== 'monitor' && (
+        <p class="sim-prep-battery">
+          <span>{t.net.battery}</span>
+          <span class="sim-mono" data-battery={battery ? Math.round(battery.level * 100) : 'none'}>
+            {battery ? `${Math.round(battery.level * 100)} %${battery.charging ? ` · ${t.net.batteryCharging}` : ''}` : t.net.batteryUnavailable}
+          </span>
+        </p>
+      )}
+      {low && (
+        <p role="alert" class="sim-notice sim-caution">
+          {t.net.batteryLow}
+        </p>
+      )}
+      <Nav onBack={onBack} onNext={onNext} />
+    </section>
+  );
+}
+
+/** Ready (N): the device and its scene; the round trip is on the connection line above. */
+function Ready({ actor, device, onBack }: { actor: JoinedActor; device: RosterDevice; onBack: () => void }) {
+  return (
+    <section class="sim-prep sim-prep-ready" aria-labelledby="sim-prep-title">
+      <span class="sim-peer-dot" data-state="open" aria-hidden="true" />
+      <h2 id="sim-prep-title">{device.name}</h2>
+      <p class="sim-muted-text">{actor.roster.value?.scene.name}</p>
+      <p role="status" class="sim-muted-text">
+        {t.net.waitingScene}
+      </p>
+      <div class="sim-prep-nav">
+        <button type="button" class="sim-button" onClick={onBack}>
+          {t.net.back}
+        </button>
+        <button type="button" class="sim-button sim-primary sim-prep-enter" disabled>
+          {t.net.enterSimulation}
+        </button>
+      </div>
+    </section>
+  );
+}

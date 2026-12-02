@@ -18,6 +18,7 @@ import { previews, type EditorContext, type StartupNotice } from './panels.tsx';
 import { Rehearsal } from './rehearsal.ts';
 import { createStore } from './store.ts';
 import { CannotOpen } from './CannotOpen.tsx';
+import { centralNet, rosterSource } from '../net/central.ts';
 import './editor.css';
 import '../home/home.css';
 
@@ -135,6 +136,8 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   const editorSettings = computed(() => ({ hiddenPreviews: settings.value.hiddenPreviews, previewFps: settings.value.previewFps }));
   const rehearsal = new Rehearsal({ store, files, fps: computed(() => editorSettings.value.previewFps), clock: browserClock });
   addEventListener('pagehide', () => void rehearsal.flush());
+  // Devices that join choose among this scene's devices (board AX).
+  centralNet().attach(computed(() => rosterSource(store.project.value, store.scene.value)));
   // The tests read the running previews by device.
   effect(() => {
     previews.clear();

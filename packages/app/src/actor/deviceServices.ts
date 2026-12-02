@@ -55,20 +55,27 @@ export class DeviceServices {
       pc: boolean;
       /** Starts the audio output; must run inside the gesture. */
       unlockSound: () => Promise<void> | void;
+      /** Ask on any touch or key (the simulation); off in Preparar, where each check has its button. */
+      onAnyGesture?: boolean;
     },
   ) {
+    this.set({ fullscreen: document.fullscreenElement !== null || systemFullscreen() });
     const gesture = () => void this.enter();
     const visible = () => {
       if (document.visibilityState === 'visible' && this.status.value.wakeLock && (!this.wake || this.wake.released)) void this.keepAwake();
     };
     const fs = () => this.set({ fullscreen: document.fullscreenElement !== null || systemFullscreen() });
-    addEventListener('pointerup', gesture, { capture: true });
-    addEventListener('keydown', gesture, { capture: true });
+    if (options.onAnyGesture !== false) {
+      addEventListener('pointerup', gesture, { capture: true });
+      addEventListener('keydown', gesture, { capture: true });
+      this.off.push(
+        () => removeEventListener('pointerup', gesture, { capture: true }),
+        () => removeEventListener('keydown', gesture, { capture: true }),
+      );
+    }
     document.addEventListener('visibilitychange', visible);
     document.addEventListener('fullscreenchange', fs);
     this.off.push(
-      () => removeEventListener('pointerup', gesture, { capture: true }),
-      () => removeEventListener('keydown', gesture, { capture: true }),
       () => document.removeEventListener('visibilitychange', visible),
       () => document.removeEventListener('fullscreenchange', fs),
     );

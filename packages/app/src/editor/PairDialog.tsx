@@ -154,6 +154,7 @@ export function PeerRow({ session }: { session: PeerSession }) {
   const est = session.estimate.value;
   const compat = session.compat.value;
   const name = remote?.name ?? t.net.newDevice;
+  const plays = remote ? centralNet().deviceOf(remote.instanceId) : null;
   const warning =
     compat?.status === 'appDiffers' ? t.net.appDiffers(name) : compat?.status === 'remoteMustUpdate' ? t.net.remoteMustUpdate(name) : compat?.status === 'localMustUpdate' ? t.net.localMustUpdate(name) : null;
   return (
@@ -161,7 +162,18 @@ export function PeerRow({ session }: { session: PeerSession }) {
       <span class="sim-peer-dot" aria-hidden="true" />
       <span class="sim-peer-name">
         {name}
-        {remote && <small> · {t.net.roles[remote.role]}</small>}
+        {remote && (
+          <small>
+            {' · '}
+            {t.net.roles[remote.role]}
+            {plays && (
+              <span class="sim-peer-plays" data-device={plays.id}>
+                {' · '}
+                {plays.name}
+              </span>
+            )}
+          </small>
+        )}
         {warning && <small class="sim-peer-warning">{warning}</small>}
       </span>
       <span class="sim-mono sim-muted-text">{est ? t.net.ms(Math.max(1, Math.round(est.rttUs / 1000))) : t.net.connecting}</span>

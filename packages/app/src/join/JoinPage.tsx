@@ -13,6 +13,8 @@ import { PeerSession, type Role } from '../net/peer.ts';
 import { QrCode, QrScanner } from '../net/qr.tsx';
 import { answerOffer, LinkFailed, type LinkError, type PendingAnswer } from '../net/rtc.ts';
 import { usePhone } from '../system/usePhone.ts';
+import { JoinedActor } from '../net/joinedActor.ts';
+import { ActorPrepare } from './Prepare.tsx';
 
 type JoinRole = Exclude<Role, 'central'>;
 
@@ -21,7 +23,7 @@ type Step =
   | { step: 'role'; offer: Description }
   | { step: 'answering'; offer: Description; role: JoinRole }
   | { step: 'answer'; pending: PendingAnswer; role: JoinRole }
-  | { step: 'connected'; session: PeerSession; role: JoinRole }
+  | { step: 'connected'; session: PeerSession; actor: JoinedActor | null }
   | { step: 'failed'; reason: LinkError | 'lost' };
 
 /** Reads an offer code, or says why it is not one. */
@@ -89,7 +91,7 @@ export function OfferField({ onOffer, autofocus }: { onOffer: (offer: Descriptio
   );
 }
 
-export function JoinPage({ initialCode, initialRole }: { initialCode: string | null; initialRole: JoinRole | null }) {
+export function JoinPage({ initialCode, initialRole, muted = false }: { initialCode: string | null; initialRole: JoinRole | null; muted?: boolean }) {
   const phone = usePhone();
   const [step, setStep] = useState<Step>({ step: 'enter', role: initialRole });
   const [copied, setCopied] = useState(false);
@@ -102,8 +104,13 @@ export function JoinPage({ initialCode, initialRole }: { initialCode: string | n
       setStep({ step: 'answer', pending, role });
       const link = await pending.link;
       const session = new PeerSession(link, role, browserClock);
-      link.onClosed(() => setStep({ step: 'failed', reason: 'lost' }));
-      setStep({ step: 'connected', session, role });
+      // Before anything can arrive: the central sends the roster as soon as it hears the hello.
+      const actor = role === 'actor' ? new JoinedActor(session) : null;
+      link.onClosed(() => {
+        actor?.dispose();
+        setStep({ step: 'failed', reason: 'lost' });
+      });
+      setStep({ step: 'connected', session, actor });
     } catch (e) {
       const reason = e instanceof LinkFailed ? e.reason : 'unreachable';
       if (reason === 'cancelled') setStep({ step: 'enter', role });
@@ -174,7 +181,7 @@ export function JoinPage({ initialCode, initialRole }: { initialCode: string | n
           </div>
         </section>
       )}
-      {step.step === 'connected' && <Connected session={step.session} />}
+      {step.step === 'connected' && <Connected session={step.session} actor={step.actor} muted={muted} />}
       {step.step === 'failed' && (
         <section class="sim-join-body">
           <p role="alert" class="sim-notice">
@@ -189,7 +196,7 @@ export function JoinPage({ initialCode, initialRole }: { initialCode: string | n
   );
 }
 
-function Connected({ session }: { session: PeerSession }) {
+function Connected({ session, actor, muted }: { session: PeerSession; actor: JoinedActor | null; muted: boolean }) {
   const remote = session.remote.value;
   const est = session.estimate.value;
   const compat = session.compat.value;
@@ -207,6 +214,7 @@ function Connected({ session }: { session: PeerSession }) {
           {t.net.localMustUpdate(name)}
         </p>
       )}
+      {actor && compat?.status !== 'localMustUpdate' && <ActorPrepare actor={actor} muted={muted} />}
     </section>
   );
 }

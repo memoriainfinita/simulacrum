@@ -530,3 +530,192 @@
   gap: 8px;
   margin: 0;
 }
+
+.sim-permission-state {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: calc(11px * var(--sim-text-scale, 1));
+  color: var(--sim-muted);
+  background: var(--sim-raised);
+}
+.sim-permission-state[data-state='granted'],
+.sim-permission-state[data-state='available'] {
+  color: var(--sim-ok);
+  background: color-mix(in srgb, var(--sim-ok) 16%, transparent);
+}
+.sim-permission-state[data-state='denied'],
+.sim-permission-state[data-state='unavailable'] {
+  color: var(--sim-caution-text);
+  background: var(--sim-caution-bg);
+}
+
+/* Preparar (boards AX, N, N2, AI, AS) */
+.sim-prep {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 420px;
+}
+.sim-join:not([data-phone]) .sim-join-body:has(.sim-checks),
+.sim-join:not([data-phone]) .sim-prep:has(.sim-checks) {
+  max-width: 820px;
+}
+.sim-prep-head h2 {
+  margin: 0;
+  font-size: calc(20px * var(--sim-text-scale, 1));
+  font-weight: 600;
+}
+.sim-prep-head p {
+  margin: 4px 0 0;
+}
+.sim-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sim-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+  cursor: pointer;
+}
+.sim-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--sim-accent);
+}
+.sim-choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sim-choice small {
+  color: var(--sim-muted);
+}
+.sim-choice:has(input:checked) {
+  border-color: var(--sim-accent);
+  background: var(--sim-accent-bg);
+}
+.sim-choice:has(input:focus-visible) {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: 2px;
+}
+.sim-choice[data-state='taken'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sim-notice.sim-caution {
+  background: var(--sim-caution-bg);
+  color: var(--sim-caution-text);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.sim-prep-nav {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.sim-prep-nav .sim-button {
+  flex: 1;
+  min-height: 48px;
+}
+.sim-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 8px 16px;
+}
+.sim-check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px 8px 14px;
+  border-radius: 12px;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+}
+.sim-check-label {
+  flex-grow: 1;
+}
+.sim-check-row[data-state='na'] .sim-check-label {
+  color: var(--sim-muted);
+}
+.sim-check-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sim-check-icon[data-state='ok'] {
+  background: color-mix(in srgb, var(--sim-ok) 22%, transparent);
+  color: var(--sim-ok);
+}
+.sim-check-icon[data-state='todo'] {
+  border: 2px solid var(--sim-accent);
+}
+.sim-check-icon[data-state='warn'] {
+  border: 2px solid var(--sim-amber);
+}
+.sim-check-icon[data-state='na'] {
+  border: 2px dashed var(--sim-faint);
+}
+.sim-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: calc(11px * var(--sim-text-scale, 1));
+  color: var(--sim-muted);
+  border: 1px dashed var(--sim-edge);
+}
+.sim-prep-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sim-prep-battery {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px;
+  color: var(--sim-muted);
+}
+.sim-prep-ready {
+  align-items: center;
+  text-align: center;
+  padding-top: 24px;
+}
+.sim-prep-ready h2 {
+  margin: 0;
+  font-size: calc(22px * var(--sim-text-scale, 1));
+}
+.sim-prep-ready p {
+  margin: 0;
+}
+.sim-prep-ready .sim-prep-nav {
+  width: 100%;
+  margin-top: 24px;
+}
+.sim-prep-enter {
+  min-height: 56px;
+}

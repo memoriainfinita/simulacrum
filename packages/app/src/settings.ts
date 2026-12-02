@@ -29,7 +29,13 @@ export interface Settings {
   previewFps: 30 | 60;
   /** How the other devices see this one; empty: a name from the browser and the system. */
   deviceName: string;
+  /** After a short cut, link again without pairing anew (used from block 12, part 5). */
+  recoverConnection: boolean;
+  /** A message from another device arriving later than this is dropped, not applied out of time. */
+  lateDropMs: (typeof LATE_DROPS_MS)[number];
 }
+
+export const LATE_DROPS_MS = [1000, 2000, 5000] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
@@ -43,6 +49,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenPreviews: 'paused',
   previewFps: 30,
   deviceName: '',
+  recoverConnection: true,
+  lateDropMs: 2000,
 };
 
 const pick = <T,>(x: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(x as T) ? (x as T) : fallback);
@@ -68,6 +76,8 @@ export function normalizeSettings(x: unknown): Settings {
     hiddenPreviews: pick(o.hiddenPreviews, ['paused', 'active'] as const, d.hiddenPreviews),
     previewFps: pick(o.previewFps, [30, 60] as const, d.previewFps),
     deviceName: typeof o.deviceName === 'string' ? o.deviceName.trim().slice(0, 80) : d.deviceName,
+    recoverConnection: o.recoverConnection !== false,
+    lateDropMs: pick(o.lateDropMs, LATE_DROPS_MS, d.lateDropMs),
   };
 }
 

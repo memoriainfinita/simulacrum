@@ -75,7 +75,20 @@ export function Stage(props: StageProps) {
   const f = fit(W, H, vp.w, vp.h);
   const letterbox = device.profile.letterbox === 'system' ? role(pack, 'color.background', '#000') : '#000';
   return (
-    <div ref={box} data-stage style={{ position: props.contained ? 'absolute' : 'fixed', inset: 0, background: letterbox, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
+    <div
+      ref={box}
+      data-stage
+      style={{
+        position: props.contained ? 'absolute' : 'fixed',
+        inset: 0,
+        background: letterbox,
+        overflow: 'hidden',
+        touchAction: 'none',
+        userSelect: 'none',
+        // On the device itself the system's cursor would be filmed: a PC draws its own, a monitor shows none.
+        cursor: !props.contained && (device.type === 'pc' || device.type === 'monitor') ? 'none' : undefined,
+      }}
+    >
       <div
         data-device={device.id}
         dir={frame?.view.direction ?? 'ltr'}

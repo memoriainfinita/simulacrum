@@ -75,6 +75,38 @@ export function whoAmI(assignments: Assignments, instanceId: string, rememberedD
   return null;
 }
 
+/**
+ * The central's answer to "I am this device": refused while another linked
+ * instance holds it; one that holds it but is not linked (a broken phone) is
+ * replaced.
+ */
+export function requestAssign(
+  assignments: Assignments,
+  alive: ReadonlySet<string>,
+  deviceId: string,
+  instanceId: string,
+): { status: 'taken' } | { status: 'ok'; assignments: Assignments; replaced: string | null } {
+  const holder = assignments[deviceId];
+  if (holder !== undefined && holder !== instanceId && alive.has(holder)) return { status: 'taken' };
+  return { status: 'ok', ...assign(assignments, deviceId, instanceId) };
+}
+
+/**
+ * How each device of the roster looks to the one choosing (board AX):
+ * free, its own, held by a linked device (cannot be chosen), or held by one
+ * that does not answer (chosen with "Sustituir").
+ */
+export type DeviceChoice = 'free' | 'mine' | 'taken' | 'lost';
+
+export function deviceChoices(deviceIds: readonly string[], assignments: Assignments, alive: ReadonlySet<string>, self: string): Record<string, DeviceChoice> {
+  const out: Record<string, DeviceChoice> = {};
+  for (const id of deviceIds) {
+    const holder = assignments[id];
+    out[id] = holder === undefined ? 'free' : holder === self ? 'mine' : alive.has(holder) ? 'taken' : 'lost';
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- what is sent
 
 /** Operators get the whole project; the trash never travels. */

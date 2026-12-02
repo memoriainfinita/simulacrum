@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -78,6 +78,18 @@ async function pair(centralName, joinerName) {
     assert.ok(!(await joiner.evaluate(() => location.hash)), 'the used offer leaves the address');
     step(`${centralName} → ${joinerName}: offer in the address, answer pasted, actor paired`, { offer: offer.length, answer: first.code.length, row: first.row });
 
+    // AX: the actor says which device of the scene it is; then the checks of a PC (N2).
+    await choose(joiner, 'Portátil de Marta');
+    await central.dialog.locator('.sim-peer[data-state="open"] .sim-peer-plays', { hasText: 'Portátil de Marta' }).waitFor({ timeout: 10000 });
+    const checks = await joiner.locator('.sim-check-row').evaluateAll((rows) => rows.map((r) => `${r.dataset.check}:${r.dataset.state}`));
+    assert.deepEqual(
+      checks.map((c) => c.split(':')[0]),
+      ['fullscreen', 'inputLock', 'noSleep', 'fit', 'sound', 'storage', 'calibration', 'offline', 'installed'],
+    );
+    // Firefox has no Keyboard Lock.
+    assert.ok(checks.includes(joinerName === 'firefox' ? 'inputLock:na' : 'inputLock:todo'), checks.join(' '));
+    step('device chosen, PC checks', { checks: checks.join(' ') });
+
     // 2. A new offer is on screen at once; another device pastes it in Inicio and joins as operator.
     await central.dialog.locator('.sim-pair-offer output[data-code]').filter({ hasNotText: offer }).waitFor({ timeout: 10000 });
     const second = await offerOf(central.dialog);
@@ -118,6 +130,94 @@ async function pair(centralName, joinerName) {
   } finally {
     await a.close();
     if (b !== a) await b.close();
+  }
+}
+
+/** "¿Qué dispositivo eres?": picks one and goes on to the checks. */
+async function choose(joiner, name) {
+  await joiner.locator('.sim-choices').waitFor({ timeout: 10000 });
+  await joiner.locator('.sim-choice', { hasText: name }).click();
+  await joiner.getByRole('button', { name: 'Siguiente' }).click();
+  await joiner.locator('.sim-checks').waitFor({ timeout: 10000 });
+}
+
+/** A device that joins the central as actor, through a fresh offer pasted in its address. */
+async function joinAsActor(browser, central, errors, who) {
+  const offer = await offerOf(central.dialog);
+  const page = await (await browser.newContext({ locale: 'es-ES' })).newPage();
+  watch(page, errors, who);
+  await page.goto(`${BASE}?join&as=actor&mute#${offer}`);
+  const code = await page.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
+  const before = await central.dialog.locator('.sim-peer[data-state="open"]').count();
+  await central.dialog.getByLabel('Código del dispositivo').fill(code);
+  await central.dialog.getByRole('button', { name: 'Conectar' }).click();
+  await central.page.waitForFunction((n) => document.querySelectorAll('.sim-peer[data-state="open"]').length > n, before, { timeout: 20000 });
+  await page.locator('[data-connected] .sim-join-status').filter({ hasText: / ms/ }).waitFor({ timeout: 10000 });
+  // The next device needs the next offer.
+  await central.dialog.locator('.sim-pair-offer output[data-code]').filter({ hasNotText: offer }).waitFor({ timeout: 10000 });
+  return page;
+}
+
+/**
+ * Assigning devices (AX) and Preparar (N, AS) in Chrome: one actor takes the
+ * phone and walks to "Listo"; a second one cannot take it while the first is
+ * linked; once the first has gone, the second replaces it.
+ */
+async function assign() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const central = await openCentral(browser, errors);
+    const a = await joinAsActor(browser, central, errors, 'actor A');
+    await a.locator('.sim-choices').waitFor({ timeout: 10000 });
+    assert.deepEqual(await a.locator('.sim-choice').evaluateAll((l) => l.map((x) => `${x.dataset.device}:${x.dataset.state}`)), ['dev-phone:free', 'dev-laptop:free']);
+    await a.locator('.sim-choice', { hasText: 'Móvil de Ana' }).click();
+    // A PC browser choosing a phone is told, without being stopped.
+    await a.getByRole('note').filter({ hasText: 'Este navegador parece un PC; Móvil de Ana es un móvil' }).waitFor();
+    await a.getByRole('button', { name: 'Siguiente' }).click();
+    await a.locator('.sim-checks').waitFor({ timeout: 10000 });
+    assert.deepEqual(await a.locator('.sim-check-row').evaluateAll((l) => l.map((x) => x.dataset.check)), ['installed', 'fullscreen', 'wakeLock', 'fit', 'orientation', 'sound', 'storage', 'calibration', 'offline']);
+    await a.locator('[data-check="sound"]').getByRole('button', { name: 'Probar' }).click();
+    await a.locator('[data-check="sound"][data-state="ok"]').waitFor();
+    assert.equal(await a.locator('[data-check="calibration"] button').isDisabled(), true, 'calibration comes later');
+    assert.equal(await a.locator('.sim-prep-head p').innerText(), 'Móvil de Ana · paso 2 de 4');
+    await a.getByRole('button', { name: 'Siguiente' }).click();
+    await a.getByRole('heading', { name: 'Antes de rodar' }).waitFor();
+    const before = await a.locator('[data-before]').evaluateAll((l) => l.map((x) => x.dataset.before));
+    assert.deepEqual(before.slice(0, 4), ['dnd', 'notifications', 'brightness', 'alarms']);
+    await a.getByLabel('Modo no molestar activado').check();
+    await a.getByRole('button', { name: 'Siguiente' }).click();
+    await a.getByRole('heading', { name: 'Móvil de Ana' }).waitFor();
+    assert.equal(await a.getByRole('button', { name: 'Entrar en simulación' }).isDisabled(), true, 'waits for the scene');
+    // Back keeps what was marked.
+    await a.getByRole('button', { name: 'Atrás' }).click();
+    assert.equal(await a.getByLabel('Modo no molestar activado').isChecked(), true);
+    await central.dialog.locator('.sim-peer-plays', { hasText: 'Móvil de Ana' }).waitFor({ timeout: 10000 });
+    step('actor A: phone chosen, checks, before shooting, ready');
+
+    const b = await joinAsActor(browser, central, errors, 'actor B');
+    await b.locator('.sim-choice[data-device="dev-phone"][data-state="taken"]').waitFor({ timeout: 10000 });
+    assert.equal(await b.locator('.sim-choice[data-device="dev-phone"] input').isDisabled(), true, 'a linked device keeps its own');
+    assert.equal(await b.locator('.sim-choice[data-device="dev-laptop"] input').isChecked(), true, 'the free one is offered');
+    step('actor B: the phone is taken while A is linked');
+
+    // A goes; B sees the phone held by a device that does not answer, and replaces it.
+    const t0 = Date.now();
+    await a.close();
+    await b.locator('.sim-choice[data-device="dev-phone"][data-state="lost"]').waitFor({ timeout: 20000 });
+    step('A gone, its phone shown as not answering', { ms: Date.now() - t0 });
+    await b.locator('.sim-choice[data-device="dev-phone"]').click();
+    await b.getByRole('button', { name: 'Siguiente' }).click();
+    const dialog = b.getByRole('dialog', { name: 'Sustituir Móvil de Ana' });
+    await dialog.getByRole('button', { name: 'Sustituir' }).click();
+    await b.locator('.sim-checks').waitFor({ timeout: 10000 });
+    await central.dialog.locator('.sim-peer[data-state="open"] .sim-peer-plays', { hasText: 'Móvil de Ana' }).waitFor({ timeout: 10000 });
+    assert.equal(await central.dialog.locator('.sim-peer-plays').count(), 1);
+    step('B replaces the phone');
+    assert.deepEqual(errors, []);
+    console.log('  assign: no errors');
+  } finally {
+    await browser.close();
   }
 }
 
@@ -168,12 +268,13 @@ async function camera() {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
   try {
     if (run === 'camera') await camera();
+    else if (run === 'assign') await assign();
     else await pair(...run.split('-'));
   } catch (e) {
     failed = true;

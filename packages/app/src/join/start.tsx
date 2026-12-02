@@ -15,6 +15,6 @@ export async function startJoin(root: HTMLElement): Promise<void> {
   const q = new URLSearchParams(location.search);
   const as = q.get('as');
   const code = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
-  render(<JoinPage initialCode={code} initialRole={as === 'actor' || as === 'operator' ? as : null} />, root);
+  render(<JoinPage initialCode={code} initialRole={as === 'actor' || as === 'operator' ? as : null} muted={q.has('mute')} />, root);
   await loadSettings();
 }

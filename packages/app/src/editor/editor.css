@@ -3003,6 +3003,80 @@ button.sim-place:hover {
   }
 }
 
+/* Operador on another device (board R): the scene clock above the panel */
+.sim-op-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.sim-op-view .sim-operator {
+  height: auto;
+  border: 1px solid var(--sim-line);
+  border-radius: 10px;
+}
+.sim-op-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sim-op-clock [data-scene-time] {
+  min-width: 5ch;
+  font-size: calc(18px * var(--sim-text-scale, 1));
+}
+.sim-op-copied b,
+.sim-op-lost b,
+.sim-pair-problem b,
+[data-problem] b {
+  display: block;
+  margin-bottom: 4px;
+}
+.sim-op-copied p,
+.sim-op-lost p,
+.sim-op-awake p,
+.sim-pair-problem p,
+[data-problem] p {
+  margin: 0 0 8px;
+}
+.sim-op-notices [data-dropped] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Reemparejar over the simulation (boards AV, AW): the simulation goes on below */
+.sim-repair {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgb(0 0 0 / 0.82);
+  color: var(--sim-text);
+}
+.sim-repair-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--sim-bg);
+  border: 1px solid var(--sim-line);
+}
+.sim-repair-body h2 {
+  margin: 0;
+  font-size: calc(17px * var(--sim-text-scale, 1));
+}
+.sim-op-scene {
+  max-width: 60%;
+}
+
 /* Operador (boards E, R): list beside the chosen device; narrow, one above the other */
 .sim-operator {
   container-type: inline-size;

@@ -17,6 +17,7 @@ import { AddDeviceButton, SceneMenu } from './ScenesBar.tsx';
 import { ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from './ProjectMenu.tsx';
 import type { EditorStore } from './store.ts';
 import { describeStep } from './words.ts';
+import { PairDialog, rePairing } from './PairDialog.tsx';
 
 export const LAYOUTS_KEY = 'layouts';
 
@@ -75,6 +76,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
         />
       )}
       {tabMenu.value && dock && !phone && <TabMenu request={tabMenu.value} dock={dock} onClose={() => (tabMenu.value = null)} />}
+      {rePairing.value && <PairDialog rePair={rePairing.value} onClose={() => (rePairing.value = null)} />}
     </div>
   );
 }

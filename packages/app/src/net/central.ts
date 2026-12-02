@@ -39,6 +39,11 @@ export class CentralNet {
   private pending: PendingOffer | null = null;
   private making: Promise<void> | null = null;
   private stopSending: (() => void) | null = null;
+  private orderSender: (() => void) | null = null;
+  /** Operators' instances in the order they paired: the first one alive succeeds this central (board AV). */
+  readonly operatorOrder = signal<readonly string[]>([]);
+  /** The central this one took over from, if it did. */
+  readonly formerCentral = signal<string | null>(null);
 
   constructor(private appUrl: string) {}
 
@@ -101,15 +106,32 @@ export class CentralNet {
     try {
       const link = await pending.accept(decoded.description);
       const session = new PeerSession(link, 'central', browserClock);
-      session.onMessage((m) => this.receive(session, m));
-      this.peers.value = [...this.peers.value, session];
-      link.onClosed(() => (this.peers.value = this.peers.value.filter((s) => s !== session)));
+      this.adopt(session);
       return { status: 'ok', session };
     } catch (e) {
       return { status: 'failed', reason: e instanceof LinkFailed ? e.reason : 'unreachable' };
     } finally {
       this.connecting.value--;
     }
+  }
+
+  /**
+   * A linked session becomes one of this central's: a device paired here, or,
+   * after a takeover, one this device had opened as operator (board AV).
+   */
+  /** Taking over (board AV): who held each device and the operators' order, as the central that went had them. */
+  seed(assignments: Assignments, order: readonly string[], formerCentral: string | null): void {
+    this.assignments.value = { ...assignments };
+    this.operatorOrder.value = [...order];
+    this.formerCentral.value = formerCentral;
+  }
+
+  adopt(session: PeerSession): void {
+    if (this.peers.peek().includes(session)) return;
+    session.onMessage((m) => this.receive(session, m));
+    this.peers.value = [...this.peers.value, session];
+    session.link.onClosed(() => (this.peers.value = this.peers.value.filter((s) => s !== session)));
+    this.follow(session);
   }
 
   close(): void {
@@ -119,12 +141,40 @@ export class CentralNet {
     this.peers.value = [];
   }
 
+  /** Signalling between two linked instances: only from the one that sends it, only to one linked now. */
+  private relay(session: PeerSession, m: Extract<Wire, { type: 'signal' }>): void {
+    if (session.remote.peek()?.instanceId !== m.from) return;
+    const to = this.peers.peek().find((s) => s.open.peek() && s.remote.peek()?.instanceId === m.to);
+    to?.send(m);
+  }
+
+  /** The operators in the order they paired, kept while they are gone; everyone linked learns it. */
+  private follow(session: PeerSession): void {
+    effect(() => {
+      const r = session.remote.value;
+      if (r?.role === 'operator' && !this.operatorOrder.peek().includes(r.instanceId)) this.operatorOrder.value = [...this.operatorOrder.peek(), r.instanceId];
+    });
+    this.orderSender ??= effect(() => {
+      const order = this.operatorOrder.value;
+      for (const p of this.peers.value) if (p.open.value && p.remote.value) p.send({ type: 'operators', order: [...order] });
+    });
+  }
+
   private sendRoster(session: PeerSession, roster: Roster, text: string): void {
     this.sent.set(session, text);
     session.send(roster);
   }
 
   private receive(session: PeerSession, m: Wire): void {
+    if (m.type === 'signal') return this.relay(session, m);
+    // A device follows this central after a takeover (board AV): the roster and the order again.
+    if (m.type === 'takeover') {
+      if (m.instanceId !== session.remote.peek()?.instanceId) return;
+      const roster = this.roster.peek();
+      if (roster) this.sendRoster(session, roster, this.rosterText.peek());
+      session.send({ type: 'operators', order: [...this.operatorOrder.peek()] });
+      return;
+    }
     if (m.type !== 'assign') return;
     const remote = session.remote.peek();
     const source = this.source.peek();

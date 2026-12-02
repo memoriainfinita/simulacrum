@@ -16,6 +16,7 @@ export function ActorApp({
   pack,
   files,
   onExit,
+  onRePair = null,
   update,
   closeWatcher = false,
 }: {
@@ -23,6 +24,8 @@ export function ActorApp({
   pack: SystemPack | null;
   files: MediaFiles;
   onExit: () => void;
+  /** Joined and without the central (board AV): read its code here, without leaving. */
+  onRePair?: (() => void) | null;
   /** A new version waiting to be accepted. */
   update: ReadonlySignal<ApplyUpdate | null>;
   closeWatcher?: boolean;
@@ -57,13 +60,20 @@ export function ActorApp({
           }}
           onCancel={() => input.closeMenu()}
           onUpdate={apply && mayOfferUpdate(true, host.frame.value?.state.clock.running ?? false) ? apply : null}
+          onRePair={
+            onRePair &&
+            (() => {
+              input.closeMenu();
+              onRePair();
+            })
+          }
         />
       )}
     </div>
   );
 }
 
-function ActorMenu({ onRestart, onExit, onCancel, onUpdate }: { onRestart: () => void; onExit: () => void; onCancel: () => void; onUpdate: (() => void) | null }) {
+function ActorMenu({ onRestart, onExit, onCancel, onUpdate, onRePair }: { onRestart: () => void; onExit: () => void; onCancel: () => void; onUpdate: (() => void) | null; onRePair: (() => void) | null }) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
   const button = { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', textAlign: 'start', width: '100%', padding: '16px 18px', borderRadius: '12px', border: '1px solid #3a4560', background: '#1b2337', color: '#eef0f4', font: '600 17px system-ui, sans-serif', cursor: 'pointer' } as const;
@@ -84,6 +94,12 @@ function ActorMenu({ onRestart, onExit, onCancel, onUpdate }: { onRestart: () =>
           {t.restartTake}
           <span style={hint}>{t.restartTakeHint}</span>
         </button>
+        {onRePair && (
+          <button type="button" style={button} onClick={onRePair}>
+            {t.rePair}
+            <span style={hint}>{t.rePairHint}</span>
+          </button>
+        )}
         <button type="button" style={button} onClick={onExit}>
           {t.exit}
           <span style={hint}>{t.exitHint}</span>

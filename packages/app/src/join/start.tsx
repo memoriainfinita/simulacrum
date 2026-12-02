@@ -7,14 +7,15 @@ import { applySettings, loadSettings, settings } from '../settings.ts';
 import '../editor/editor.css';
 import '../home/home.css';
 import { JoinPage } from './JoinPage.tsx';
+import type { BecomeCentral } from '../net/handoff.ts';
 
-export async function startJoin(root: HTMLElement): Promise<void> {
+export async function startJoin(root: HTMLElement, becomeCentral: BecomeCentral): Promise<void> {
   document.documentElement.lang = t.locale;
   document.title = `${t.net.joinTitle} · simulacrum`;
   effect(() => applySettings(settings.value));
   const q = new URLSearchParams(location.search);
   const as = q.get('as');
   const code = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
-  render(<JoinPage initialCode={code} initialRole={as === 'actor' || as === 'operator' ? as : null} muted={q.has('mute')} />, root);
+  render(<JoinPage initialCode={code} initialRole={as === 'actor' || as === 'operator' ? as : null} muted={q.has('mute')} becomeCentral={becomeCentral} />, root);
   await loadSettings();
 }

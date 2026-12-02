@@ -7,7 +7,8 @@ import { seekScene } from '../src/analysis/scene.ts';
 import type { EditResult } from '../src/edit/history.ts';
 import { captureInitial, nextRun } from '../src/edit/takes.ts';
 import { createContext } from '../src/engine/context.ts';
-import { rebaseState } from '../src/engine/seek.ts';
+import { rebaseState, shiftCentral } from '../src/engine/seek.ts';
+import { sceneTimeAt } from '../src/clock/sceneClock.ts';
 import { createDeviceState, step } from '../src/engine/step.ts';
 import { firstStartUs, initialState, newLog, replay, shiftLog } from '../src/log/inputLog.ts';
 import { moveToTrash, planRestore, purge, restore, takeIdsOf } from '../src/edit/trash.ts';
@@ -169,6 +170,19 @@ describe('seek', () => {
     expect(later.state.screen.id).toBe('s-call');
     expect(later.effects.find((e) => e.type === 'playSound')).toMatchObject({ mediaId: 'm-ring' });
     expect(() => rebaseState(started.state, 0)).toThrow();
+  });
+
+  it('a running state moved onto another central goes on at the same scene time', () => {
+    const p = marta();
+    const ctx = createContext(p, 'scene-1', 'dev-phone');
+    const at = rebaseState(phoneAt('take-1', 2 * S).state, 1000 * S);
+    const running = step(ctx, at, { type: 'clock', command: { kind: 'start', atCentralUs: 1000 * S }, centralUs: 1000 * S }).state;
+    // The new central's time is 500 s behind the old one's.
+    const moved = shiftCentral(running, -500 * S);
+    expect(sceneTimeAt(moved.clock, 500 * S + S / 2)).toBe(sceneTimeAt(running.clock, 1000 * S + S / 2));
+    const later = step(ctx, moved, { type: 'advance', centralUs: 501 * S + S / 2 });
+    expect(later.state.screen.id).toBe('s-call');
+    expect(shiftCentral(running, 0)).toBe(running);
   });
 
   it('jumping back gives the same state as jumping there first', () => {

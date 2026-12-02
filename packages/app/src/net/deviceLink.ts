@@ -5,10 +5,10 @@
 // state for the replica go to it. Until the central says where the scene
 // stands (`take`) the device waits and takes no clock command.
 import { effect } from '@preact/signals';
-import { rebaseState, replicaUpdate, sceneTimeAt, seek, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
+import { rebaseState, replicaUpdate, sceneTimeAt, seek, shiftCentral, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
 import type { ActorHost } from '../actor/host.ts';
 import { noStorage } from '../ports/storage.ts';
-import type { PeerSession } from './peer.ts';
+import type { CentralLink } from './centralLink.ts';
 
 /** What reaches the engine from the central. */
 const INPUTS = new Set<Wire['type']>(['clock', 'message', 'variableOp', 'command', 'restartTake']);
@@ -37,16 +37,19 @@ export class DeviceLink {
   private battery: { level: number; charging: boolean } | null = null;
   private lastStatus = '';
   private state: Status['state'] = 'ready';
+  private readonly base: (() => void)[] = [];
+  /** The central whose time the host's state is on, and its offset then. */
+  private timeOf: { instanceId: string; offsetUs: number } | null = null;
 
   constructor(
-    private readonly session: PeerSession,
+    private readonly central: CentralLink,
     private readonly deviceId: string,
     /** The scene records its takes (Tomas): the log goes to the central. */
     record: boolean,
   ) {
     this.transport = {
       send: (m) => {
-        if (OUTPUTS.has(m.type)) session.send(m);
+        if (OUTPUTS.has(m.type)) central.send(m);
       },
       onReceive: (handler) => {
         this.handlers.add(handler);
@@ -57,28 +60,46 @@ export class DeviceLink {
       ...noStorage,
       appendLog: async (_projectId, takeId, run, deviceId, text) => {
         // Before the central says where the scene stands there is no attempt of its to keep.
-        if (record && this.joined) session.send({ type: 'log', takeId, run, deviceId, text });
+        if (record && this.joined) central.send({ type: 'log', takeId, run, deviceId, text });
       },
     };
-    this.stops.push(session.onMessage((m) => this.receive(m)));
+    this.base.push(
+      central.onMessage((m) => this.receive(m)),
+      // Linked again (Reemparejar, a takeover): where it is, and a full replica.
+      effect(() => {
+        if (!central.current.value) return;
+        this.lastStatus = '';
+        this.sent = null;
+        this.sendStatus();
+      }),
+    );
     void this.readBattery();
   }
 
   /** The host playing the scene, once started; null when it rests. */
   attach(host: ActorHost | null): void {
     this.host = host;
-    for (const s of this.stops.splice(1)) s();
+    for (const s of this.stops) s();
+    this.stops = [];
     this.joined = false;
     this.sent = null;
+    this.timeOf = null;
     if (!host) {
       this.setState('rest');
       return;
     }
     this.stops.push(
-      // The central's clock against this device's.
+      // The central's clock against this device's. Another central (a takeover) keeps
+      // another time: the state moves onto it, so the scene goes on where it was.
       effect(() => {
-        const e = this.session.estimate.value;
-        if (e) host.setOffset(e.offsetUs);
+        const s = this.central.current.value;
+        const e = s?.estimate.value;
+        const instanceId = s?.remote.value?.instanceId;
+        if (!e || !instanceId) return;
+        const before = this.timeOf;
+        if (before && before.instanceId !== instanceId) host.replace(shiftCentral(host.state, e.offsetUs - before.offsetUs));
+        this.timeOf = { instanceId, offsetUs: e.offsetUs };
+        host.setOffset(e.offsetUs);
       }),
       effect(() => {
         void host.frame.value;
@@ -96,6 +117,7 @@ export class DeviceLink {
     this.stops = [];
     this.host = null;
     this.setState('ready');
+    for (const s of this.base) s();
   }
 
   private setState(state: Status['state']): void {
@@ -109,7 +131,7 @@ export class DeviceLink {
     const key = JSON.stringify(m);
     if (key === this.lastStatus) return;
     this.lastStatus = key;
-    this.session.send(m);
+    this.central.send(m);
   }
 
   private sendReplica(): void {
@@ -119,7 +141,7 @@ export class DeviceLink {
     if (next === this.sent) return;
     const u = replicaUpdate(this.sent, next, ++this.seq);
     this.sent = next;
-    this.session.send({ type: 'replica', deviceId: this.deviceId, seq: u.seq, full: u.full, changes: u.changes as Record<string, unknown>, ...(u.vars ? { vars: u.vars } : {}) });
+    this.central.send({ type: 'replica', deviceId: this.deviceId, seq: u.seq, full: u.full, changes: u.changes as Record<string, unknown>, ...(u.vars ? { vars: u.vars } : {}) });
   }
 
   private async readBattery(): Promise<void> {

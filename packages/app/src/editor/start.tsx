@@ -13,7 +13,7 @@ import { readPref } from '../ports/userPrefs.ts';
 import { applySettings, loadSettings, settings } from '../settings.ts';
 import { t } from '../i18n.ts';
 import { EditorApp, LAYOUTS_KEY, currentDock } from './EditorApp.tsx';
-import { normalizeLayouts, type PanelId } from './layouts.ts';
+import { normalizeLayouts, setActive, type PanelId } from './layouts.ts';
 import { previews, type EditorContext, type StartupNotice } from './panels.tsx';
 import { Rehearsal } from './rehearsal.ts';
 import { createStore } from './store.ts';
@@ -21,6 +21,10 @@ import { CannotOpen } from './CannotOpen.tsx';
 import { centralNet, rosterSource } from '../net/central.ts';
 import { Deliveries } from '../net/delivery.ts';
 import { LiveStage } from '../net/liveStage.ts';
+import { OperatorFeed } from '../net/operatorFeed.ts';
+import { centralOperator } from './OperatorPanel.tsx';
+import type { Handoff } from '../net/handoff.ts';
+import { instanceId } from '../net/identity.ts';
 import './editor.css';
 import '../home/home.css';
 
@@ -31,6 +35,8 @@ export interface EditorStart {
   sceneId: string | null;
   exampleBase: string;
   packFor(project: Project, systemId: string): SystemPack | null;
+  /** An operator that took control (board AV): this page becomes the central. */
+  handoff?: Handoff;
 }
 
 /**
@@ -95,18 +101,22 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     project = loaded.value;
     migratedFrom = loaded.migratedFrom;
     // The address names the project, so a reload or a bookmark opens this one.
-    const q = new URLSearchParams(location.search);
-    if (q.get('project') !== id) {
+    const q = new URLSearchParams(options.handoff ? 'editor' : location.search);
+    if (q.get('project') !== id || options.handoff) {
       q.set('project', id);
       history.replaceState(null, '', `?${q.toString().replace(/=(&|$)/g, '$1')}`);
     }
   }
   document.title = `${project.name} · simulacrum`;
   const storage = id === null ? { saveProject: async () => {} } : browserStorage('editor');
-  const sceneId = project.scenes.some((s) => s.id === options.sceneId) ? options.sceneId! : project.scenes[0]!.id;
+  const handoff = options.handoff;
+  const wanted = handoff ? (handoff.point?.sceneId ?? handoff.activeSceneId) : options.sceneId;
+  const sceneId = project.scenes.some((s) => s.id === wanted) ? wanted! : project.scenes[0]!.id;
   // Filled in once the store exists; the lock may call them from then on.
   const late = { flush: async () => {}, lost: () => {} };
-  const lock = id === null ? { held: true, takeOver: async () => location.reload() } : await lockProject(id, { flush: () => late.flush(), lost: () => late.lost() });
+  const events = { flush: () => late.flush(), lost: () => late.lost() };
+  handoff?.bindLock(events);
+  const lock = id === null ? { held: true, takeOver: async () => location.reload() } : (handoff?.lock ?? (await lockProject(id, events)));
   if (id !== null && lock.held) {
     await keepBackup(id, stored).catch(() => {});
     await markOpened(id).catch(() => {});
@@ -161,7 +171,8 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     store,
     files,
     packFor: (systemId) => options.packFor(store.project.peek(), systemId),
-    layouts: signal(normalizeLayouts(layouts)),
+    // Taking control mid-show, the one who operated keeps the operator's view (not saved: the next visit opens as it did).
+    layouts: signal(handoff ? setActive(normalizeLayouts(layouts), 'operator') : normalizeLayouts(layouts)),
     visible: signal<ReadonlySet<PanelId>>(new Set()),
     settings: editorSettings,
     startup,
@@ -179,10 +190,29 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
       },
     },
   };
+  // The operators joined from other devices (boards E, R, AV).
+  const feed = new OperatorFeed(centralNet(), deliveries, rehearsal, store.project, (tick) => centralOperator(ctx, tick));
+  addEventListener('pagehide', () => feed.dispose());
+  if (handoff) takeOver(handoff, rehearsal, deliveries, live);
   document.documentElement.lang = t.locale;
-  if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries, live } });
+  if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries, live, net: centralNet() } });
   render(<EditorApp ctx={ctx} />, root);
 
+}
+
+/**
+ * This page is the central now (board AV): the scene where the one that went
+ * left it, its links adopted and told so in one go, so what a device sends
+ * once it follows finds this central listening.
+ */
+function takeOver(h: Handoff, rehearsal: Rehearsal, deliveries: Deliveries, live: LiveStage): void {
+  const net = centralNet();
+  net.seed(h.assignments, h.order, h.formerCentral);
+  deliveries.activeSceneId.value = h.activeSceneId;
+  if (h.point) void rehearsal.adopt(h.point);
+  for (const s of h.sessions) net.adopt(s);
+  live.seed(h.inSimulation);
+  for (const s of h.sessions) s.send({ type: 'takeover', instanceId: instanceId() });
 }
 
 /** Media that load now show in the previews: they start again from where they are. */

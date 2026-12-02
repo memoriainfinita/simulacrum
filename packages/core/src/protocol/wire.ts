@@ -3,7 +3,7 @@
 // (WebRTC, signalling) is outside the core; these are the envelopes and the
 // validation of what arrives.
 import * as v from 'valibot';
-import { DeviceTypeSchema, IdSchema, MicrosSchema } from '../model/schema.ts';
+import { DeviceTypeSchema, IdSchema, MicrosSchema, ValueSchema } from '../model/schema.ts';
 import { ClockCommandSchema, EnvelopeSchema, VarOpSchema } from '../log/schema.ts';
 
 const int = v.pipe(v.number(), v.integer(), v.minValue(0));
@@ -110,7 +110,44 @@ export const WireSchema = v.variant('type', [
   /** A notice raised on a device (engine or runtime), for the operator's panel. */
   v.strictObject({ type: v.literal('notice'), deviceId: IdSchema, code: v.string(), params: v.record(v.string(), v.union([v.string(), v.number()])) }),
   v.strictObject({ type: v.literal('replica'), deviceId: IdSchema, seq: int, full: v.boolean(), changes: v.record(v.string(), v.unknown()), vars: v.exactOptional(v.unknown()) }),
+  /**
+   * For an operator (boards E, R): where the active scene stands and each of
+   * its devices, from the central; the project itself travels as a `push` of
+   * project.json and its media.
+   */
+  v.strictObject({
+    type: v.literal('opState'),
+    sceneId: v.nullable(IdSchema),
+    takeId: v.nullable(IdSchema),
+    run: int,
+    clock: v.strictObject({ running: v.boolean(), baseUs: v.number(), anchorUs: v.number() }),
+    rows: v.array(
+      v.strictObject({
+        deviceId: IdSchema,
+        presence: v.picklist(['simulation', 'ready', 'preparing', 'rest', 'linked', 'offline']),
+        screenId: v.nullable(IdSchema),
+        battery: v.nullable(v.pipe(v.number(), v.minValue(0), v.maxValue(100))),
+        charging: v.nullable(v.boolean()),
+        latencyMs: v.nullable(v.number()),
+      }),
+    ),
+    /** The shared variables shown to the operator, as a device has them. */
+    values: v.record(IdSchema, ValueSchema),
+    /** The central this one took over from (board AV): when it comes back as operator, it is told so. */
+    formerCentral: v.nullable(IdSchema),
+  }),
+  /** From an operator: another scene becomes the active one (board E). */
+  v.strictObject({ type: v.literal('activate'), sceneId: IdSchema }),
+  /** From an operator: "Enviar ahora", a message a device dropped for arriving late (board AW). */
+  v.strictObject({ type: v.literal('resend'), deviceId: IdSchema, messageId: IdSchema }),
+  /**
+   * Signalling through the central (board AV): an offer or answer code between
+   * two linked instances, so an operator opens its own link with each actor
+   * and with the other operators without a QR.
+   */
+  v.strictObject({ type: v.literal('signal'), from: IdSchema, to: IdSchema, code: v.pipe(v.string(), v.maxLength(20_000)) }),
   // succession
+  /** Operators in the order they paired: the first one alive succeeds the central. */
   v.strictObject({ type: v.literal('operators'), order: v.array(IdSchema) }),
   v.strictObject({ type: v.literal('takeover'), instanceId: IdSchema }),
 ]);

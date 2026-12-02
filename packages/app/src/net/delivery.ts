@@ -11,6 +11,7 @@ import { hashBlob } from '../ports/sha256.ts';
 import type { CentralNet } from './central.ts';
 import { sendFiles, TransferCancelled, type ChunkChannel } from './fileStream.ts';
 import type { PeerSession } from './peer.ts';
+import { writeNetworkVersion } from './networkVersion.ts';
 
 export type Delivery =
   | { status: 'offering' }
@@ -28,6 +29,8 @@ export interface PlannedFile {
 }
 
 export const scenePath = (sceneId: string) => `scenes/${sceneId}.json`;
+/** The whole project, for an operator. */
+export const PROJECT_PATH = 'project.json';
 
 /** What a device's part of the scenes holds, for its row in "Enviar a dispositivos". */
 export function sliceSummary(project: Project, deviceId: string, sceneIds: readonly string[], sizes: ReadonlyMap<string, number> = new Map()): { screens: number; videos: number; bytes: number } {
@@ -267,6 +270,55 @@ export class Deliveries {
     }
   }
 
+  /**
+   * The whole project for an operator (board AV: "proyecto completo"), as
+   * project.json and every medium, by the same push; what it holds already
+   * does not travel. Resolves with whether it arrived.
+   */
+  async sendProject(session: PeerSession): Promise<boolean> {
+    const project = this.project.peek();
+    const text = JSON.stringify(project);
+    const blob = new Blob([text], { type: 'application/json' });
+    const files: PlannedFile[] = [{ path: PROJECT_PATH, hash: await hashText(text), bytes: blob.size, data: async () => blob }];
+    for (const m of project.media) {
+      if (files.some((f) => f.path === m.file)) continue;
+      let hash = m.hash ?? this.hashes.get(m.file);
+      let bytes = m.bytes;
+      if (hash === undefined || bytes === undefined) {
+        const f = await this.store.read(m.file).catch(() => null);
+        if (!f) continue;
+        hash ??= await hashBlob(f);
+        bytes ??= f.size;
+      }
+      this.hashes.set(m.file, hash);
+      const file = m.file;
+      files.push({ path: file, hash, bytes, data: () => this.store.read(file) });
+    }
+    // This version is the network's now: if this browser comes back as operator, it has nothing of its own to keep.
+    writeNetworkVersion(project.id, files[0]!.hash);
+    const transferId = `p-${crypto.randomUUID().slice(0, 8)}`;
+    session.send({ type: 'push', transferId, projectId: project.id, sceneIds: [], files: files.map(({ path, hash, bytes }) => ({ path, hash, bytes })), changedOnly: true });
+    const gone = () => !session.open.peek();
+    const answer = await waitFor(session, (m): m is Extract<Wire, { type: 'pushNeed' | 'pushDone' }> => (m.type === 'pushNeed' || m.type === 'pushDone') && m.transferId === transferId, NEED_MS, gone);
+    if (!answer) return false;
+    if (answer.type === 'pushDone') return answer.status === 'ok';
+    const need = new Set(answer.need);
+    const out: { path: string; data: Blob }[] = [];
+    for (const f of files) {
+      if (!need.has(f.path)) continue;
+      const data = await f.data();
+      if (data) out.push({ path: f.path, data });
+    }
+    const total = out.reduce((n, f) => n + f.data.size, 0);
+    const done = waitFor(session, (m): m is Extract<Wire, { type: 'pushDone' }> => m.type === 'pushDone' && m.transferId === transferId, NEED_MS + DONE_MS + total / 50_000, gone);
+    try {
+      await sendFiles(session.link.files as unknown as ChunkChannel, transferId, out, () => {}, gone);
+    } catch {
+      return false;
+    }
+    return (await done)?.status === 'ok';
+  }
+
   private async plan(project: Project, deviceId: string, sceneIds: readonly string[]): Promise<PlannedFile[]> {
     const out: PlannedFile[] = [];
     for (const id of sceneIds) {
@@ -310,6 +362,12 @@ export class Deliveries {
   }
 
   private receive(session: PeerSession, m: Wire) {
+    // A device follows this central after a takeover (board AV): the active scene again.
+    if (m.type === 'takeover' && session.remote.peek()?.role === 'actor') {
+      const scene = this.project.peek().scenes.find((s) => s.id === this.activeSceneId.peek());
+      if (scene) session.send({ type: 'activateScene', sceneId: scene.id, name: scene.name, deviceIds: scene.participants.map((p) => p.deviceId) });
+      return;
+    }
     if (m.type !== 'held') return;
     const instance = session.remote.peek()?.instanceId;
     if (!instance || m.projectId !== this.project.peek().id) return;

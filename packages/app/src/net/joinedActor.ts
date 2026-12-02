@@ -2,13 +2,17 @@
 // A device joined as actor: the central's roster of the scene, the device it
 // asks to be and the one it is (board AX), and what Preparar marked by hand
 // (board AS), which travels to the operator later in the block.
-import { computed, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { deviceChoices, whoAmI, type DeviceChoice, type Wire } from '@simulacrum/core';
 import type { Roster } from './central.ts';
 import { decodeChunk, FileReceiver } from './fileStream.ts';
 import { ReceivedProject } from './received.ts';
 import { instanceId } from './identity.ts';
-import type { PeerSession } from './peer.ts';
+import { PeerSession } from './peer.ts';
+import type { PeerLink } from './rtc.ts';
+import { browserClock } from '../ports/clock.ts';
+import { CentralLink } from './centralLink.ts';
+import { Mesh } from './mesh.ts';
 
 export type RosterDevice = Roster['devices'][number];
 
@@ -73,9 +77,31 @@ export class JoinedActor {
     if (c && c.header.t === this.transfer.id) this.transfer.receiver.take(c.header, c.bytes);
   };
 
-  constructor(readonly session: PeerSession) {
-    this.stop = session.onMessage((m) => {
+  /** The link with the central; it can be lost and come back as another session (board AV). */
+  readonly central: CentralLink;
+  readonly mesh: Mesh;
+  /** Operators in the order they paired: the first one linked here may take over (board AV). */
+  readonly order = signal<readonly string[]>([]);
+  /** The last state Preparar reported; null in the simulation. */
+  private reported: 'preparing' | 'ready' | null = null;
+
+  constructor(session: PeerSession) {
+    this.central = new CentralLink(session);
+    // Operators open their own link with this device through the central (board AV).
+    this.mesh = new Mesh(this.central, this.self, 'actor', this.order);
+    // Another central (a takeover): it learns what this device holds and where it is.
+    let first: PeerSession | null = session;
+    const offAgain = effect(() => {
+      const s = this.central.current.value;
+      if (!s || s === first) return;
+      first = s;
+      const r = this.roster.peek();
+      if (r) void this.tellHeld(r.projectId);
+      if (this.reported) this.report(this.reported);
+    });
+    const offMessages = this.central.onMessage((m) => {
       if (m.type === 'roster') this.take(m);
+      else if (m.type === 'operators') this.order.value = m.order;
       else if (m.type === 'activateScene') {
         if (!this.clockRunning.peek()) this.active.value = { sceneId: m.sceneId, name: m.name, deviceIds: m.deviceIds };
       } else if (m.type === 'push') void this.push(m);
@@ -86,12 +112,24 @@ export class JoinedActor {
         if (m.deviceId === this.deviceId.peek()) this.asked.value = { on: m.on, n: (this.asked.peek()?.n ?? 0) + 1 };
       }
     });
-    session.link.files.addEventListener('message', this.onChunk);
+    // The files channel of whichever session is the central now.
+    const offFiles = effect(() => {
+      const s = this.central.current.value;
+      if (!s) return;
+      s.link.files.addEventListener('message', this.onChunk);
+      return () => s.link.files.removeEventListener('message', this.onChunk);
+    });
+    this.stop = () => {
+      offMessages();
+      offFiles();
+      offAgain();
+      this.mesh.dispose();
+    };
   }
 
   dispose(): void {
     this.stop();
-    this.session.link.files.removeEventListener('message', this.onChunk);
+    this.central.use(null);
     if (this.transfer) void this.transfer.receiver.abort();
   }
 
@@ -114,12 +152,12 @@ export class JoinedActor {
     const r = await this.open(projectId);
     if (this.received !== r) return;
     this.held.value = r.scenes();
-    this.session.send({ type: 'held', projectId, scenes: this.held.peek() });
+    this.central.send({ type: 'held', projectId, scenes: this.held.peek() });
   }
 
   private async push(m: Extract<Wire, { type: 'push' }>) {
     if (this.clockRunning.peek()) {
-      this.session.send({ type: 'pushDone', transferId: m.transferId, status: 'refused' });
+      this.central.send({ type: 'pushDone', transferId: m.transferId, status: 'refused' });
       return;
     }
     if (this.transfer) await this.transfer.receiver.abort().catch(() => {});
@@ -131,7 +169,7 @@ export class JoinedActor {
     const transfer = { id: m.transferId, receiver };
     this.transfer = transfer;
     this.receiving.value = { sent: 0, total };
-    this.session.send({ type: 'pushNeed', transferId: m.transferId, need });
+    this.central.send({ type: 'pushNeed', transferId: m.transferId, need });
     // The browser tests read which files travelled.
     if (import.meta.env.DEV) ((globalThis as { simNeeds?: string[][] }).simNeeds ??= []).push(need);
     let status: 'ok' | 'failed' = 'ok';
@@ -145,21 +183,27 @@ export class JoinedActor {
       this.transfer = null;
       this.receiving.value = null;
     }
-    this.session.send({ type: 'pushDone', transferId: m.transferId, status });
+    this.central.send({ type: 'pushDone', transferId: m.transferId, status });
     this.held.value = r.scenes();
-    this.session.send({ type: 'held', projectId: m.projectId, scenes: this.held.peek() });
+    this.central.send({ type: 'held', projectId: m.projectId, scenes: this.held.peek() });
     this.arrivals.value++;
   }
 
-  report(state: 'preparing' | 'ready'): void {
+  /** "Reemparejar" (board AV): the central again, as the same device; what was missed comes as on a takeover. */
+  rejoin(link: PeerLink): void {
+    this.central.use(new PeerSession(link, 'actor', browserClock));
+  }
+
+  report(state: 'preparing' | 'ready' | null): void {
+    this.reported = state;
     const deviceId = this.deviceId.peek();
-    if (deviceId) this.session.send({ type: 'status', deviceId, state, screenId: null, battery: null, charging: null });
+    if (deviceId && state) this.central.send({ type: 'status', deviceId, state, screenId: null, battery: null, charging: null });
   }
 
   ask(deviceId: string): void {
     this.asking.value = deviceId;
     this.refused.value = null;
-    this.session.send({ type: 'assign', instanceId: this.self, deviceId });
+    this.central.send({ type: 'assign', instanceId: this.self, deviceId });
   }
 
   mark(id: string, on: boolean): void {

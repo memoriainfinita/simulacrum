@@ -376,6 +376,8 @@ export class InputController {
   // ------------------------------------------------------------ keyboard
 
   private keyDown(e: KeyboardEvent): void {
+    // Typed into a field over the stage (Reemparejar's code): it is not the flow's.
+    if (this.outside(e)) return;
     this.held.add(e.key);
     this.checkKeysGesture();
     if (this.menuOpen.value) return;
@@ -386,8 +388,15 @@ export class InputController {
   }
 
   private keyUp(e: KeyboardEvent): void {
+    if (this.outside(e)) return;
     this.held.delete(e.key);
     this.checkKeysGesture();
+  }
+
+  /** A key meant for a control laid over the stage, not for the device. */
+  private outside(e: KeyboardEvent): boolean {
+    const target = e.target;
+    return target instanceof Element && !this.root.contains(target) && target.closest('input, textarea, select, button, [role="dialog"]') !== null;
   }
 
   // ------------------------------------------------------------ hidden gesture

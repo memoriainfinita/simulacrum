@@ -19,6 +19,14 @@ const SAMPLES_KEPT = 30;
  * detection (ICE consent) takes 30 s or more in Firefox when a page closes.
  */
 export const SILENT_US = 10_000_000;
+/**
+ * With "Recuperar conexión si es posible" (board W): a short cut of the wifi
+ * leaves the link silent longer before it is taken for gone, so the browser
+ * can bring it back (ICE) without pairing again.
+ */
+export const RECOVER_SILENT_US = 30_000_000;
+
+export const silentUs = (): number => (settings.peek().recoverConnection ? RECOVER_SILENT_US : SILENT_US);
 
 export function localName(): string {
   return settings.peek().deviceName || defaultDeviceName();
@@ -61,7 +69,7 @@ export class PeerSession {
   }
 
   private tick() {
-    if (this.clock.monotonic() - this.heard > SILENT_US) {
+    if (this.clock.monotonic() - this.heard > silentUs()) {
       this.link.close();
       return;
     }

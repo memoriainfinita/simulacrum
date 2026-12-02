@@ -290,12 +290,31 @@ export class Rehearsal {
     this.jumpTo(this.sceneNow(), this.clock.peek().running, true);
   }
 
-  private jumpTo(sceneUs: number, play = false, keepPristine = false, net = false): void {
+  /**
+   * Taking over from a central that went (board AV): the scene where it
+   * stood, on this page's clock, told to no one (the devices are there
+   * already). The attempt under way is not recorded here.
+   */
+  async adopt(p: TakePoint): Promise<void> {
+    if (p.sceneId !== this.sceneId) return;
+    if (p.takeId !== null) this.activeTakes.value = { ...this.activeTakes.peek(), [p.sceneId]: p.takeId };
+    this.run = p.run;
+    const sceneUs = p.clock.running ? Math.max(0, sceneTimeAt(p.clock, this.options.clock.monotonic())) : p.clock.baseUs;
+    const at = await this.jumpTo(sceneUs, false, false);
+    if (at === null || !p.clock.running) return;
+    // From the instant the previews were built at, so they are where the devices are.
+    this.pristine = false;
+    this.clock.value = { running: true, baseUs: Math.max(0, Math.round(sceneUs)), anchorUs: at };
+    this.bus.broadcast({ type: 'clock', command: { kind: 'start', atCentralUs: at } });
+  }
+
+  /** The instant the previews were built at, or null when a later call replaced them. */
+  private jumpTo(sceneUs: number, play = false, keepPristine = false, net = false): Promise<number | null> {
     // Paused at 00:00 the previews are as the take starts, whatever brought them there (an edit, a new take).
     this.pristine = keepPristine || (sceneUs <= 0 && !play);
     const project = this.options.store.project.peek();
     const scene = project.scenes.find((s) => s.id === this.sceneId);
-    if (!scene) return;
+    if (!scene) return Promise.resolve(null);
     const target = Math.max(0, Math.round(sceneUs));
     const now = this.options.clock.monotonic();
     const seeked = seekScene(project, scene.id, this.takeId(project), target);
@@ -303,12 +322,14 @@ export class Rehearsal {
     // The run of the last attempt, as the real devices are told (point): their messages and variables belong to it.
     for (const [id, r] of Object.entries(seeked)) states[id] = { ...rebaseState(r.state, now), run: this.run };
     this.clock.value = { running: false, baseUs: target, anchorUs: now };
-    void this.build(project, states, { attempt: null }).then((built) => {
-      if (!built || !play) return;
+    return this.build(project, states, { attempt: null }).then((built) => {
+      if (!built) return null;
+      if (!play) return now;
       const at = this.options.clock.monotonic();
       this.clock.value = startClock(this.clock.peek(), at, 0);
       this.bus.broadcast({ type: 'clock', command: { kind: 'start', atCentralUs: at } });
       if (net) this.emit({ kind: 'clock', command: { kind: 'start', atCentralUs: at } });
+      return now;
     });
   }
 

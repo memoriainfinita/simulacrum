@@ -32,6 +32,25 @@ export function rebaseState(state: DeviceState, centralUs: number): DeviceState 
 }
 
 /**
+ * The same state on another central's time (a takeover, board AV): every
+ * instant kept in central time moves by `deltaUs`, running or not, so the
+ * scene time and what is scheduled stay where they were.
+ */
+export function shiftCentral(state: DeviceState, deltaUs: number): DeviceState {
+  if (deltaUs === 0) return state;
+  const ops: DeviceState['vars']['ops'] = {};
+  for (const [id, list] of Object.entries(state.vars.ops)) ops[id] = list.map((op) => ({ ...op, atUs: op.atUs + deltaUs }));
+  return {
+    ...state,
+    centralUs: state.centralUs + deltaUs,
+    origin: { ...state.origin, centralUs: state.origin.centralUs + deltaUs },
+    clock: { ...state.clock, anchorUs: state.clock.anchorUs + deltaUs },
+    pauseAtCentralUs: state.pauseAtCentralUs === null ? null : state.pauseAtCentralUs + deltaUs,
+    vars: { ...state.vars, ops },
+  };
+}
+
+/**
  * The state at `targetSceneUs`, paused, and the effects that put the output
  * there (sounds and videos from their position), not the ones that led there.
  * Virtual timebase: central time equals scene time.

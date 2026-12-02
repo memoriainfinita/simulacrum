@@ -19,6 +19,7 @@ import { browserStorage, noStorage } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
 import { pendingUpdate } from '../sw/pending.ts';
 import { builtinPack } from '../system/packs.ts';
+import { RePair } from './RePair.tsx';
 
 type Shown = { kind: 'loading' } | { kind: 'rest'; slice: Project | null } | { kind: 'play'; host: ActorHost; slice: Project; received: SceneSource };
 
@@ -41,6 +42,7 @@ async function anySlice(received: SceneSource | null, held: Record<string, strin
 
 export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; muted: boolean; onLeave: () => void }) {
   const [shown, setShown] = useState<Shown>({ kind: 'loading' });
+  const [rePair, setRePair] = useState(false);
   const active = actor.active.value;
   const plays = actor.plays.value;
   const arrivals = actor.arrivals.value;
@@ -59,15 +61,15 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
       if (!slice || !scene || !received || !deviceId || !scene.participants.some((p) => p.deviceId === deviceId)) {
         const rest = await anySlice(received, actor.held.peek());
         if (gone) return;
-        if (actor.session && deviceId) {
-          link = new DeviceLink(actor.session, deviceId, false);
+        if (actor.central && deviceId) {
+          link = new DeviceLink(actor.central, deviceId, false);
           link.attach(null);
         }
         setShown({ kind: 'rest', slice: rest });
         return;
       }
       // Joined: the clock, the other devices and the log go through the central.
-      if (actor.session) link = new DeviceLink(actor.session, deviceId, scene.recordInputs);
+      if (actor.central) link = new DeviceLink(actor.central, deviceId, scene.recordInputs);
       const h = await ActorHost.start({
         project: slice,
         sceneId: scene.id,
@@ -78,7 +80,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
         clock: browserClock,
         transport: link?.transport ?? noTransport,
         storage: link?.storage ?? (actor.solo ? browserStorage(deviceId) : noStorage),
-        offsetUs: actor.session?.estimate.peek()?.offsetUs ?? 0,
+        offsetUs: actor.central?.current.peek()?.estimate.peek()?.offsetUs ?? 0,
         files: received.files,
       });
       if (gone) {
@@ -106,5 +108,20 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
 
   if (shown.kind === 'loading') return <div class="sim-sim-loading" aria-busy="true" aria-label={t.net.enterSimulation} style={{ position: 'fixed', inset: 0, background: '#000' }} />;
   if (shown.kind === 'rest') return <RestView device={shown.slice?.devices[0] ?? null} pack={packOf(shown.slice)} locale={shown.slice?.scenes[0]?.locale ?? t.locale} />;
-  return <ActorApp host={shown.host} pack={packOf(shown.slice)} files={shown.received.files} onExit={onLeave} update={pendingUpdate} />;
+  // Without the central, Reemparejar in the actor's menu (board AV).
+  const lost = actor.central !== undefined && actor.central.current.value === null && actor.rejoin !== undefined;
+  return (
+    <>
+      <ActorApp host={shown.host} pack={packOf(shown.slice)} files={shown.received.files} onExit={onLeave} onRePair={lost ? () => setRePair(true) : null} update={pendingUpdate} />
+      {rePair && lost && (
+        <RePair
+          onLinked={(link) => {
+            setRePair(false);
+            actor.rejoin?.(link);
+          }}
+          onClose={() => setRePair(false)}
+        />
+      )}
+    </>
+  );
 }

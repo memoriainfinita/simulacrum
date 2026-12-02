@@ -3,6 +3,7 @@
 // and as a code to copy; the answer of the joining device, read with the
 // camera or pasted; and the devices paired so far with their round trip.
 import { useEffect, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { t } from '../i18n.ts';
 import { centralNet, type AcceptResult } from '../net/central.ts';
 import type { PeerSession } from '../net/peer.ts';
@@ -26,26 +27,52 @@ export function describeAccept(r: AcceptResult): string | null {
 }
 
 
-export function PairDialog({ onClose }: { onClose: () => void }) {
+export interface RePairTarget {
+  deviceId: string;
+  name: string;
+  /** Where it stood when it went, if it said. */
+  screen: string | null;
+}
+
+/** "Reemparejar" from the operator's panel: a device that went, to bring back as itself (boards AV, AW). */
+export const rePairing = signal<RePairTarget | null>(null);
+
+export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: RePairTarget }) {
   const net = centralNet();
   const offer = net.offer.value;
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** Board AW: a central without a camera, or two devices that cannot see each other. */
+  const [problem, setProblem] = useState<'noCamera' | 'unreachable' | null>(null);
   useEffect(() => void net.ensureOffer(), []);
   const connect = async (text: string) => {
     setError(null);
     setCamera(false);
     const r = await net.accept(text);
+    if (r.status === 'failed' && r.reason === 'unreachable') {
+      setProblem('unreachable');
+      return;
+    }
     const message = describeAccept(r);
     if (message) setError(message);
+    else if (rePair) onClose();
     else setAnswer('');
   };
+  const paste = () =>
+    void navigator.clipboard.readText().then(
+      (text) => {
+        setAnswer(text);
+        if (text.trim()) void connect(text);
+      },
+      () => setError(t.net.pasteDenied),
+    );
   return (
-    <Modal label={t.net.pairTitle} onClose={onClose} wide>
-      <div class="sim-modal-form sim-pair">
-        <h2>{t.net.pairTitle}</h2>
+    <Modal label={rePair ? t.net.rePairTitle(rePair.name) : t.net.pairTitle} onClose={onClose} wide>
+      <div class="sim-modal-form sim-pair" data-repair={rePair?.deviceId}>
+        <h2>{rePair ? t.net.rePairTitle(rePair.name) : t.net.pairTitle}</h2>
+        {rePair && <p>{t.net.rePairText(rePair.screen)}</p>}
         <div class="sim-pair-cols">
           <section class="sim-pair-offer" aria-labelledby="sim-pair-offer">
             <h3 id="sim-pair-offer" class="sim-form-subhead">{t.net.offer}</h3>
@@ -90,7 +117,7 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
               </label>
               <div class="sim-row">
                 <button type="button" class="sim-button" aria-pressed={camera} onClick={() => setCamera(!camera)}>
-                  {camera ? t.net.stopCamera : t.net.readCamera}
+                  {camera ? t.net.stopCamera : rePair ? t.net.readAnswer : t.net.readCamera}
                 </button>
                 <button type="submit" class="sim-button sim-primary" disabled={answer.trim() === '' || offer.status !== 'ready'}>
                   {t.net.connect}
@@ -105,9 +132,39 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                 }}
                 onProblem={(p: ScanProblem) => {
                   setCamera(false);
-                  setError(t.net.camera[p]);
+                  if (p === 'noCamera') setProblem('noCamera');
+                  else setError(t.net.camera[p]);
                 }}
               />
+            )}
+            {problem === 'noCamera' && (
+              <div role="alertdialog" aria-labelledby="sim-pair-problem" class="sim-notice sim-pair-problem" data-problem="noCamera">
+                <b id="sim-pair-problem">{t.net.noCameraTitle}</b>
+                <p>{t.net.noCameraText}</p>
+                <div class="sim-row">
+                  <button type="button" class="sim-button" onClick={() => (setProblem(null), paste())}>
+                    {t.net.pasteCode}
+                  </button>
+                  <button type="button" class="sim-button sim-primary" onClick={() => setProblem(null)}>
+                    {t.net.understood}
+                  </button>
+                </div>
+              </div>
+            )}
+            {problem === 'unreachable' && (
+              <div role="alertdialog" aria-labelledby="sim-pair-problem" class="sim-notice sim-pair-problem" data-problem="unreachable">
+                <b id="sim-pair-problem">{t.net.unreachableTitle}</b>
+                <p>{t.net.unreachableText}</p>
+                <div class="sim-row">
+                  {/* The offer used is gone: the device reads the one on screen now. */}
+                  <button type="button" class="sim-button" onClick={() => (setProblem(null), setAnswer(''), setCamera(true))}>
+                    {t.net.retry}
+                  </button>
+                  <button type="button" class="sim-button sim-primary" onClick={() => setProblem(null)}>
+                    {t.net.understood}
+                  </button>
+                </div>
+              </div>
             )}
             {error && (
               <p role="alert" class="sim-notice">

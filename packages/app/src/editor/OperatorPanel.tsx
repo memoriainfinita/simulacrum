@@ -12,6 +12,8 @@ import type { Notice, Value, VariableDef } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import { latencyMs } from '../net/liveStage.ts';
 import type { EditorContext } from './panels.tsx';
+import { centralNet } from '../net/central.ts';
+import { rePairing } from './PairDialog.tsx';
 
 const VALUES_EVERY_MS = 500;
 
@@ -21,8 +23,9 @@ export interface OperatorRow {
   id: string;
   name: string;
   presence: Presence;
-  /** The screen it shows, in the simulation. */
+  /** The screen it shows, in the simulation: its name and id. */
   screen: string | null;
+  screenId: string | null;
   /** 0 to 100, or null where the browser does not say. */
   battery: number | null;
   charging: boolean | null;
@@ -32,13 +35,24 @@ export interface OperatorRow {
 
 export interface OperatorSource {
   readonly scene: ReadonlySignal<{ id: string; name: string } | null>;
+  /** The project's scenes, to make another the active one; not with the clock running. */
+  readonly scenes: ReadonlySignal<readonly { id: string; name: string }[]>;
+  readonly canActivate: ReadonlySignal<boolean>;
+  activate(sceneId: string): void;
   readonly rows: ReadonlySignal<readonly OperatorRow[]>;
   readonly commands: ReadonlySignal<readonly { id: string; name: string }[]>;
+  /** The scene's messages, to name one a device dropped. */
+  readonly messages: ReadonlySignal<readonly { id: string; name: string }[]>;
   readonly variables: ReadonlySignal<readonly { def: VariableDef; value: Value }[]>;
   setSimulation(deviceId: string, on: boolean): void;
   restartTake(deviceId: string): void;
   fire(deviceId: string, commandId: string): void;
   setVariable(variableId: string, value: Value): void;
+  /** "Enviar ahora": a message a device dropped for arriving late, sent to it again now (board AW). */
+  resend(deviceId: string, messageId: string): void;
+  /** "Reemparejar" a device that went (board AV): only the central, which shows the code. */
+  readonly rePairable?: ReadonlySignal<ReadonlySet<string>>;
+  rePair?(deviceId: string): void;
 }
 
 /** The panel fed by this editor: the central's own operator. */
@@ -50,6 +64,12 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
   });
   return {
     scene: computed(() => (scene.value ? { id: scene.value.id, name: scene.value.name } : null)),
+    scenes: computed(() => store.project.value.scenes.map((s) => ({ id: s.id, name: s.name }))),
+    canActivate: computed(() => !rehearsal.clock.value.running),
+    activate: (sceneId) => {
+      // As "Activar igualmente" in the scenes menu: a device that lacks it rests until it is sent.
+      if (deliveries.activate(sceneId)) store.setScene(sceneId);
+    },
     rows: computed(() => {
       const s = scene.value;
       if (!s) return [];
@@ -66,6 +86,7 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
           name: device?.name ?? p.deviceId,
           presence,
           screen,
+          screenId: presence === 'simulation' ? (status?.screenId ?? null) : null,
           battery: status?.battery ?? null,
           charging: status?.charging ?? null,
           latencyMs: latencyMs(session),
@@ -74,6 +95,7 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
       });
     }),
     commands: computed(() => scene.value?.commands ?? []),
+    messages: computed(() => scene.value?.messages ?? []),
     variables: computed(() => {
       const s = scene.value;
       if (!s) return [];
@@ -88,6 +110,22 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
     restartTake: (id) => live.restartTake(id),
     fire: (id, commandId) => live.fire(id, commandId),
     setVariable: (id, value) => live.setVariable(id, value),
+    resend: (id, messageId) => live.resend(id, messageId),
+    // Paired here once and gone now: it can come back as itself.
+    rePairable: computed(() => {
+      const assigned = centralNet().assignments.value;
+      return new Set(
+        (scene.value?.participants ?? []).filter((p) => assigned[p.deviceId] !== undefined && !deliveries.sessionOf(p.deviceId)).map((p) => p.deviceId),
+      );
+    }),
+    rePair: (id) => {
+      const s = scene.value;
+      const p = s?.participants.find((x) => x.deviceId === id);
+      if (!p) return;
+      const last = live.devices.peek()[id]?.status;
+      const screen = last?.state === 'simulation' && last.screenId ? (p.screens.find((x) => x.id === last.screenId)?.name ?? null) : null;
+      rePairing.value = { deviceId: id, name: store.project.peek().devices.find((d) => d.id === id)?.name ?? id, screen };
+    },
   };
 }
 
@@ -108,10 +146,30 @@ export function Operator({ source }: { source: OperatorSource }) {
   const rows = source.rows.value;
   const [chosen, setChosen] = useState<string | null>(null);
   const row = rows.find((r) => r.id === chosen) ?? rows[0] ?? null;
+  const picker = (
+    <select
+      class="sim-input sim-op-scene"
+      aria-label={t.operatorPanel.activeScene}
+      title={source.canActivate.value ? undefined : t.operatorPanel.clockRunning}
+      disabled={!source.canActivate.value}
+      value={scene?.id ?? ''}
+      onChange={(e) => source.activate((e.target as HTMLSelectElement).value)}
+    >
+      {!scene && <option value="">{t.operatorPanel.noSceneOption}</option>}
+      {source.scenes.value.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
+  );
   if (!scene) {
     return (
       <div class="sim-operator">
-        <p class="sim-empty">{t.operatorPanel.noScene}</p>
+        <div class="sim-op-list">
+          <div class="sim-op-head">{picker}</div>
+          <p class="sim-empty">{t.operatorPanel.noScene}</p>
+        </div>
       </div>
     );
   }
@@ -120,7 +178,7 @@ export function Operator({ source }: { source: OperatorSource }) {
     <div class="sim-operator" aria-label={t.panels.operator}>
       <div class="sim-op-list">
         <div class="sim-op-head">
-          <span>{scene.name}</span>
+          {picker}
           <span class="sim-op-count">{t.operatorPanel.inSimulation(inSim)}</span>
         </div>
         <ul role="listbox" aria-label={t.operatorPanel.devices}>
@@ -169,6 +227,11 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
         <button type="button" class="sim-button" disabled={linked && !live} onClick={() => source.restartTake(row.id)}>
           {t.operatorPanel.restartTake}
         </button>
+        {source.rePairable?.value.has(row.id) && (
+          <button type="button" class="sim-button sim-primary" onClick={() => source.rePair?.(row.id)}>
+            {t.operatorPanel.rePair}
+          </button>
+        )}
         <button type="button" class="sim-button" disabled title={t.operatorPanel.later}>
           {t.operatorPanel.calibrate}
         </button>
@@ -218,9 +281,22 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
             {row.notices
               .slice(-8)
               .reverse()
-              .map((n, i) => (
-                <li key={i}>{t.operatorPanel.notice(n.code, n.params)}</li>
-              ))}
+              .map((n, i) => {
+                // Board AW: a message that arrived too late, named, with "Enviar ahora".
+                if (n.code === 'messageDropped' && n.params['reason'] === 'late') {
+                  const messageId = String(n.params['messageId']);
+                  const name = source.messages.value.find((m) => m.id === messageId)?.name ?? messageId;
+                  return (
+                    <li key={i} data-dropped={messageId}>
+                      <span>{t.operatorPanel.dropped(name, row.name, Math.round(Number(n.params['delayUs']) / 1e6))}</span>
+                      <button type="button" class="sim-button" onClick={() => source.resend(row.id, messageId)}>
+                        {t.operatorPanel.sendNow}
+                      </button>
+                    </li>
+                  );
+                }
+                return <li key={i}>{t.operatorPanel.notice(n.code, n.params)}</li>;
+              })}
           </ul>
         </>
       )}

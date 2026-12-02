@@ -37,7 +37,7 @@ export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: b
   }, [actor.refused.value]);
   // The operator's panel sees where it is; the simulation reports for itself.
   useEffect(() => {
-    if (step !== 'simulation' && deviceId !== null) actor.report?.(step === 'ready' ? 'ready' : 'preparing');
+    if (deviceId !== null) actor.report?.(step === 'simulation' ? null : step === 'ready' ? 'ready' : 'preparing');
   }, [step, deviceId]);
   // The operator's Activar and Desactivar (board E). Out of Listo the device is not ready to enter.
   const asked = actor.asked?.value;

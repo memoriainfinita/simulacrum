@@ -49,7 +49,18 @@ async function main() {
     applySettings(settings.peek());
     if (q.has('join')) {
       const { startJoin } = await import('./join/start.tsx');
-      await startJoin(root);
+      // An operator that takes control becomes the central in this page, links and all (board AV).
+      const editor = () => import('./editor/start.tsx');
+      await startJoin(root, {
+        prepare: editor,
+        async become(take) {
+          const { startEditor } = await editor();
+          const handoff = take();
+          if (!handoff) return;
+          render(null, root);
+          await startEditor(root, { example: project, projectId: handoff.projectId, sceneId: null, exampleBase, packFor, handoff });
+        },
+      });
     } else if (q.has('play')) {
       const { startPlay } = await import('./join/play.tsx');
       await startPlay(root);

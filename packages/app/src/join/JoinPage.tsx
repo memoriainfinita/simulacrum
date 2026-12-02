@@ -15,6 +15,9 @@ import { answerOffer, LinkFailed, type LinkError, type PendingAnswer } from '../
 import { usePhone } from '../system/usePhone.ts';
 import { JoinedActor } from '../net/joinedActor.ts';
 import { ActorPrepare } from './Prepare.tsx';
+import { JoinedOperator } from '../net/joinedOperator.ts';
+import { OperatorView } from './OperatorView.tsx';
+import type { BecomeCentral } from '../net/handoff.ts';
 
 type JoinRole = Exclude<Role, 'central'>;
 
@@ -23,7 +26,7 @@ type Step =
   | { step: 'role'; offer: Description }
   | { step: 'answering'; offer: Description; role: JoinRole }
   | { step: 'answer'; pending: PendingAnswer; role: JoinRole }
-  | { step: 'connected'; session: PeerSession; actor: JoinedActor | null }
+  | { step: 'connected'; session: PeerSession; actor: JoinedActor | null; operator: JoinedOperator | null }
   | { step: 'failed'; reason: LinkError | 'lost' };
 
 /** Reads an offer code, or says why it is not one. */
@@ -91,11 +94,13 @@ export function OfferField({ onOffer, autofocus }: { onOffer: (offer: Descriptio
   );
 }
 
-export function JoinPage({ initialCode, initialRole, muted = false }: { initialCode: string | null; initialRole: JoinRole | null; muted?: boolean }) {
+export function JoinPage({ initialCode, initialRole, muted = false, becomeCentral }: { initialCode: string | null; initialRole: JoinRole | null; muted?: boolean; becomeCentral?: BecomeCentral }) {
   const phone = usePhone();
   const [step, setStep] = useState<Step>({ step: 'enter', role: initialRole });
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => setDismissed(false), [step.step]);
 
   const answer = async (offer: Description, role: JoinRole) => {
     setStep({ step: 'answering', offer, role });
@@ -106,11 +111,10 @@ export function JoinPage({ initialCode, initialRole, muted = false }: { initialC
       const session = new PeerSession(link, role, browserClock);
       // Before anything can arrive: the central sends the roster as soon as it hears the hello.
       const actor = role === 'actor' ? new JoinedActor(session) : null;
-      link.onClosed(() => {
-        actor?.dispose();
-        setStep({ step: 'failed', reason: 'lost' });
-      });
-      setStep({ step: 'connected', session, actor });
+      const operator = role === 'operator' ? new JoinedOperator(session) : null;
+      if (import.meta.env.DEV) Object.assign(globalThis, operator ? { simOperator: operator } : { simActor: actor });
+      // Neither leaves without the central (board AV): the actor keeps its flow, the operator may take control.
+      setStep({ step: 'connected', session, actor, operator });
     } catch (e) {
       const reason = e instanceof LinkFailed ? e.reason : 'unreachable';
       if (reason === 'cancelled') setStep({ step: 'enter', role });
@@ -181,8 +185,25 @@ export function JoinPage({ initialCode, initialRole, muted = false }: { initialC
           </div>
         </section>
       )}
-      {step.step === 'connected' && <Connected session={step.session} actor={step.actor} muted={muted} />}
-      {step.step === 'failed' && (
+      {step.step === 'connected' && <Connected session={step.session} actor={step.actor} operator={step.operator} muted={muted} becomeCentral={becomeCentral} />}
+      {step.step === 'failed' && step.reason === 'unreachable' && !dismissed && (
+        <section class="sim-join-body">
+          <div role="alertdialog" aria-labelledby="sim-join-problem" class="sim-notice" data-problem="unreachable">
+            <b id="sim-join-problem">{t.net.unreachableTitle}</b>
+            <p>{t.net.unreachableText}</p>
+            <div class="sim-row">
+              {/* The offer used is gone: the central shows a new one to read. */}
+              <button type="button" class="sim-button" onClick={() => setStep({ step: 'enter', role: null })}>
+                {t.net.retry}
+              </button>
+              <button type="button" class="sim-button sim-primary" onClick={() => setDismissed(true)}>
+                {t.net.understood}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+      {step.step === 'failed' && (step.reason !== 'unreachable' || dismissed) && (
         <section class="sim-join-body">
           <p role="alert" class="sim-notice">
             {step.reason === 'lost' ? t.net.lost : t.net.reasons[step.reason]}
@@ -196,18 +217,29 @@ export function JoinPage({ initialCode, initialRole, muted = false }: { initialC
   );
 }
 
-function Connected({ session, actor, muted }: { session: PeerSession; actor: JoinedActor | null; muted: boolean }) {
-  const remote = session.remote.value;
-  const est = session.estimate.value;
-  const compat = session.compat.value;
+function Connected({ session: first, actor, operator, muted, becomeCentral }: { session: PeerSession; actor: JoinedActor | null; operator: JoinedOperator | null; muted: boolean; becomeCentral?: BecomeCentral | undefined }) {
+  // Without the central the actor goes on where it is; Preparar keeps its place in the tree, so nothing restarts.
+  const session = actor ? actor.central.current.value : operator ? operator.central.current.value : first;
+  const remote = session?.remote.value;
+  const est = session?.estimate.value;
+  const compat = session?.compat.value;
   const name = remote?.name ?? '…';
   return (
-    <section class="sim-join-body" data-connected="">
-      <p role="status" class="sim-join-status">
-        <span class="sim-peer-dot" aria-hidden="true" data-state="open" />
-        {t.net.connectedTo(name)}
-        {est && <span class="sim-mono sim-muted-text"> · {t.net.ms(Math.max(1, Math.round(est.rttUs / 1000)))}</span>}
-      </p>
+    <section class="sim-join-body" data-connected={session ? '' : undefined} data-lost={session ? undefined : ''}>
+      {session ? (
+        <p role="status" class="sim-join-status">
+          <span class="sim-peer-dot" aria-hidden="true" data-state="open" />
+          {t.net.connectedTo(name)}
+          {est && <span class="sim-mono sim-muted-text"> · {t.net.ms(Math.max(1, Math.round(est.rttUs / 1000)))}</span>}
+        </p>
+      ) : (
+        // The operator's own view says who takes control (board AV).
+        !operator && (
+          <p role="alert" class="sim-notice">
+            {t.net.lostCentral}
+          </p>
+        )
+      )}
       {compat?.status === 'appDiffers' && <p class="sim-notice">{t.net.appDiffers(name)}</p>}
       {compat?.status === 'localMustUpdate' && (
         <p role="alert" class="sim-notice">
@@ -215,6 +247,7 @@ function Connected({ session, actor, muted }: { session: PeerSession; actor: Joi
         </p>
       )}
       {actor && compat?.status !== 'localMustUpdate' && <ActorPrepare actor={actor} muted={muted} />}
+      {operator && compat?.status !== 'localMustUpdate' && <OperatorView op={operator} becomeCentral={becomeCentral} />}
     </section>
   );
 }

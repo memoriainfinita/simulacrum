@@ -48,6 +48,8 @@ export class LiveStage {
   private readonly seen = new WeakSet<PeerSession>();
   private readonly stops: (() => void)[] = [];
   private opSeq = 0;
+  /** `to:messageId` → the envelope last carried to the real devices. */
+  private readonly envelopes = new Map<string, Extract<Wire, { type: 'message' }>['envelope']>();
   private wasLive: ReadonlySet<string> = new Set();
   /**
    * deviceId → the take and run it was last told, how many times, and whether
@@ -98,6 +100,18 @@ export class LiveStage {
     for (const id of this.replicas.peek().keys()) this.dropReplica(id);
   }
 
+  /**
+   * Taking over (board AV): these devices play the scene already. They are
+   * not told where it stands again; each sends its replica. What they record
+   * of the attempt under way stays on them: it was told by the central that went.
+   */
+  seed(deviceIds: readonly string[]): void {
+    for (const id of deviceIds) {
+      this.patch(id, { status: { type: 'status', deviceId: id, state: 'simulation', screenId: null, battery: null, charging: null } });
+      this.deliveries.sessionOf(id)?.send({ type: 'replicaRequest', deviceId: id });
+    }
+  }
+
   /** Into or out of the simulation, from the panel (board E). */
   setSimulation(deviceId: string, on: boolean): void {
     this.deliveries.sessionOf(deviceId)?.send({ type: 'simulation', deviceId, on });
@@ -113,6 +127,17 @@ export class LiveStage {
   fire(deviceId: string, commandId: string): void {
     if (this.live.peek().has(deviceId)) this.deliveries.sessionOf(deviceId)?.send({ type: 'command', deviceId, commandId });
     else this.rehearsal.hosts.peek().get(deviceId)?.input({ type: 'command', commandId });
+  }
+
+  /**
+   * "Enviar ahora" (board AW): a message a device dropped for arriving late
+   * goes to it again, sent now. It comes from the operator, so the device
+   * does not take it for the one it already saw.
+   */
+  resend(deviceId: string, messageId: string): void {
+    const envelope = this.envelopes.get(`${deviceId}:${messageId}`);
+    if (!envelope || !this.live.peek().has(deviceId)) return;
+    this.deliveries.sessionOf(deviceId)?.send({ type: 'message', envelope: { ...envelope, from: 'operator', seq: ++this.opSeq, sentAtUs: browserClock.monotonic(), run: this.rehearsal.point().run } });
   }
 
   /** A shared variable set by the operator, on every device of the scene. */
@@ -150,6 +175,8 @@ export class LiveStage {
 
   /** To the real devices in the simulation, but the one it came from. */
   private toLive(m: Wire, from: string | null): void {
+    // The last of each message to each device, for "Enviar ahora".
+    if (m.type === 'message') this.envelopes.set(`${m.envelope.to}:${m.envelope.messageId}`, m.envelope);
     for (const id of this.live.peek()) if (id !== from) this.deliveries.sessionOf(id)?.send(m);
   }
 

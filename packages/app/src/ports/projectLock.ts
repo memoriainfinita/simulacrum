@@ -22,14 +22,38 @@ export interface LockEvents {
   lost(): void;
 }
 
-export async function lockProject(id: string, events: LockEvents): Promise<ProjectLock> {
+/**
+ * This tab writes the project from now on, without reloading (an operator
+ * keeping the project it receives, board AV): the tab holding it saves and
+ * lets go, or, if it does not answer, the lock is stolen; that tab becomes
+ * read-only either way.
+ */
+export async function seizeProject(id: string, events: LockEvents): Promise<ProjectLock> {
+  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(name(id)) : null;
+  if (channel) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 2500);
+      channel.addEventListener('message', (e: MessageEvent) => {
+        if (e.data?.type === 'released') {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      channel.postMessage({ type: 'release' });
+    });
+    channel.close();
+  }
+  return lockProject(id, events, true);
+}
+
+export async function lockProject(id: string, events: LockEvents, seize = false): Promise<ProjectLock> {
   const locks = (navigator as Navigator & { locks?: LockManager }).locks;
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(name(id)) : null;
   // Without Web Locks (an old browser) every tab edits, as before this block.
   if (!locks) return { held: true, takeOver: async () => location.reload() };
-  let steal = false;
+  let steal = seize;
   try {
-    steal = sessionStorage.getItem(STEAL) === id;
+    steal ||= sessionStorage.getItem(STEAL) === id;
     sessionStorage.removeItem(STEAL);
   } catch {
     // No sessionStorage: ask normally.

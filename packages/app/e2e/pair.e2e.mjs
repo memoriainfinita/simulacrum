@@ -606,6 +606,9 @@ async function takeover(variant = 'unsent') {
     await phonePlaying(c, phone);
     // The operators have the phone in the simulation before the central goes.
     await op1.locator('.sim-op-row[data-device="dev-phone"]').filter({ hasText: 'En simulación' }).waitFor({ timeout: 10000 });
+    // The old central sends as the operator too: the new one must not repeat its numbers.
+    await c.evaluate(() => globalThis.simEditor.live.setVariable('v-count', 3));
+    await phone.waitForFunction(() => globalThis.simHost.state.vars.values['v-count'] === 3, null, { timeout: 5000 });
     await phone.waitForTimeout(1000);
     const run = await phone.evaluate(() => globalThis.simHost.state.run);
     const before = await deviceSceneUs(phone);

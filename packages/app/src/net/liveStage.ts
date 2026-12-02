@@ -47,7 +47,12 @@ export class LiveStage {
   private readonly states = new Map<string, { seq: number; state: DeviceState }>();
   private readonly seen = new WeakSet<PeerSession>();
   private readonly stops: (() => void)[] = [];
-  private opSeq = 0;
+  /**
+   * What the operator sends is told apart by `operator:seq` on the devices, which keep what they saw
+   * across a new central (takeover, or this one reloaded and paired again): each central counts from
+   * its own start time, so it never repeats a number an earlier one used.
+   */
+  private opSeq = Date.now() * 1000;
   /** `to:messageId` → the envelope last carried to the real devices. */
   private readonly envelopes = new Map<string, Extract<Wire, { type: 'message' }>['envelope']>();
   private wasLive: ReadonlySet<string> = new Set();

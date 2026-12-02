@@ -126,6 +126,15 @@ const opfs = (page) =>
     return out.sort();
   });
 
+/** Waits for a file of the project to be written: caches are written a moment after what they cache is drawn. */
+async function written(page, path, message) {
+  for (let i = 0; i < 50; i++) {
+    if ((await opfs(page)).includes(path)) return;
+    await page.waitForTimeout(200);
+  }
+  assert.fail(message);
+}
+
 async function run(name) {
   const browser = await BROWSERS[name]();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'es-ES' });
@@ -150,7 +159,7 @@ async function run(name) {
     await page.waitForFunction(() => document.querySelectorAll('.sim-media [data-media]').length === 4);
     await page.waitForFunction(async () => (await globalThis.simEditor.files.list('assets')).length === 4, null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelectorAll('.sim-media .sim-waveform rect').length > 20, null, { timeout: 10000 });
-    assert.ok((await opfs(page)).includes('cache/assets/tono.ogg.peaks'), 'waveform cached');
+    await written(page, 'cache/assets/tono.ogg.peaks', 'waveform cached');
     assert.equal(await card('m-clip').locator('.sim-media-unused').count(), 1, 'the unused video is marked');
     assert.equal(await media.locator('[data-filter="unused"] .sim-media-count').textContent(), '1');
     step('example media copied, waveforms cached, unused one marked');
@@ -189,8 +198,8 @@ async function run(name) {
     assert.deepEqual(await labels(page), ['addMedia'], 'the batch is one step');
     const stored = await opfs(page);
     for (const m of Object.values(added)) assert.ok(stored.includes(m.file), `${m.file} in OPFS`);
-    assert.ok(stored.includes(`cache/${added.grabacion.file}.thumb`), 'video frame cached');
-    assert.ok(stored.includes(`cache/${added.pitido.file}.peaks`), 'waveform cached');
+    await written(page, `cache/${added.grabacion.file}.thumb`, 'video frame cached');
+    await written(page, `cache/${added.pitido.file}.peaks`, 'waveform cached');
     // The last one added is selected and shown in the Inspector.
     await inspector.locator('[data-inspector="media"]').waitFor();
     step(`batch imported in one step, two refused (${added.grabacion.durationUs === undefined ? 'recording without duration' : 'recording duration found'})`);

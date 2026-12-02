@@ -7,6 +7,10 @@
 const name = (id: string) => `simulacrum-project-${id}`;
 const STEAL = 'simulacrum-take-over';
 const WAIT_MS = 1500;
+/** How long a tab that is closing may take to let go (seconds, in a browser under load). */
+const CLOSING_MS = 10_000;
+/** How long a tab that edits takes to answer "who edits?". */
+const ANSWER_MS = 400;
 
 export interface ProjectLock {
   /** Whether this tab may edit. */
@@ -62,23 +66,27 @@ export async function lockProject(id: string, events: LockEvents, seize = false)
   let letGo: () => void = () => {};
   const holding = new Promise<void>((resolve) => (letGo = resolve));
   let acquired = false;
-  const held = await new Promise<boolean>((resolve) => {
-    // A tab just closed or reloaded lets go a moment later: wait that moment before giving up.
-    const options: LockOptions = steal ? { steal: true } : { signal: AbortSignal.timeout(WAIT_MS) };
-    locks
-      .request(name(id), options, async (lock) => {
-        acquired = lock !== null;
-        resolve(acquired);
-        if (lock) await holding;
-      })
-      .catch(() => {
-        resolve(false);
-        if (!acquired) return;
-        // Stolen by a tab that took the project over.
-        if (lockRef) lockRef.held = false;
-        events.lost();
-      });
-  });
+  const ask = (options: LockOptions) =>
+    new Promise<boolean>((resolve) => {
+      locks
+        .request(name(id), options, async (lock) => {
+          acquired = lock !== null;
+          resolve(acquired);
+          if (lock) await holding;
+        })
+        .catch(() => {
+          resolve(false);
+          if (!acquired) return;
+          // Stolen by a tab that took the project over.
+          if (lockRef) lockRef.held = false;
+          events.lost();
+        });
+    });
+  // A tab just closed or reloaded lets go a moment later: wait that moment before giving up.
+  let held = await ask(steal ? { steal: true } : { signal: AbortSignal.timeout(WAIT_MS) });
+  // Still taken: by a tab that edits, which answers, or by one that is closing,
+  // which a browser under load lets go seconds later. Only then is it worth waiting.
+  if (!held && !steal && channel && !(await someoneEdits(channel))) held = await ask({ signal: AbortSignal.timeout(CLOSING_MS) });
   const lock: ProjectLock = {
     held,
     async takeOver() {
@@ -106,6 +114,7 @@ export async function lockProject(id: string, events: LockEvents, seize = false)
   };
   lockRef = lock;
   channel?.addEventListener('message', (e: MessageEvent) => {
+    if (e.data?.type === 'who' && lock.held) channel.postMessage({ type: 'here' });
     if (e.data?.type !== 'release' || !lock.held) return;
     void events
       .flush()
@@ -118,4 +127,19 @@ export async function lockProject(id: string, events: LockEvents, seize = false)
       });
   });
   return lock;
+}
+
+/** Whether a live tab holds the project: it answers on the project's channel. */
+function someoneEdits(channel: BroadcastChannel): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (answer: boolean) => {
+      clearTimeout(timer);
+      channel.removeEventListener('message', onMessage);
+      resolve(answer);
+    };
+    const onMessage = (e: MessageEvent) => e.data?.type === 'here' && done(true);
+    const timer = setTimeout(() => done(false), ANSWER_MS);
+    channel.addEventListener('message', onMessage);
+    channel.postMessage({ type: 'who' });
+  });
 }

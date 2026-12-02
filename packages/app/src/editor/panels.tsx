@@ -25,6 +25,7 @@ import type { EditorStore } from './store.ts';
 import type { Deliveries } from '../net/delivery.ts';
 import type { LiveStage } from '../net/liveStage.ts';
 import { OperatorPanel } from './OperatorPanel.tsx';
+import { SystemPanel } from './SystemPanel.tsx';
 import { previewLayout, type Rect } from './previewGrid.ts';
 
 export interface EditorSettings {
@@ -111,6 +112,7 @@ function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'timeline') return <TimelinePanel ctx={ctx} />;
   if (id === 'takes') return <TakesPanel ctx={ctx} />;
   if (id === 'operator') return <OperatorPanel ctx={ctx} />;
+  if (id === 'system') return <SystemPanel ctx={ctx} />;
   return (
     <div class="sim-placeholder" aria-label={panelName(id)}>
       {panelName(id)}

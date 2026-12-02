@@ -66,7 +66,11 @@ export type NoticeCode =
   /** A system element's role is not in the device's pack (`elementId`, `role`, `systemId`): it is drawn empty. */
   | 'componentMissing'
   /** The device's pack has no font for the scripts of the fiction's language (`systemId`, `locale`, `scripts`): that text falls back to whatever the browser has. */
-  | 'fontMissing';
+  | 'fontMissing'
+  /** Editing: a built-in pack is not edited; "Duplicar para editar" makes a copy of the project's own (`systemId`). */
+  | 'packNotEditable'
+  /** Editing: a pack value that cannot go into CSS (`group`, `role`). */
+  | 'unsafeValue';
 
 export interface Notice {
   code: NoticeCode;

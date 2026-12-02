@@ -3228,3 +3228,208 @@ button.sim-place:hover {
     min-height: 44px;
   }
 }
+
+/* Sistema (boards I and M3): lists, the component in its states, and the pack in the Inspector */
+.sim-system {
+  container-type: inline-size;
+  container-name: sim-system;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.sim-system-lists {
+  width: 240px;
+  flex: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+}
+.sim-system-head {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: calc(12px * var(--sim-text-scale, 1));
+  font-weight: 600;
+  border-bottom: 1px solid var(--sim-line);
+}
+.sim-system-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.sim-system-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--sim-line);
+  background: none;
+  color: var(--sim-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sim-system-item small {
+  color: var(--sim-muted);
+}
+.sim-system-item[aria-current='true'] {
+  background: var(--sim-accent-soft);
+}
+.sim-system .sim-chips,
+.sim-system-inspector .sim-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 12px;
+}
+.sim-system-inspector .sim-chips {
+  padding: 4px 0;
+}
+.sim-system .sim-chip,
+.sim-system-inspector .sim-chip {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.sim-system .sim-chip[aria-pressed='true'],
+.sim-system-inspector .sim-chip[aria-pressed='true'] {
+  border-color: var(--sim-accent);
+  color: var(--sim-text);
+}
+.sim-system-view {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sim-bg);
+}
+.sim-system-viewbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+.sim-system-viewbar .sim-segmented {
+  flex: 1;
+}
+.sim-system-viewbar .sim-segmented button {
+  flex: 1;
+}
+.sim-segmented button[aria-selected='true'] {
+  background: var(--sim-raised);
+  border-color: var(--sim-line);
+}
+.sim-system-back {
+  display: none;
+}
+.sim-system-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.sim-system-device {
+  flex: none;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  outline: 1px solid var(--sim-line);
+}
+@container sim-system (max-width: 560px) {
+  .sim-system-lists {
+    width: 100%;
+    border-right: 0;
+  }
+  .sim-system[data-open='component'] .sim-system-lists,
+  .sim-system[data-open='lists'] .sim-system-view {
+    display: none;
+  }
+  .sim-system-back {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+  .sim-system-item {
+    min-height: 44px;
+  }
+}
+.sim-system-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-system-section {
+  margin: 12px 0 0;
+  font-size: calc(12px * var(--sim-text-scale, 1));
+  font-weight: 600;
+}
+.sim-system-facts {
+  margin: 0;
+  color: var(--sim-muted);
+}
+.sim-system-data {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.sim-system-data dt {
+  color: var(--sim-muted);
+}
+.sim-system-data dd {
+  margin: 0;
+}
+.sim-system-tokens,
+.sim-system-fonts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sim-system-tokens li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sim-system-tokens li > span:nth-child(2) {
+  flex: 1;
+}
+.sim-system-tokens li .sim-field {
+  flex: 1;
+}
+.sim-system-tokens .sim-swatch {
+  flex: none;
+  margin: 0;
+  background-clip: padding-box;
+}
+.sim-system-tokens .sim-color {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.sim-system-fonts li {
+  display: flex;
+  flex-direction: column;
+}
+.sim-system-fonts small {
+  color: var(--sim-muted);
+}
+.sim-system-locale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

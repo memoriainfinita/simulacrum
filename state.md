@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 y 2 hechas; sigue la parte 3, panel Sistema y tokens.
+Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 a 3 hechas; sigue la parte 4, editor de componente.
 
 ## Project
 
@@ -147,6 +147,9 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Parte 2, fuentes, escrituras y recorte: fuentes en `packages/app/public/fonts` (Inter, Noto Sans árabe, hebrea, japonesa, china y coreana, Noto Color Emoji COLRv1; OFL). `system/fonts.ts` registra cada fuente con `FontFace` bajo un alias `sim-<hash>` y el rango de sus escrituras; el escenario, la pantalla y el reposo ponen `--sim-fonts` ordenado por el idioma, y los roles de tipografía lo leen. Escritura `emoji` y formato de sistema 2. Aviso `fontMissing`. Rutas de paquete `app:` o `systems/<carpeta>/`. `system/subset.ts`: recorte con harfbuzzjs 1.6.4 (MIT) y `codepointsOf`; sin uso aún, entra en la parte 5. El service worker guarda las fuentes en `simulacrum-fonts` al usarlas, sin precarga. `third-party-licenses.txt` incluye las fuentes
   - Pruebas de la parte 2: Vitest 197 en el núcleo y 128 en la app; e2e actor, screen, editor, scenes y pair send pasan
   - Inestable: `editor.e2e` en Firefox falló una vez porque Vite reinició al editar `build/licenses-plugin.ts` durante la tanda; pasa solo
+  - Parte 3, panel Sistema y tokens: `editor/SystemPanel.tsx` (paquetes del proyecto y los incluidos sin usar, componentes con filtro por tipo, vista del componente con el mismo dibujo que el runtime y pestañas de estado; en estrecho, lista o componente con Volver) y `editor/SystemInspector.tsx` en el Inspector (datos, colores y los del otro tema, tipografía, forma, transición, escrituras y fuentes, idioma de la escena, usos, Duplicar). Modelo en `editor/systemModel.ts`. Ediciones del núcleo en `core/src/edit/pack.ts` (`setPackToken`, `setPackFields`, `setOtherTheme`). Rutas `app:` en los paquetes propios para usar las fuentes de la app. `isSafeCss` pasa al núcleo
+  - Pruebas de la parte 3: Vitest 205 en el núcleo y 134 en la app; `editor.e2e` en Chrome y Firefox con el panel Sistema, Duplicar, un token con deshacer y el móvil; actor, screen y scenes pasan; `data.e2e` pasa en Chrome
+  - Abierto: `data.e2e` en Firefox falla al empezar (un clic que no llega en el diálogo de disposición o en la pestaña Medios), también con el código de la parte 2; `project.e2e` en Firefox sigue con el fallo inestable del bloqueo. Diagnosticar antes de cerrar el bloque
 
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26

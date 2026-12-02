@@ -3,18 +3,16 @@
 // every string that reaches CSS goes through `safeCss`: no url(), no image(),
 // no expression(), no @import, no escapes and nothing that closes a declaration.
 import type { CSSProperties } from 'preact';
-import type { PartStyle, SystemPack } from '@simulacrum/core';
+import { isSafeCss, type PartStyle, type SystemPack } from '@simulacrum/core';
 import { withPackFonts } from './fonts.ts';
 
 type TokenRef = { token: string };
 type Len = number | TokenRef;
 type Paint = string | TokenRef;
 
-const UNSAFE = /url\s*\(|image\s*\(|image-set|expression|@import|javascript:|[\\;{}<>]/i;
-
 /** The string if it can go into a CSS value as it is, otherwise undefined. */
 export function safeCss(value: string): string | undefined {
-  return UNSAFE.test(value) ? undefined : value;
+  return isSafeCss(value) ? value : undefined;
 }
 
 /** Value of `color.surface`, `shape.card`, `typography.title`... in the pack. */

@@ -38,6 +38,8 @@ export type Selection =
   | { kind: 'variable' | 'message' | 'command'; id: string }
   /** A rule of the device whose flow is open, found by its id wherever it lives; `actionPath`: the action picked on the map. */
   | { kind: 'rule'; ruleId: string; actionPath?: ActionPath }
+  /** A pack of the Sistema panel (board I), by its entry's key, and the component shown. */
+  | { kind: 'system'; id: string; role?: string }
   | null;
 export type SaveState = 'saved' | 'pending' | 'failed';
 

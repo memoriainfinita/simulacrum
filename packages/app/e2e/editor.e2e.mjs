@@ -391,6 +391,50 @@ async function run(name) {
     assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), 0, 'the history is the session');
     step('project kept across a reload');
 
+    // Sistema (board I): the packs, a component in its states, the pack in the Inspector.
+    await tab(page, 'Sistema').click();
+    const sys = page.locator('[data-panel="system"]');
+    await sys.getByRole('button', { name: /^Móvil oscuro/ }).click();
+    await page.locator('.sim-system-inspector').getByText('Incluido · Usado en 2 dispositivos').waitFor();
+    assert.equal(await page.locator('.sim-system-inspector input').count(), 0, 'a built-in pack is read only');
+    await sys.getByRole('button', { name: /^Barra de estado/ }).click();
+    await sys.locator('[data-component="statusBar"] [data-part]').first().waitFor();
+    assert.deepEqual(await sys.getByRole('tab').allTextContents(), ['Reposo', 'Pulsado', 'Descartado'], 'no Encima on a phone component');
+    await sys.getByRole('tab', { name: 'Pulsado' }).click();
+    assert.equal(await sys.getByRole('tab', { name: 'Pulsado' }).getAttribute('aria-selected'), 'true');
+    step('sistema: packs, a component and its states, the pack in the inspector');
+
+    // "Duplicar para editar": a pack of the project's own, on the app's fonts, edited token by token.
+    await sys.getByRole('button', { name: /^Móvil oscuro/ }).click();
+    const stepsBefore = await store(() => globalThis.simEditor.store.history.value.done.length);
+    await page.getByRole('button', { name: 'Duplicar para editar' }).click();
+    await page.locator('.sim-system-inspector').getByText('Propio · Sin usar').waitFor();
+    const copy = await store(() => globalThis.simEditor.store.project.value.systems.at(-1));
+    assert.equal(copy.name, 'Móvil oscuro (copia)');
+    assert.ok(copy.pack.fonts.every((f) => f.file.startsWith('app:')), 'the copy keeps the app fonts');
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), stepsBefore + 1);
+    await sys.getByRole('button', { name: /^Barra de estado/ }).click();
+    await page.waitForFunction(async () => {
+      await document.fonts.ready;
+      const stack = getComputedStyle(document.querySelector('[data-component="statusBar"]')).getPropertyValue('--sim-fonts');
+      return [...document.fonts].some((f) => f.status === 'loaded' && stack.includes(f.family.replaceAll('"', '')));
+    });
+    step('duplicar: an own pack that draws with the app fonts');
+    await sys.getByRole('button', { name: /^Móvil oscuro \(copia\)/ }).click();
+    const accent = page.locator('.sim-system-inspector').getByRole('textbox', { name: 'Acento', exact: true });
+    await accent.fill('#ff8800');
+    await page.waitForFunction(() => globalThis.simEditor.store.project.value.systems.at(-1).pack.tokens.color.accent === '#ff8800');
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction((was) => globalThis.simEditor.store.project.value.systems.at(-1).pack.tokens.color.accent === was, copy.pack.tokens.color.accent);
+    await accent.fill('url(x)');
+    assert.equal(await accent.getAttribute('aria-invalid'), 'true', 'a value that cannot go into CSS');
+    await accent.press('Escape');
+    step('a token edited in one step and undone; an unsafe value refused');
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction(() => !globalThis.simEditor.store.project.value.systems.some((s) => s.name === 'Móvil oscuro (copia)'));
+    await page.evaluate(() => globalThis.simEditor.store.select(null));
+    await tab(page, 'Mapa').click();
+
     // Phone: one panel at a time, bottom bar, the inspector as a sheet.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.sim-phone-nav').waitFor();
@@ -410,6 +454,18 @@ async function run(name) {
     await page.locator('.sim-sheet .sim-inspector').getByText('Pantalla', { exact: true }).waitFor();
     assert.equal(await page.locator('.sim-sheet').getByLabel('Nombre').inputValue(), 'Llamada');
     step('phone: a screen selected on the map opens the inspector sheet');
+    // Sistema on a phone (board M3): the lists, then the component on the whole panel, and Volver.
+    await page.getByRole('button', { name: 'Inspector', expanded: true }).click();
+    await page.locator('.sim-phone-nav').getByRole('button', { name: 'Más' }).click();
+    await page.getByRole('menuitemradio', { name: 'Sistema' }).click();
+    const phoneSys = page.locator('.sim-phone-view [data-panel="system"]');
+    await phoneSys.getByRole('button', { name: /^Teclado/ }).click();
+    await phoneSys.locator('[data-component="keyboard"]').waitFor();
+    assert.equal(await phoneSys.locator('.sim-system-lists').isVisible(), false, 'the component takes the panel');
+    assert.equal(await page.locator('.sim-sheet').count(), 0, 'a component opens no sheet');
+    await phoneSys.getByRole('button', { name: 'Volver' }).click();
+    await phoneSys.locator('.sim-system-lists').waitFor();
+    step('phone: sistema lists, a component on the whole panel, and back');
     await page.setViewportSize({ width: 1280, height: 800 });
     await ready(page);
 

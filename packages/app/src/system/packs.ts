@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // System packs the app carries. A project's system that carries no pack of its
 // own is the built-in pack with the same folder.
-import { loadSystemPack, packFiles, type LoadResult, type Part, type Project, type SystemPack } from '@simulacrum/core';
+import { isAppFile, loadSystemPack, packFiles, type LoadResult, type Part, type Project, type SystemPack } from '@simulacrum/core';
 import movilOscuro from './movil-oscuro.json';
 
 /** Folder name inside systems/ → built-in pack. */
@@ -50,7 +50,8 @@ function locate(pack: SystemPack, prefix: string): SystemPack {
   located.set(pack, byPrefix);
   const hit = byPrefix.get(prefix);
   if (hit) return hit;
-  const at = (file: string) => `${prefix}${file}`;
+  // A copy of a built-in pack keeps using the app's fonts: those stay where they are.
+  const at = (file: string) => (isAppFile(file) ? file : `${prefix}${file}`);
   const part = (p: Part): Part => ({
     ...p,
     ...(typeof p.image === 'string' ? { image: at(p.image) } : {}),

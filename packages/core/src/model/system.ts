@@ -9,8 +9,24 @@ export const SYSTEM_FORMAT_VERSION = 2;
 /**
  * A file of the pack (font, image), relative to its folder: segments that start
  * with a letter, digit or `_`, so `.` and `..` can never step out of it.
+ * `app:` before the path names a file the app carries (the fonts of the
+ * built-in packs), which a copy of a built-in pack keeps using instead of
+ * carrying its own: those are tens of megabytes.
  */
-export const PackFileSchema = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/));
+export const PackFileSchema = v.pipe(v.string(), v.regex(/^(app:)?[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/));
+
+export const APP_FILE = 'app:';
+/** A file the app carries, not the project. */
+export const isAppFile = (file: string): boolean => file.startsWith(APP_FILE);
+
+const UNSAFE_CSS = /url\s*\(|image\s*\(|image-set|expression|@import|javascript:|[\\;{}<>]/i;
+
+/**
+ * Whether a value from a pack can go into a CSS value as it is: no url(), no
+ * image(), no expression(), no @import, no escapes and nothing that closes a
+ * declaration. A pack is data from outside the app.
+ */
+export const isSafeCss = (value: string): boolean => !UNSAFE_CSS.test(value);
 
 /** `emoji`: the pack's emoji font, which covers no script of its own. */
 export const ScriptSchema = v.picklist(['latin', 'cyrillic', 'greek', 'arabic', 'hebrew', 'han', 'kana', 'hangul', 'emoji', 'other']);
@@ -147,7 +163,7 @@ export const SystemPackSchema = v.strictObject({
 });
 export type SystemPack = v.InferOutput<typeof SystemPackSchema>;
 
-/** Files the pack points to (its fonts and the images of its components), relative to its folder. */
+/** Files the pack carries (its fonts and the images of its components), relative to its folder; not the app's. */
 export function packFiles(pack: SystemPack): string[] {
   const out = new Set(pack.fonts.map((f) => f.file));
   const walk = (p: Part) => {
@@ -155,5 +171,5 @@ export function packFiles(pack: SystemPack): string[] {
     p.children?.forEach(walk);
   };
   for (const c of pack.components) walk(c.root);
-  return [...out];
+  return [...out].filter((f) => !isAppFile(f));
 }

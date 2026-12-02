@@ -116,8 +116,9 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
   const [sheet, setSheet] = useState(false);
   // Selecting a screen, a medium or a variable opens its inspector as a sheet (boards M1 and M4).
   const selection = ctx.store.selection.value;
+  // A component of the Sistema panel opens in the panel itself, with Volver (board M3).
   const selected =
-    !selection || selection.kind === 'device'
+    !selection || selection.kind === 'device' || (selection.kind === 'system' && selection.role)
       ? null
       : selection.kind === 'screen'
         ? selection.screenId

@@ -12,6 +12,8 @@ import { duplicateScreen, trashScreen } from './MapPanel.tsx';
 import type { EditorContext } from './panels.tsx';
 import { DeviceRules, RuleInspector, ScreenRules } from './RuleInspector.tsx';
 import { DeviceSettings, SceneInspector } from './SceneInspector.tsx';
+import { SystemInspector } from './SystemInspector.tsx';
+import { entryOf } from './systemModel.ts';
 import type { EditorStore, Selection } from './store.ts';
 import { namesFor, type Names } from './words.ts';
 
@@ -71,6 +73,10 @@ function dataInspector(ctx: EditorContext, selection: NonNullable<Selection>) {
       return <ElementInspector key={selection.elementId} ctx={ctx} screenId={selection.screenId} elementId={selection.elementId} />;
     case 'rule':
       return <RuleInspector key={selection.ruleId} ctx={ctx} ruleId={selection.ruleId} actionPath={selection.actionPath} />;
+    case 'system': {
+      const entry = entryOf(ctx.store.project.value, selection.id);
+      return entry ? <SystemInspector key={entry.key} ctx={ctx} entry={entry} /> : null;
+    }
     default:
       return null;
   }
@@ -92,6 +98,10 @@ function noticeText(n: Notice): string {
       return t.sc.deleteLast;
     case 'alreadyInScene':
       return t.sc.alreadyInScene;
+    case 'packNotEditable':
+      return t.noticePackNotEditable;
+    case 'unsafeValue':
+      return t.noticeUnsafeValue;
     default:
       return t.noticeRefused;
   }

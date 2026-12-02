@@ -148,6 +148,10 @@ function SceneList({ ctx, onClose, onDialog, onSend }: { ctx: EditorContext; onC
   const project = store.project.value;
   const scene = store.scene.value;
   const [confirming, setConfirming] = useState(false);
+  /** What waits on "Abrir igualmente": leaving the active scene takes the real devices in it back to 00:00. */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const live = scene.id === ctx.deliveries.activeSceneId.value ? ctx.live.live.value.size : 0;
+  const guard = (go: () => void) => (live > 0 ? setLeaving(() => go) : go());
   const outside = project.devices.filter((d) => !scene.participants.some((p) => p.deviceId === d.id));
   const only = project.scenes.length === 1;
   const duplicateScene = () => {
@@ -171,8 +175,11 @@ function SceneList({ ctx, onClose, onDialog, onSend }: { ctx: EditorContext; onC
               class="sim-menu-item"
               aria-current={s.id === scene.id || undefined}
               onClick={() => {
-                store.setScene(s.id);
-                onClose();
+                if (s.id === scene.id) return onClose();
+                guard(() => {
+                  store.setScene(s.id);
+                  onClose();
+                });
               }}
             >
               <span>{s.name}</span>
@@ -181,13 +188,26 @@ function SceneList({ ctx, onClose, onDialog, onSend }: { ctx: EditorContext; onC
           </li>
         ))}
       </ul>
+      {leaving && (
+        <div role="alertdialog" aria-label={t.sc.leaveLiveLabel} class="sim-confirm" data-leave-live>
+          <p>{t.sc.leaveLive(live)}</p>
+          <div class="sim-inspector-actions">
+            <button type="button" class="sim-button" onClick={() => (setLeaving(null), leaving())}>
+              {t.sc.leaveAnyway}
+            </button>
+            <button type="button" class="sim-button sim-primary" onClick={() => setLeaving(null)} ref={(b) => b?.focus()}>
+              {t.sc.cancel}
+            </button>
+          </div>
+        </div>
+      )}
       <hr />
       <ActiveScene ctx={ctx} onSend={onSend} />
       <hr />
-      <button type="button" class="sim-menu-item" onClick={() => onDialog('new')}>
+      <button type="button" class="sim-menu-item" onClick={() => guard(() => onDialog('new'))}>
         {t.sc.newScene}
       </button>
-      <button type="button" class="sim-menu-item" onClick={duplicateScene}>
+      <button type="button" class="sim-menu-item" onClick={() => guard(duplicateScene)}>
         {t.sc.duplicateScene}
       </button>
       <button type="button" class="sim-menu-item" onClick={() => onDialog('arrange')}>
@@ -218,6 +238,7 @@ function SceneList({ ctx, onClose, onDialog, onSend }: { ctx: EditorContext; onC
       {confirming && (
         <div role="alertdialog" aria-label={t.sc.deleteScene} class="sim-confirm">
           <p>{t.sc.deleteConfirm(scene.name)}</p>
+          {live > 0 && <p>{t.sc.leaveLive(live)}</p>}
           <div class="sim-inspector-actions">
             <button type="button" class="sim-button sim-danger" onClick={trash} ref={(b) => b?.focus()}>
               {t.sc.deleteDo}

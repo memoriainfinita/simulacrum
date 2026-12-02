@@ -301,8 +301,16 @@ async function send() {
     step('both entered scene 1');
 
     // A new scene with the phone only: before it is sent, activating warns.
+    // Leaving the active scene with the devices in it: told first; Cancelar keeps it.
     await central.page.locator('.sim-scene-button').click();
     await central.page.getByRole('button', { name: 'Nueva escena' }).click();
+    const leave = central.page.getByRole('alertdialog', { name: 'Aparatos en simulación' });
+    assert.equal(await leave.locator('p').innerText(), 'Hay 2 aparatos en simulación: volverán a 00:00.');
+    await leave.getByRole('button', { name: 'Cancelar' }).click();
+    assert.equal(await central.page.getByRole('dialog', { name: 'Nueva escena' }).count(), 0);
+    await central.page.getByRole('button', { name: 'Nueva escena' }).click();
+    await leave.getByRole('button', { name: 'Abrir igualmente' }).click();
+    step('leaving the active scene with 2 devices in it: told, Cancelar, Abrir igualmente');
     const create = central.page.getByRole('dialog', { name: 'Nueva escena' });
     await create.locator('.sim-flow-row[data-device="dev-laptop"] input[type="checkbox"]').uncheck();
     await create.getByLabel('Flujo de Móvil de Ana').selectOption({ label: 'Copiar de Escena 1' });
@@ -329,6 +337,39 @@ async function send() {
       throw e;
     });
     step('scene 2 active: the phone plays it, the laptop rests', { rest: await laptop.locator('[data-idle]').getAttribute('data-idle') });
+
+    // The rest screen's hidden gesture: with the central there, only Salir.
+    const gesture = await central.page.evaluate(() => globalThis.simEditor.store.project.peek().devices.find((d) => d.id === 'dev-laptop').simulation.hiddenGesture);
+    const holdCorner = async () => {
+      const { width, height } = laptop.viewportSize();
+      const x = gesture.corner.endsWith('Left') ? 4 : width - 4;
+      const y = gesture.corner.startsWith('top') ? 4 : height - 4;
+      await laptop.mouse.move(x, y);
+      await laptop.mouse.down();
+      await laptop.waitForTimeout(gesture.holdUs / 1000 + 300);
+      await laptop.mouse.up();
+      return laptop.getByRole('dialog', { name: 'Menú del actor' });
+    };
+    const menu = await holdCorner();
+    assert.deepEqual(await menu.getByRole('button').allInnerTexts().then((l) => l.map((x) => x.split('\n')[0])), ['Salir', 'Volver']);
+    await menu.getByRole('button', { name: 'Volver' }).click();
+    // Its link drops: Reemparejar, and it comes back as the same device, still resting.
+    const laptopId = await laptop.evaluate(() => localStorage.getItem('simulacrum-instance'));
+    await laptop.evaluate(() => globalThis.simActor.central.current.value.link.close());
+    await laptop.waitForFunction(() => globalThis.simActor.central.current.value === null, null, { timeout: 5000 });
+    await (await holdCorner()).getByRole('button', { name: /^Reemparejar/ }).click();
+    const pairing = await reopenPairing(central.page);
+    const overlay = laptop.locator('[data-repair]');
+    await overlay.getByLabel('Código de la oferta').fill(await offerOf(pairing.dialog));
+    await overlay.getByLabel('Código de la oferta').press('Tab');
+    await pairing.dialog.getByLabel('Código del dispositivo').fill(await overlay.locator('output[data-code]').getAttribute('data-code', { timeout: 10000 }));
+    await pairing.dialog.getByRole('button', { name: 'Conectar' }).click();
+    await laptop.waitForFunction(() => globalThis.simActor.central.current.value?.open.value === true, null, { timeout: 15000 });
+    await overlay.waitFor({ state: 'detached', timeout: 5000 });
+    await central.page.waitForFunction((id) => globalThis.simEditor.net.peers.value.some((p) => p.open.value && p.remote.value?.instanceId === id), laptopId, { timeout: 10000 });
+    assert.equal(await laptop.locator('[data-idle]').count(), 1, 'still resting');
+    await central.page.keyboard.press('Escape');
+    step('rest: hidden gesture with Salir; Reemparejar once its link dropped, back as the same device');
 
     // With the rehearsal clock running, the central sends nothing and keeps its scene.
     await central.page.evaluate(() => globalThis.simEditor.ctx.rehearsal.start());

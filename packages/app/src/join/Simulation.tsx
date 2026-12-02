@@ -11,6 +11,7 @@ import type { Project, SystemPack } from '@simulacrum/core';
 import { ActorApp } from '../actor/ActorApp.tsx';
 import { ActorHost } from '../actor/host.ts';
 import { RestView } from '../actor/stage.tsx';
+import { RestMenu } from '../actor/RestMenu.tsx';
 import { t } from '../i18n.ts';
 import type { PreparingActor, SceneSource } from './actorSource.ts';
 import { DeviceLink } from '../net/deviceLink.ts';
@@ -107,12 +108,19 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
   }, [active?.sceneId, plays, arrivals, deviceId]);
 
   if (shown.kind === 'loading') return <div class="sim-sim-loading" aria-busy="true" aria-label={t.net.enterSimulation} style={{ position: 'fixed', inset: 0, background: '#000' }} />;
-  if (shown.kind === 'rest') return <RestView device={shown.slice?.devices[0] ?? null} pack={packOf(shown.slice)} locale={shown.slice?.scenes[0]?.locale ?? t.locale} />;
-  // Without the central, Reemparejar in the actor's menu (board AV).
+  // Without the central, Reemparejar in the actor's menu (board AV), playing or resting.
   const lost = actor.central !== undefined && actor.central.current.value === null && actor.rejoin !== undefined;
+  const restDevice = shown.kind === 'rest' ? (shown.slice?.devices.find((d) => d.id === deviceId) ?? shown.slice?.devices[0] ?? null) : null;
   return (
     <>
-      <ActorApp host={shown.host} pack={packOf(shown.slice)} files={shown.received.files} onExit={onLeave} onRePair={lost ? () => setRePair(true) : null} update={pendingUpdate} />
+      {shown.kind === 'rest' ? (
+        <>
+          <RestView device={restDevice} pack={packOf(shown.slice)} locale={shown.slice?.scenes[0]?.locale ?? t.locale} />
+          <RestMenu gesture={restDevice?.simulation.hiddenGesture ?? null} onExit={onLeave} onRePair={lost ? () => setRePair(true) : null} />
+        </>
+      ) : (
+        <ActorApp host={shown.host} pack={packOf(shown.slice)} files={shown.received.files} onExit={onLeave} onRePair={lost ? () => setRePair(true) : null} update={pendingUpdate} />
+      )}
       {rePair && lost && (
         <RePair
           onLinked={(link) => {

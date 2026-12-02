@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 12 terminado (partes 1 a 5, probado en el PC y en el Xiaomi). Falta presentar a mykl las decisiones de `docs/captura-2026-12-02.md`.
+Siguiente paso: bloque 12 cerrado; mykl aceptó sus decisiones el 2026-12-02 con dos cambios, ya hechos. Lo siguiente del plan es el bloque 13, Paquetes de sistema, cuando mykl lo diga.
 
 ## Project
 
@@ -136,7 +136,10 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Inestable: de vez en cuando un enlace entre dos navegadores del PC no se abre en 20 s (una vez chrome-chrome en la parte 1, una vez firefox-chrome operador en la parte 2; no se repitió en las pasadas siguientes). Si se repite, mirar las candidatas de las dos descripciones
   - Inestable: `data.e2e` en Firefox, "waveform cached", una vez dentro de la batería completa (pasa sola)
   - Inestable: `pair.e2e` `takeover-firefox`, una vez en tanda el código de la oferta no apareció en 10 s (pasa solo, 2 de 2)
-  - Decisiones de implementación para presentar al final del bloque: en `docs/captura-2026-12-02.md`
+  - Inestable: `pair.e2e` `firefox-chrome` se quedó colgado más de 3 h en la tanda del 2026-12-02 (sin límite de tiempo que lo corte); solo pasó en 16 s. Lanzar los casos uno a uno con `timeout 300` hasta que la prueba tenga su propio límite
+  - Decisiones de implementación aceptadas por mykl el 2026-12-02 (`docs/captura-2026-12-02.md`) con dos cambios:
+    - Abrir otra escena (elegirla, nueva o duplicar) con aparatos en simulación pide confirmación: "Hay n aparatos en simulación: volverán a 00:00", con Cancelar como botón principal y "Abrir igualmente". Borrar la escena activa lo dice también en su confirmación
+    - La pantalla de reposo atiende el gesto oculto del dispositivo (`actor/RestMenu.tsx`: esquina, tiempo y teclas de su `simulation.hiddenGesture`) y abre el menú del actor sin "Reiniciar toma": Reemparejar si el central se ha ido, Salir y Volver. `pair.e2e` `send` lo comprueba con ratón y con Reemparejar
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva

@@ -73,9 +73,9 @@ export function ActorApp({
   );
 }
 
-function ActorMenu({ onRestart, onExit, onCancel, onUpdate, onRePair }: { onRestart: () => void; onExit: () => void; onCancel: () => void; onUpdate: (() => void) | null; onRePair: (() => void) | null }) {
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+export function ActorMenu({ onRestart, onExit, onCancel, onUpdate, onRePair }: { onRestart: (() => void) | null; onExit: () => void; onCancel: () => void; onUpdate: (() => void) | null; onRePair: (() => void) | null }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => list.current?.querySelector('button')?.focus(), []);
   const button = { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', textAlign: 'start', width: '100%', padding: '16px 18px', borderRadius: '12px', border: '1px solid #3a4560', background: '#1b2337', color: '#eef0f4', font: '600 17px system-ui, sans-serif', cursor: 'pointer' } as const;
   const hint = { font: '400 13px system-ui, sans-serif', color: '#b4bccb' } as const;
   return (
@@ -86,14 +86,17 @@ function ActorMenu({ onRestart, onExit, onCancel, onUpdate, onRePair }: { onRest
       onKeyDown={(e) => e.key === 'Escape' && onCancel()}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 10 }}
     >
-      <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div ref={list} style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <h2 id="actor-menu-title" style={{ margin: '0 0 4px', font: '600 15px system-ui, sans-serif', color: '#b4bccb' }}>
           {t.menuTitle}
         </h2>
-        <button ref={first} type="button" style={button} onClick={onRestart}>
-          {t.restartTake}
-          <span style={hint}>{t.restartTakeHint}</span>
-        </button>
+        {/* Out of the scene (the rest screen) there is no take to restart. */}
+        {onRestart && (
+          <button type="button" style={button} onClick={onRestart}>
+            {t.restartTake}
+            <span style={hint}>{t.restartTakeHint}</span>
+          </button>
+        )}
         {onRePair && (
           <button type="button" style={button} onClick={onRePair}>
             {t.rePair}

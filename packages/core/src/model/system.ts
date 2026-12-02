@@ -4,7 +4,7 @@
 import * as v from 'valibot';
 import { DeviceTypeSchema, IdSchema, TransitionSchema } from './primitives.ts';
 
-export const SYSTEM_FORMAT_VERSION = 1;
+export const SYSTEM_FORMAT_VERSION = 2;
 
 /**
  * A file of the pack (font, image), relative to its folder: segments that start
@@ -12,7 +12,8 @@ export const SYSTEM_FORMAT_VERSION = 1;
  */
 export const PackFileSchema = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/));
 
-export const ScriptSchema =v.picklist(['latin', 'cyrillic', 'greek', 'arabic', 'hebrew', 'han', 'kana', 'hangul', 'other']);
+/** `emoji`: the pack's emoji font, which covers no script of its own. */
+export const ScriptSchema = v.picklist(['latin', 'cyrillic', 'greek', 'arabic', 'hebrew', 'han', 'kana', 'hangul', 'emoji', 'other']);
 
 // ---------------------------------------------------------------- components
 // A component is a tree of parts: data only, no code (board V). Each style

@@ -64,7 +64,9 @@ export type NoticeCode =
   /** The flow set a theme the device's system pack does not have (`theme`, `systemId`): it stays as it is. */
   | 'themeUnavailable'
   /** A system element's role is not in the device's pack (`elementId`, `role`, `systemId`): it is drawn empty. */
-  | 'componentMissing';
+  | 'componentMissing'
+  /** The device's pack has no font for the scripts of the fiction's language (`systemId`, `locale`, `scripts`): that text falls back to whatever the browser has. */
+  | 'fontMissing';
 
 export interface Notice {
   code: NoticeCode;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Service worker: the app and the example's media offline, and updates that
 // wait until someone accepts them (never in the middle of a take).
-import { cachesToDelete, routeFor, shellCacheName } from './logic.ts';
+import { cachesToDelete, FONT_CACHE, routeFor, shellCacheName } from './logic.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 // Filled in at build time by build/sw-plugin.ts.
@@ -25,7 +25,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(cachesToDelete(names, [SHELL]).map((name) => caches.delete(name))))
+      .then((names) => Promise.all(cachesToDelete(names, [SHELL, FONT_CACHE]).map((name) => caches.delete(name))))
       .then(() => self.clients.claim()),
   );
 });
@@ -45,5 +45,16 @@ async function respond(request: Request, route: string): Promise<Response> {
   // Any navigation (with its ?scene=&device= query) gets the one index.html.
   if (route === 'navigation') return (await caches.match(scopeUrl('index.html'), { cacheName: SHELL, ignoreVary: true })) ?? fetch(request);
   if (route === 'shell') return (await caches.match(request, { cacheName: SHELL, ignoreVary: true, ignoreSearch: true })) ?? fetch(request);
+  if (route === 'font') return font(request);
   return fetch(request);
+}
+
+/** A font from the cache, or from the network and then kept: once used, it works without the network. */
+async function font(request: Request): Promise<Response> {
+  const cache = await caches.open(FONT_CACHE);
+  const hit = await cache.match(request, { ignoreVary: true, ignoreSearch: true });
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response.ok && response.status === 200) await cache.put(request, response.clone()).catch(() => {});
+  return response;
 }

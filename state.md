@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Parte 1 hecha; sigue la parte 2, fuentes, escrituras y recorte.
+Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 y 2 hechas; sigue la parte 3, panel Sistema y tokens.
 
 ## Project
 
@@ -144,6 +144,9 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Parte 1, el paquete dentro del proyecto: `systems[].pack` guarda el paquete propio (importado o copia para editar); sin él, el sistema es el incluido de su carpeta. `packOf` y `packOfRef` en `system/packs.ts` resuelven los dos casos. Formato 5 (migración sin cambios). En el `.simulacrum`, `systems/<carpeta>/pack.json` y sus fuentes e imágenes; un `pack.json` ilegible deja el incluido y Inicio lo dice. El barrido de archivos sin uso mira también `systems/`. Rutas de archivos del paquete sin `..`. Esquemas compartidos en `core/src/model/primitives.ts`
   - Pruebas de la parte 1: Vitest 197 en el núcleo y 118 en la app; e2e project, actor, editor, scenes y data pasan
   - Inestable: `project.e2e` "the lock was let go with the tab" falló una vez en Chrome y Firefox en tanda (pasa sola en los dos)
+  - Parte 2, fuentes, escrituras y recorte: fuentes en `packages/app/public/fonts` (Inter, Noto Sans árabe, hebrea, japonesa, china y coreana, Noto Color Emoji COLRv1; OFL). `system/fonts.ts` registra cada fuente con `FontFace` bajo un alias `sim-<hash>` y el rango de sus escrituras; el escenario, la pantalla y el reposo ponen `--sim-fonts` ordenado por el idioma, y los roles de tipografía lo leen. Escritura `emoji` y formato de sistema 2. Aviso `fontMissing`. Rutas de paquete `app:` o `systems/<carpeta>/`. `system/subset.ts`: recorte con harfbuzzjs 1.6.4 (MIT) y `codepointsOf`; sin uso aún, entra en la parte 5. El service worker guarda las fuentes en `simulacrum-fonts` al usarlas, sin precarga. `third-party-licenses.txt` incluye las fuentes
+  - Pruebas de la parte 2: Vitest 197 en el núcleo y 128 en la app; e2e actor, screen, editor, scenes y pair send pasan
+  - Inestable: `editor.e2e` en Firefox falló una vez porque Vite reinició al editar `build/licenses-plugin.ts` durante la tanda; pasa solo
 
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26

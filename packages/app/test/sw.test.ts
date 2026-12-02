@@ -13,6 +13,7 @@ describe('service worker', () => {
     expect(routeFor(req('example/assets/tono.ogg'), scope, pre)).toBe('shell');
     expect(routeFor(req('example/assets/tono.ogg?x=1'), scope, pre)).toBe('shell');
     expect(routeFor(req('other.json'), scope, pre)).toBe('network');
+    expect(routeFor(req('fonts/inter/Inter.ttf'), scope, new Set([...pre, 'fonts/inter/Inter.ttf']))).toBe('font');
   });
 
   it('ignores other origins, other paths on the same origin and non-GET requests', () => {

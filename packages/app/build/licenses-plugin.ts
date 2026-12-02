@@ -17,10 +17,29 @@ export function packageRoot(id: string): string | null {
   return name ? `${path.slice(0, at)}/node_modules/${name}` : null;
 }
 
+/** The fonts the app carries for its system packs: one folder each, with its licence file. */
+export function fontEntries(dir: string): { name: string; version: string; license: string; text: string }[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => {
+      const root = join(dir, d.name);
+      const file = readdirSync(root).find((f) => /^(ofl|licen[cs]e)(\.(md|txt))?$/i.test(f));
+      const text = file ? readFileSync(join(root, file), 'utf8').trim() : '';
+      const license = /SIL Open Font License, Version 1\.1/.test(text) ? 'OFL-1.1' : 'UNKNOWN';
+      return { name: `font ${d.name}`, version: '', license, text };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function licenses(): Plugin {
+  let publicDir = '';
   return {
     name: 'simulacrum-licenses',
     apply: 'build',
+    configResolved(config) {
+      publicDir = config.publicDir;
+    },
     generateBundle() {
       const roots = new Set<string>();
       for (const id of this.getModuleIds()) {
@@ -35,10 +54,11 @@ export function licenses(): Plugin {
           return { name: pkg.name, version: pkg.version, license: pkg.license ?? 'UNKNOWN', text };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
+      entries.push(...fontEntries(join(publicDir, 'fonts')));
       const body = [
         'simulacrum includes the following third-party software.',
         '',
-        ...entries.flatMap((e) => ['='.repeat(72), `${e.name} ${e.version} (${e.license})`, '='.repeat(72), e.text || '(no licence file in the package)', '']),
+        ...entries.flatMap((e) => ['='.repeat(72), `${[e.name, e.version].filter(Boolean).join(' ')} (${e.license})`, '='.repeat(72), e.text || '(no licence file in the package)', '']),
       ].join('\n');
       this.emitFile({ type: 'asset', fileName: 'third-party-licenses.txt', source: body });
     },

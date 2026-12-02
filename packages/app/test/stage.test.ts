@@ -22,7 +22,7 @@ describe('stage helpers', () => {
 
   it('element styles read roles of the pack and safe literals only', () => {
     const css = elementCss(pack(), { background: 'color.accent', radius: 'shape.card', font: 'typography.title', color: '#ff0000', padding: '8', bogus: 'x' }) as Record<string, string>;
-    expect(css).toEqual({ background: '#4a5a8f', borderRadius: '16px', font: "600 15px Inter, system-ui, 'Segoe UI', Roboto, sans-serif", color: '#ff0000', padding: '8px' });
+    expect(css).toEqual({ background: '#4a5a8f', borderRadius: '16px', font: "600 15px var(--sim-fonts, Inter, system-ui, 'Segoe UI', Roboto, sans-serif)", color: '#ff0000', padding: '8px' });
     expect(elementCss(pack(), { background: 'url(https://x/y.png)' })).toEqual({});
     expect(elementCss(null, { background: 'color.accent' })).toEqual({});
   });

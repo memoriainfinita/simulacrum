@@ -1,5 +1,5 @@
 {
- "formatVersion": 1,
+ "formatVersion": 2,
  "id": "builtin-movil-oscuro",
  "name": "Móvil oscuro",
  "author": "simulacrum",
@@ -16,9 +16,70 @@
   "hebrew",
   "han",
   "kana",
-  "hangul"
+  "hangul",
+  "emoji"
  ],
- "fonts": [],
+ "fonts": [
+  {
+   "family": "Inter",
+   "file": "fonts/inter/Inter.ttf",
+   "scripts": [
+    "latin",
+    "cyrillic",
+    "greek"
+   ],
+   "license": "OFL-1.1"
+  },
+  {
+   "family": "Noto Sans Arabic",
+   "file": "fonts/noto-sans-arabic/NotoSansArabic.ttf",
+   "scripts": [
+    "arabic"
+   ],
+   "license": "OFL-1.1"
+  },
+  {
+   "family": "Noto Sans Hebrew",
+   "file": "fonts/noto-sans-hebrew/NotoSansHebrew.ttf",
+   "scripts": [
+    "hebrew"
+   ],
+   "license": "OFL-1.1"
+  },
+  {
+   "family": "Noto Sans JP",
+   "file": "fonts/noto-sans-jp/NotoSansJP.ttf",
+   "scripts": [
+    "kana",
+    "han"
+   ],
+   "license": "OFL-1.1"
+  },
+  {
+   "family": "Noto Sans SC",
+   "file": "fonts/noto-sans-sc/NotoSansSC.ttf",
+   "scripts": [
+    "han"
+   ],
+   "license": "OFL-1.1"
+  },
+  {
+   "family": "Noto Sans KR",
+   "file": "fonts/noto-sans-kr/NotoSansKR.ttf",
+   "scripts": [
+    "hangul"
+   ],
+   "license": "OFL-1.1"
+  },
+  {
+   "family": "Noto Color Emoji",
+   "file": "fonts/noto-color-emoji/NotoColorEmoji-COLRv1.ttf",
+   "scripts": [
+    "emoji"
+   ],
+   "license": "OFL-1.1"
+  }
+ ],
  "tokens": {
   "color": {
    "background": "#0f1626",

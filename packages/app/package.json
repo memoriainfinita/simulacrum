@@ -20,6 +20,7 @@
     "@simulacrum/core": "workspace:*",
     "@xyflow/react": "12.12.1",
     "dockview-core": "8.9.0",
+    "harfbuzzjs": "1.6.4",
     "preact": "11.1.1",
     "qr": "0.7.2"
   },

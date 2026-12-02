@@ -557,6 +557,13 @@ Licencias de las dependencias del núcleo, leídas con `pnpm view` el 2026-11-25
 | typescript 7.0.2 (desarrollo) | Apache-2.0 |
 | vitest 5.1.0 (desarrollo) | MIT |
 
+Bloque 13, leídas en `node_modules` y en los archivos de licencia el 2026-12-02:
+
+| Paquete | Licencia declarada |
+|---|---|
+| harfbuzzjs 1.6.4 (app, recorte de fuentes) | MIT |
+| Inter, Noto Sans Arabic, Hebrew, JP, SC y KR, Noto Color Emoji COLRv1 (fuentes de los paquetes, en `public/fonts`) | OFL-1.1 |
+
 - Mediabunny: el LICENSE incluye el Exhibit B solo como texto estándar de la MPL-2.0; ningún archivo de código lo aplica como aviso de incompatibilidad. La sección 3.3 de la MPL-2.0 permite distribuir el código cubierto bajo una Secondary License (GPL 2.0, LGPL 2.1, AGPL 3.0 o posteriores) dentro de una obra mayor
 - Núcleo de ffmpeg.wasm: configuración de compilación con `--enable-gpl`, `--enable-libx264`, `--enable-libx265`, `--enable-libvpx`, `--enable-libmp3lame`, `--enable-libopus`, `--enable-libvorbis`, `--enable-libtheora`, `--enable-libwebp`, `--enable-libass`, `--enable-libzimg`; sin `--enable-nonfree` ni `--enable-version3`
 

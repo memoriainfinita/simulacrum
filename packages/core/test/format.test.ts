@@ -170,7 +170,7 @@ describe('system pack', () => {
     };
     const r = loadSystemPack(pack);
     expect(r.status === 'ok' && r.notices).toEqual([{ code: 'fontWithoutLicense', params: { family: 'Sans' } }]);
-    expect(loadSystemPack({ ...pack, formatVersion: 2 })).toEqual({ status: 'newer', version: 2 });
+    expect(loadSystemPack({ ...pack, formatVersion: 3 })).toEqual({ status: 'newer', version: 3 });
   });
 });
 

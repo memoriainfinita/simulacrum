@@ -16,6 +16,7 @@ import type { ActorHost, Frame, Transition } from './host.ts';
 import { useMediaUrl } from './media.ts';
 import { role } from './styles.ts';
 import { themedPack } from '../system/tokens.ts';
+import { fontVar, missingScripts, packFileUrl, usePackFonts } from '../system/fonts.ts';
 
 export interface StageProps {
   host: ActorHost;
@@ -31,7 +32,7 @@ export interface StageProps {
   contained?: boolean;
 }
 
-const noFile = async () => null;
+const noFiles: MediaFiles = { url: async () => { throw new Error('none'); } };
 const isTypingElement = (el: { type: string }) => el.type === 'field' || el.type === 'conversation';
 
 /** Size of the real screen in CSS pixels, kept up to date; or of the box, when contained. */
@@ -68,6 +69,11 @@ export function Stage(props: StageProps) {
   useEffect(() => {
     if (!themed.available && theme !== null) host.raise(notice('themeUnavailable', { theme, systemId: host.ctx.device.profile.systemId }));
   }, [themed.available, theme]);
+  usePackFonts(props.pack, props.files);
+  useEffect(() => {
+    const missing = props.pack ? missingScripts(props.pack, host.ctx.locale) : [];
+    if (missing.length > 0) host.raise(notice('fontMissing', { systemId: host.ctx.device.profile.systemId, locale: host.ctx.locale, scripts: missing.join(',') }));
+  }, [props.pack, host.ctx.locale]);
   const box = useRef<HTMLDivElement>(null);
   const vp = useViewport(box, props.contained ?? false);
   const device = host.ctx.device;
@@ -93,7 +99,7 @@ export function Stage(props: StageProps) {
         data-device={device.id}
         dir={frame?.view.direction ?? 'ltr'}
         lang={host.ctx.locale}
-        style={{ position: 'absolute', left: 0, top: 0, width: `${W}px`, height: `${H}px`, transformOrigin: '0 0', transform: `translate(${f.x}px, ${f.y}px) scale(${f.scale})`, overflow: 'hidden', background: role(pack, 'color.background', '#000') }}
+        style={{ ...fontVar(pack, host.ctx.locale), position: 'absolute', left: 0, top: 0, width: `${W}px`, height: `${H}px`, transformOrigin: '0 0', transform: `translate(${f.x}px, ${f.y}px) scale(${f.scale})`, overflow: 'hidden', background: role(pack, 'color.background', '#000') }}
       >
         {frame && <DeviceScreen {...props} pack={pack} frame={frame} />}
       </div>
@@ -176,7 +182,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
     wifi: num(state.vars.values['system:wifi'], 3),
     carrier: ctx.scene.fiction.carrier,
   };
-  const partCtx: PartContext | null = pack ? { pack, slots, states: new Set(), packFile: noFile } : null;
+  const partCtx: PartContext | null = pack ? { pack, slots, states: new Set(), packFile: (p) => packFileUrl(p, files) } : null;
   const type = device.type;
   const bar = pack ? componentFor(pack, 'statusBar', type) : null;
   const nav = pack ? componentFor(pack, 'navigation', type) : null;
@@ -195,7 +201,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
   const lift = showKeyboard && focus ? Math.max(0, focus.element.frame.y + focus.element.frame.h + 8 - (H - safeArea.bottom - kbHeight)) : 0;
 
   if (view.preRoll) {
-    return view.slate ? <Slate host={host} frame={frame} d={d} /> : <IdleScreen host={host} frame={frame} pack={pack} />;
+    return view.slate ? <Slate host={host} frame={frame} d={d} /> : <IdleScreen host={host} frame={frame} pack={pack} files={files} />;
   }
 
   return (
@@ -235,12 +241,14 @@ const num = (v: unknown, fallback: number) => (typeof v === 'number' ? v : fallb
 
 export function ScreenView({ screen, d, style }: { screen: Screen; d: DrawContext; style?: CSSProperties }) {
   const bg = useMediaUrl(d.ctx, d.files, screen.backgroundMediaId);
+  usePackFonts(d.pack, d.files);
   const overlay = screen.kind === 'overlay';
   return (
     <section
       data-screen={screen.id}
       aria-label={screen.name}
       style={{
+        ...fontVar(d.pack, d.ctx.locale),
         position: 'absolute',
         inset: 0,
         overflow: 'hidden',
@@ -356,6 +364,7 @@ function Slate({ host, frame, d }: { host: ActorHost; frame: Frame; d: DrawConte
  */
 export function RestView({ device, pack, locale }: { device: Pick<Device, 'idleScreen' | 'type'> | null; pack: SystemPack | null; locale: string }) {
   const [now, setNow] = useState(() => new Date());
+  usePackFonts(pack, noFiles);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
@@ -369,8 +378,8 @@ export function RestView({ device, pack, locale }: { device: Pick<Device, 'idleS
   };
   if (lock && pack) {
     return (
-      <div data-idle="lock" style={{ position: 'fixed', inset: 0 }}>
-        <PartView part={lock.root} ctx={{ pack, slots, states: new Set(), packFile: noFile }} />
+      <div data-idle="lock" lang={locale} style={{ ...fontVar(pack, locale), position: 'fixed', inset: 0 }}>
+        <PartView part={lock.root} ctx={{ pack, slots, states: new Set(), packFile: (p) => packFileUrl(p, noFiles) }} />
       </div>
     );
   }
@@ -383,14 +392,14 @@ export function RestView({ device, pack, locale }: { device: Pick<Device, 'idleS
 }
 
 /** Pre-roll on a device that does not draw the slate: black or the lock screen. */
-function IdleScreen({ host, frame, pack }: { host: ActorHost; frame: Frame; pack: SystemPack | null }) {
+function IdleScreen({ host, frame, pack, files }: { host: ActorHost; frame: Frame; pack: SystemPack | null; files: MediaFiles }) {
   if (host.ctx.device.idleScreen === 'black') return <div data-idle="black" style={{ position: 'absolute', inset: 0, background: '#000' }} />;
   const lock = pack ? componentFor(pack, 'lockScreen', host.ctx.device.type) : null;
   const slots: Slots = { time: frame.view.fiction.time, date: frame.view.fiction.date };
   if (lock && pack) {
     return (
       <div data-idle="lock" style={{ position: 'absolute', inset: 0 }}>
-        <PartView part={lock.root} ctx={{ pack, slots, states: new Set(), packFile: noFile }} />
+        <PartView part={lock.root} ctx={{ pack, slots, states: new Set(), packFile: (p) => packFileUrl(p, files) }} />
       </div>
     );
   }

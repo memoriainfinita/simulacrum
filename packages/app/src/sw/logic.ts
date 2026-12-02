@@ -7,11 +7,20 @@ export const CACHE_PREFIX = 'simulacrum-';
 
 export const shellCacheName = (version: string): string => `${CACHE_PREFIX}shell-${version}`;
 
+/**
+ * The system packs' fonts (tens of megabytes): not precached, kept once used.
+ * Its name does not change with the version, so a new build keeps them.
+ */
+export const FONT_CACHE = `${CACHE_PREFIX}fonts`;
+
+/** Files of the app's fonts, by path from the scope. */
+export const isFontPath = (path: string): boolean => path.startsWith('fonts/');
+
 export function cachesToDelete(existing: readonly string[], keep: readonly string[]): string[] {
   return existing.filter((name) => name.startsWith(CACHE_PREFIX) && !keep.includes(name));
 }
 
-export type Route = 'navigation' | 'shell' | 'network' | 'ignore';
+export type Route = 'navigation' | 'shell' | 'font' | 'network' | 'ignore';
 
 /** Decides how the service worker answers a request. `precache` holds paths relative to the scope. */
 export function routeFor(request: { url: string; method: string; mode: string }, scope: string, precache: ReadonlySet<string>): Route {
@@ -21,6 +30,7 @@ export function routeFor(request: { url: string; method: string; mode: string },
   const path = decodeURIComponent(url.pathname.slice(base.pathname.length));
   if (request.method !== 'GET') return 'ignore';
   if (request.mode === 'navigate') return 'navigation';
+  if (isFontPath(path)) return 'font';
   if (precache.has(path)) return 'shell';
   return 'network';
 }

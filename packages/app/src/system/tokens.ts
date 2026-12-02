@@ -4,6 +4,7 @@
 // no expression(), no @import, no escapes and nothing that closes a declaration.
 import type { CSSProperties } from 'preact';
 import type { PartStyle, SystemPack } from '@simulacrum/core';
+import { withPackFonts } from './fonts.ts';
 
 type TokenRef = { token: string };
 type Len = number | TokenRef;
@@ -22,7 +23,9 @@ export function resolveToken(pack: SystemPack, ref: string): string | undefined 
   const group = ref.slice(0, dot) as 'color' | 'shape' | 'typography';
   const table = pack.tokens[group] as Record<string, string> | undefined;
   const value = table?.[ref.slice(dot + 1)];
-  return value === undefined ? undefined : safeCss(value);
+  const safe = value === undefined ? undefined : safeCss(value);
+  // A typography role draws with the pack's own fonts on a stage (board AQ).
+  return safe !== undefined && group === 'typography' ? withPackFonts(safe) : safe;
 }
 
 const isRef = (x: unknown): x is TokenRef => typeof x === 'object' && x !== null && 'token' in x;

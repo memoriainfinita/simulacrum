@@ -17,6 +17,7 @@ import {
   notice,
 } from '@simulacrum/core';
 import { componentFor, PartView, type Slots } from '../system/part.tsx';
+import { packFileUrl } from '../system/fonts.ts';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import { useMediaUrl } from './media.ts';
 import { elementCss, role } from './styles.ts';
@@ -149,7 +150,6 @@ export function ElementView({ el, screenId, d }: { el: Element; screenId: string
   }
 }
 
-const noFile = async () => null;
 
 /** A component of the device's pack, placed by the author, filled with the element's texts. */
 function SystemElement({ el, d, screenId, pressed, common }: { el: Extract<Element, { type: 'system' }>; d: DrawContext; screenId: string; pressed: boolean; common: Common }) {
@@ -177,7 +177,7 @@ function SystemElement({ el, d, screenId, pressed, common }: { el: Extract<Eleme
   const label = [slots.title, slots.text].filter(Boolean).join(', ') || el.name || el.role;
   return (
     <div {...common} data-role={el.role} role="group" aria-label={label} style={{ ...frameCss(el), display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {component && d.pack && <PartView part={component.root} ctx={{ pack: d.pack, slots, states: new Set(pressed ? ['pressed'] : []), packFile: noFile }} />}
+      {component && d.pack && <PartView part={component.root} ctx={{ pack: d.pack, slots, states: new Set(pressed ? ['pressed'] : []), packFile: (p) => packFileUrl(p, d.files) }} />}
     </div>
   );
 }

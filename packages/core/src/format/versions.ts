@@ -5,6 +5,7 @@ import { v1to2 } from './v2.ts';
 import { v2to3 } from './v3.ts';
 import { v3to4 } from './v4.ts';
 import { v4to5 } from './v5.ts';
+import { system1to2 } from './system2.ts';
 
 /** Version of project.json and of the input logs saved with it. */
 export const FORMAT_VERSION = 5;
@@ -16,4 +17,4 @@ export const FORMAT_VERSION = 5;
 export const ENGINE_VERSION = 1;
 
 export const projectChain: MigrationChain = { current: FORMAT_VERSION, migrations: [v1to2, v2to3, v3to4, v4to5] };
-export const systemChain: MigrationChain = { current: SYSTEM_FORMAT_VERSION, migrations: [] };
+export const systemChain: MigrationChain = { current: SYSTEM_FORMAT_VERSION, migrations: [system1to2] };

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { build, type Plugin, type ResolvedConfig } from 'vite';
+import { isFontPath } from '../src/sw/logic.ts';
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -27,7 +28,8 @@ export function serviceWorker(): Plugin {
       const files = listFiles(outDir)
         .map((path) => relative(outDir, path).replaceAll('\\', '/'))
         // Everything else, the example's media included, so a device starts without the network.
-        .filter((path) => path !== 'sw.js' && !path.endsWith('.map'))
+        // The packs' fonts are tens of megabytes: the worker keeps each one when it is first used.
+        .filter((path) => path !== 'sw.js' && !path.endsWith('.map') && !isFontPath(path))
         .sort();
       const hash = createHash('sha256');
       for (const path of files) hash.update(path).update(readFileSync(join(outDir, path)));

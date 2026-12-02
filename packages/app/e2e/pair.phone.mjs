@@ -113,6 +113,28 @@ try {
   assert.ok(ready.scroll <= ready.w, 'no sideways scroll');
   step('before shooting and ready', { battery, ...ready });
 
+  // The central sends the scene over the Wi-Fi and makes it active; the phone enters it.
+  await central.keyboard.press('Escape');
+  await central.getByRole('button', { name: 'Proyecto', exact: true }).click();
+  await central.locator('.sim-project-menu').getByRole('button', { name: 'Enviar a dispositivos…' }).click();
+  const send = central.getByRole('dialog', { name: 'Enviar a dispositivos' });
+  await send.locator('.sim-send-row[data-device="dev-phone"]').waitFor();
+  const tSend = Date.now();
+  await send.getByRole('button', { name: 'Enviar a todos' }).click();
+  await send.locator('.sim-send-row[data-device="dev-phone"][data-chip="current"]').waitFor({ timeout: 60000 });
+  const files = await page.evaluate(() => globalThis.simNeeds?.[0] ?? null);
+  step('scene sent to the phone', { ms: Date.now() - tSend, files: files?.length, row: await send.locator('.sim-send-row[data-device="dev-phone"] small').innerText() });
+  await send.getByRole('button', { name: 'Cerrar' }).click();
+  await central.locator('.sim-scene-button').click();
+  await central.locator('.sim-active-row[data-scene="scene-1"]').getByRole('button', { name: 'Activar' }).click();
+  // The laptop is not linked and lacks the scene: activated anyway.
+  await central.getByRole('alertdialog').filter({ hasText: 'Portátil de Marta no tiene Escena 1.' }).getByRole('button', { name: 'Activar igualmente' }).click();
+  await central.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.sim-prep-enter')?.disabled, null, { timeout: 10000 });
+  await tap(page.getByRole('button', { name: /^(Entrar en simulación|Enter the simulation)$/ }));
+  await page.waitForFunction(() => globalThis.simHost?.frame.value != null, null, { timeout: 20000 });
+  step('the phone plays its part', await page.evaluate(() => ({ scene: globalThis.simHost.ctx.scene.id, device: globalThis.simHost.ctx.device.id, idle: document.querySelector('[data-idle],[data-slate]')?.getAttribute('data-idle') ?? null, fullscreen: document.fullscreenElement !== null })));
+
   await central.close();
   const t1 = Date.now();
   await page.getByRole('alert').filter({ hasText: /Se perdió la conexión|connection to the central device was lost/ }).waitFor({ timeout: 20000 });

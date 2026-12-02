@@ -45,9 +45,31 @@ export const WireSchema = v.variant('type', [
   v.strictObject({ type: v.literal('ping'), t0: MicrosSchema }),
   v.strictObject({ type: v.literal('pong'), t0: MicrosSchema, t1: MicrosSchema, t2: MicrosSchema }),
   // project
-  v.strictObject({ type: v.literal('push'), sceneIds: v.array(IdSchema), project: v.unknown(), changedOnly: v.boolean() }),
-  v.strictObject({ type: v.literal('pushStatus'), sceneId: IdSchema, status: v.picklist(['upToDate', 'outdated', 'incompatible']) }),
-  v.strictObject({ type: v.literal('activateScene'), sceneId: IdSchema }),
+  /**
+   * "Enviar a dispositivos" (L): announces a transfer. Each scene goes as
+   * `scenes/<id>.json` (the actor's part of it) and each medium as its file,
+   * over the files channel, after the device says which ones it lacks; one it
+   * already holds with the same hash is not sent again when `changedOnly`.
+   */
+  v.strictObject({
+    type: v.literal('push'),
+    transferId: IdSchema,
+    projectId: IdSchema,
+    sceneIds: v.array(IdSchema),
+    files: v.array(v.strictObject({ path: v.string(), hash: v.string(), bytes: int })),
+    changedOnly: v.boolean(),
+  }),
+  v.strictObject({ type: v.literal('pushNeed'), transferId: IdSchema, need: v.array(v.string()) }),
+  /** The central stopped sending ("Cancelar"): the device drops what it had of this transfer. */
+  v.strictObject({ type: v.literal('pushCancel'), transferId: IdSchema }),
+  /** From a device: the scenes of the project it holds, each with the hash of its part, for "enviada a 2 de 3". */
+  v.strictObject({ type: v.literal('held'), projectId: IdSchema, scenes: v.record(IdSchema, v.string()) }),
+  /** The device kept the transfer (ok), could not (failed), or would not with its clock running (refused). */
+  v.strictObject({ type: v.literal('pushDone'), transferId: IdSchema, status: v.picklist(['ok', 'failed', 'refused']) }),
+  /** The scene the devices play; one not in `deviceIds` shows its rest screen. */
+  v.strictObject({ type: v.literal('activateScene'), sceneId: IdSchema, name: v.string(), deviceIds: v.array(IdSchema) }),
+  /** "Actualizar" for a device whose version cannot read the project: it looks for a new version. */
+  v.strictObject({ type: v.literal('updateApp') }),
   // take control
   // Start, pause and full reset of the take, for every device.
   v.strictObject({ type: v.literal('clock'), command: ClockCommandSchema }),

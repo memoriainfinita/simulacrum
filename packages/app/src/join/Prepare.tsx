@@ -8,14 +8,18 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t } from '../i18n.ts';
 import { DeviceServices } from '../actor/deviceServices.ts';
 import { Modal } from '../editor/popover.tsx';
-import type { JoinedActor, RosterDevice } from '../net/joinedActor.ts';
+import type { RosterDevice } from '../net/joinedActor.ts';
+import type { PreparingActor } from './actorSource.ts';
 import { apparentType, beforeFor, checksFor, fitCheck, isWindows, LOW_BATTERY, typeMismatch, type CheckSpec } from './prepare.ts';
 import { playTestTone, unlockAudio } from './tone.ts';
+import { Simulation } from './Simulation.tsx';
+import { pendingUpdate } from '../sw/pending.ts';
+import { checkForUpdate } from '../sw/register.ts';
 
-type Step = 'choose' | 'checks' | 'before' | 'ready';
+type Step = 'choose' | 'checks' | 'before' | 'ready' | 'simulation';
 const STEPS: Step[] = ['choose', 'checks', 'before', 'ready'];
 
-export function ActorPrepare({ actor, muted }: { actor: JoinedActor; muted: boolean }) {
+export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: boolean }) {
   const [step, setStep] = useState<Step>('choose');
   const device = actor.device.value;
   const deviceId = actor.deviceId.value;
@@ -58,7 +62,8 @@ export function ActorPrepare({ actor, muted }: { actor: JoinedActor; muted: bool
   const sub = `${device.name} · ${t.net.stepOf(n, STEPS.length)}`;
   if (step === 'checks') return <Checks device={device} services={services} muted={muted} sub={sub} onBack={() => setStep('choose')} onNext={() => setStep('before')} />;
   if (step === 'before') return <Before actor={actor} device={device} sub={sub} onBack={() => setStep('checks')} onNext={() => setStep('ready')} />;
-  return <Ready actor={actor} device={device} onBack={() => setStep('before')} />;
+  if (step === 'simulation') return <Simulation actor={actor} muted={muted} onLeave={() => setStep('ready')} />;
+  return <Ready actor={actor} device={device} onBack={() => setStep('before')} onEnter={() => setStep('simulation')} />;
 }
 
 function Head({ title, sub }: { title: string; sub: string }) {
@@ -85,7 +90,7 @@ function Nav({ onBack, onNext, busy }: { onBack?: () => void; onNext: () => void
   );
 }
 
-function ChooseDevice({ actor, onChosen }: { actor: JoinedActor; onChosen: (deviceId: string) => void }) {
+function ChooseDevice({ actor, onChosen }: { actor: PreparingActor; onChosen: (deviceId: string) => void }) {
   const roster = actor.roster.value;
   const choices = actor.choices.value;
   const [selected, setSelected] = useState<string | null>(null);
@@ -114,7 +119,26 @@ function ChooseDevice({ actor, onChosen }: { actor: JoinedActor; onChosen: (devi
     <section class="sim-prep" aria-labelledby="sim-prep-title">
       <header class="sim-prep-head">
         <h2 id="sim-prep-title">{t.net.whichDevice}</h2>
-        <p class="sim-muted-text">{roster.scene.name}</p>
+        {actor.scenes && actor.chooseScene ? (
+          <label class="sim-field sim-prep-scene">
+            <span>{t.net.scene}</span>
+            <select
+              value={roster.scene.id}
+              onChange={(e) => {
+                setSelected(null);
+                actor.chooseScene?.(e.currentTarget.value);
+              }}
+            >
+              {actor.scenes.value.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p class="sim-muted-text">{roster.scene.name}</p>
+        )}
       </header>
       {actor.replaced.value && (
         <p role="alert" class="sim-notice">
@@ -331,7 +355,7 @@ function useBattery(): { level: number; charging: boolean } | null | undefined {
   return b;
 }
 
-function Before({ actor, device, sub, onBack, onNext }: { actor: JoinedActor; device: RosterDevice; sub: string; onBack: () => void; onNext: () => void }) {
+function Before({ actor, device, sub, onBack, onNext }: { actor: PreparingActor; device: RosterDevice; sub: string; onBack: () => void; onNext: () => void }) {
   const battery = useBattery();
   const marked = actor.marked.value;
   if (battery === undefined) return <section class="sim-prep" aria-busy="true" />;
@@ -367,23 +391,50 @@ function Before({ actor, device, sub, onBack, onNext }: { actor: JoinedActor; de
 }
 
 /** Ready (N): the device and its scene; the round trip is on the connection line above. */
-function Ready({ actor, device, onBack }: { actor: JoinedActor; device: RosterDevice; onBack: () => void }) {
+function Ready({ actor, device, onBack, onEnter }: { actor: PreparingActor; device: RosterDevice; onBack: () => void; onEnter: () => void }) {
+  const active = actor.active.value;
+  const receiving = actor.receiving.value;
+  const ready = actor.ready.value;
+  const status = receiving
+    ? t.net.receiving(receiving.total > 0 ? Math.floor((receiving.sent / receiving.total) * 100) : 0)
+    : !ready
+      ? t.net.waitingScene
+      : active && !actor.plays.value
+        ? t.net.notInScene(active.name)
+        : null;
   return (
     <section class="sim-prep sim-prep-ready" aria-labelledby="sim-prep-title">
       <span class="sim-peer-dot" data-state="open" aria-hidden="true" />
       <h2 id="sim-prep-title">{device.name}</h2>
-      <p class="sim-muted-text">{actor.roster.value?.scene.name}</p>
-      <p role="status" class="sim-muted-text">
-        {t.net.waitingScene}
-      </p>
+      <p class="sim-muted-text">{active?.name ?? actor.roster.value?.scene.name}</p>
+      {status && (
+        <p role="status" class="sim-muted-text sim-prep-status">
+          {status}
+        </p>
+      )}
+      {actor.updateAsked.value && <UpdateAsked />}
       <div class="sim-prep-nav">
         <button type="button" class="sim-button" onClick={onBack}>
           {t.net.back}
         </button>
-        <button type="button" class="sim-button sim-primary sim-prep-enter" disabled>
+        <button type="button" class="sim-button sim-primary sim-prep-enter" disabled={!ready || receiving !== null} onClick={onEnter}>
           {t.net.enterSimulation}
         </button>
       </div>
     </section>
+  );
+}
+
+/** "Actualizar" from the central: look for a new version, and take it if there is one. */
+function UpdateAsked() {
+  const apply = pendingUpdate.value;
+  useEffect(() => void checkForUpdate().catch(() => {}), []);
+  return (
+    <p role="alert" class="sim-notice sim-caution">
+      <span>{t.net.updateAsked}</span>{' '}
+      <button type="button" class="sim-button" onClick={() => (apply ? apply() : void checkForUpdate().catch(() => {}))}>
+        {apply ? t.proj.updateNow : t.net.lookForUpdate}
+      </button>
+    </p>
   );
 }

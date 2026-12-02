@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -169,7 +169,11 @@ async function assign() {
   try {
     const central = await openCentral(browser, errors);
     const a = await joinAsActor(browser, central, errors, 'actor A');
-    await a.locator('.sim-choices').waitFor({ timeout: 10000 });
+    await a.locator('.sim-choices').waitFor({ timeout: 10000 }).catch(async (e) => {
+      step('DEBUG A', await a.evaluate(() => document.querySelector('main')?.innerText.slice(0, 300)));
+      step('DEBUG central', await central.page.evaluate(() => document.querySelector('.sim-pair')?.innerText.slice(0, 500)));
+      throw e;
+    });
     assert.deepEqual(await a.locator('.sim-choice').evaluateAll((l) => l.map((x) => `${x.dataset.device}:${x.dataset.state}`)), ['dev-phone:free', 'dev-laptop:free']);
     await a.locator('.sim-choice', { hasText: 'Móvil de Ana' }).click();
     // A PC browser choosing a phone is told, without being stopped.
@@ -216,6 +220,158 @@ async function assign() {
     step('B replaces the phone');
     assert.deepEqual(errors, []);
     console.log('  assign: no errors');
+  } finally {
+    await browser.close();
+  }
+}
+
+/** An actor that chooses a device and walks Preparar to "Listo". */
+async function toReady(page, name) {
+  await choose(page, name);
+  await page.locator('[data-check="sound"]').getByRole('button', { name: 'Probar' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('heading', { name: 'Antes de rodar' }).waitFor();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('heading', { name }).waitFor();
+}
+
+const chips = (page) => page.locator('.sim-send-row').evaluateAll((l) => l.map((x) => `${x.dataset.device}:${x.dataset.chip}`));
+
+/**
+ * "Enviar a dispositivos" (L) and the active scene (BB) in Chrome: two actors
+ * get their part of the scene with its media, then only what changed; the
+ * active scene lets them enter; a scene without the PC sends it to rest; with
+ * the clock running nothing is sent.
+ */
+async function send() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const central = await openCentral(browser, errors);
+    const phone = await joinAsActor(browser, central, errors, 'phone');
+    await toReady(phone, 'Móvil de Ana');
+    const laptop = await joinAsActor(browser, central, errors, 'laptop');
+    await toReady(laptop, 'Portátil de Marta');
+    assert.equal(await phone.getByRole('button', { name: 'Entrar en simulación' }).isDisabled(), true, 'no active scene yet');
+    await central.page.keyboard.press('Escape');
+
+    // Send the scene to both.
+    await central.page.getByRole('button', { name: 'Proyecto', exact: true }).click();
+    await central.page.locator('.sim-project-menu').getByRole('button', { name: 'Enviar a dispositivos…' }).click();
+    const dialog = central.page.getByRole('dialog', { name: 'Enviar a dispositivos' });
+    await dialog.locator('.sim-send-row').first().waitFor();
+    assert.deepEqual(await chips(dialog), ['dev-phone:missing', 'dev-laptop:missing']);
+    const counts = await dialog.locator('.sim-send-name small').allInnerTexts();
+    step('rows', counts);
+    const t0 = Date.now();
+    await dialog.getByRole('button', { name: 'Enviar a todos' }).click();
+    await central.page.waitForFunction(() => [...document.querySelectorAll('.sim-send-row')].every((r) => r.dataset.chip === 'current'), null, { timeout: 60000 });
+    const needs = await phone.evaluate(() => globalThis.simNeeds);
+    step('sent to both', { ms: Date.now() - t0, phoneFiles: needs[0].length });
+    assert.ok(needs[0].includes('scenes/scene-1.json') && needs[0].some((p) => p.startsWith('assets/')), 'the scene and its media');
+
+    // Again, only what changed: nothing.
+    await dialog.getByRole('button', { name: 'Enviar a todos' }).click();
+    await phone.waitForFunction(() => globalThis.simNeeds.length === 2, null, { timeout: 20000 });
+    assert.deepEqual(await phone.evaluate(() => globalThis.simNeeds[1]), [], 'nothing travels again');
+    // Everything, unticked.
+    await dialog.getByLabel('Enviar solo lo que cambió').uncheck();
+    await dialog.getByRole('button', { name: 'Enviar a todos' }).click();
+    await phone.waitForFunction(() => globalThis.simNeeds.length === 3, null, { timeout: 20000 });
+    assert.equal((await phone.evaluate(() => globalThis.simNeeds[2])).length, needs[0].length, 'all again');
+    await central.page.waitForFunction(() => [...document.querySelectorAll('.sim-send-row')].every((r) => r.dataset.chip === 'current'), null, { timeout: 60000 });
+    step('changed only, then everything');
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+
+    // Activate it from the scene menu: the devices may enter.
+    await central.page.locator('.sim-scene-button').click();
+    const row = central.page.locator('.sim-active-row[data-scene="scene-1"]');
+    assert.match(await row.innerText(), /enviada a 2 de 2/);
+    await row.getByRole('button', { name: 'Activar' }).click();
+    await central.page.locator('.sim-active-row[data-scene="scene-1"][data-active]').waitFor();
+    await central.page.keyboard.press('Escape');
+    const enter = phone.getByRole('button', { name: 'Entrar en simulación' });
+    await phone.waitForFunction(() => !document.querySelector('.sim-prep-enter')?.disabled, null, { timeout: 10000 });
+    await enter.click();
+    await phone.waitForFunction(() => globalThis.simHost?.frame.value != null, null, { timeout: 20000 });
+    const played = await phone.evaluate(() => ({ scene: globalThis.simHost.ctx.scene.id, device: globalThis.simHost.ctx.device.id }));
+    assert.deepEqual(played, { scene: 'scene-1', device: 'dev-phone' });
+    await laptop.getByRole('button', { name: 'Entrar en simulación' }).click();
+    await laptop.waitForFunction(() => globalThis.simHost?.ctx.device.id === 'dev-laptop', null, { timeout: 20000 });
+    step('both entered scene 1');
+
+    // A new scene with the phone only: before it is sent, activating warns.
+    await central.page.locator('.sim-scene-button').click();
+    await central.page.getByRole('button', { name: 'Nueva escena' }).click();
+    const create = central.page.getByRole('dialog', { name: 'Nueva escena' });
+    await create.locator('.sim-flow-row[data-device="dev-laptop"] input[type="checkbox"]').uncheck();
+    await create.getByLabel('Flujo de Móvil de Ana').selectOption({ label: 'Copiar de Escena 1' });
+    await create.getByRole('button', { name: 'Crear escena' }).click();
+    await central.page.locator('.sim-scene-button').click();
+    const second = central.page.locator('.sim-active-row').nth(1);
+    const sceneId = await second.getAttribute('data-scene');
+    await second.getByRole('button', { name: 'Activar' }).click();
+    await central.page.getByRole('alertdialog').filter({ hasText: 'Móvil de Ana no tiene Escena 2.' }).waitFor();
+    await central.page.getByRole('alertdialog').getByRole('button', { name: 'Enviar ahora' }).click();
+    const sendTwo = central.page.getByRole('dialog', { name: 'Enviar a dispositivos' });
+    await sendTwo.locator('.sim-send-row').first().waitFor();
+    assert.deepEqual(await chips(sendTwo), ['dev-phone:missing']);
+    await sendTwo.getByRole('button', { name: 'Enviar a todos' }).click();
+    await central.page.waitForFunction(() => document.querySelector('.sim-send-row')?.dataset.chip === 'current', null, { timeout: 60000 });
+    assert.deepEqual(await phone.evaluate(() => globalThis.simNeeds.at(-1)), [`scenes/${sceneId}.json`], 'the media were there already');
+    await sendTwo.getByRole('button', { name: 'Cerrar' }).click();
+    await central.page.locator('.sim-scene-button').click();
+    await central.page.locator(`.sim-active-row[data-scene="${sceneId}"]`).getByRole('button', { name: 'Activar' }).click();
+    await central.page.keyboard.press('Escape');
+    await phone.waitForFunction((id) => globalThis.simHost?.ctx.scene.id === id, sceneId, { timeout: 20000 });
+    await laptop.locator('[data-idle]').waitFor({ timeout: 10000 }).catch(async (e) => {
+      step('laptop debug', await laptop.evaluate(() => ({ html: document.body.innerHTML.slice(0, 400), scene: globalThis.simHost?.ctx.scene.id, running: globalThis.simHost?.frame.value?.state.clock.running })));
+      throw e;
+    });
+    step('scene 2 active: the phone plays it, the laptop rests', { rest: await laptop.locator('[data-idle]').getAttribute('data-idle') });
+
+    // With the rehearsal clock running, the central sends nothing and keeps its scene.
+    await central.page.evaluate(() => globalThis.simEditor.ctx.rehearsal.start());
+    await central.page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.clock.value.running, null, { timeout: 5000 });
+    await central.page.locator('.sim-scene-button').click();
+    await central.page.locator('.sim-active-scene').getByText('Reloj en marcha. Páralo para enviar cambios o cambiar de escena.').waitFor();
+    assert.equal(await central.page.locator('.sim-active-row[data-scene="scene-1"]').getByRole('button', { name: 'Activar' }).isDisabled(), true);
+    assert.equal(await central.page.locator('.sim-active-row[data-scene="scene-1"]').getByRole('button', { name: 'Enviar' }).isDisabled(), true);
+    step('clock running: send and activate held');
+    assert.deepEqual(errors, []);
+    console.log('  send: no errors');
+  } finally {
+    await browser.close();
+  }
+}
+
+/**
+ * "Un solo aparato, sin operador" (BB): from Inicio's card, the scene and the
+ * device chosen here, Preparar, and on entering the clock runs by itself.
+ */
+async function solo() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const page = await (await browser.newContext({ locale: 'es-ES' })).newPage();
+    watch(page, errors, 'solo');
+    // The editor keeps a copy of the example in this browser.
+    await page.goto(`${BASE}?editor&mute`);
+    await page.waitForFunction(() => globalThis.simEditor?.dock.value, null, { timeout: 20000 });
+    const id = await page.evaluate(() => globalThis.simEditor.store.project.value.id);
+    await page.goto(BASE);
+    await page.locator('.sim-card-menu-button').first().click();
+    await page.getByRole('menuitem', { name: 'Reproducir aquí…' }).click();
+    await page.waitForURL(new RegExp(`\\?play&project=${id}$`));
+    await page.goto(`${page.url()}&mute`);
+    await page.getByRole('heading', { name: 'Reproducir en este dispositivo' }).waitFor({ timeout: 20000 });
+    assert.deepEqual(await page.getByLabel('Escena').locator('option').allInnerTexts(), ['Escena 1']);
+    await toReady(page, 'Portátil de Marta');
+    await page.getByRole('button', { name: 'Entrar en simulación' }).click();
+    await page.waitForFunction(() => globalThis.simHost?.frame.value?.state.clock.running === true, null, { timeout: 20000 });
+    step('solo: laptop entered, clock running by itself', await page.evaluate(() => ({ scene: globalThis.simHost.ctx.scene.id, device: globalThis.simHost.ctx.device.id })));
+    assert.deepEqual(errors, []);
+    console.log('  solo: no errors');
   } finally {
     await browser.close();
   }
@@ -268,13 +424,15 @@ async function camera() {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
   try {
     if (run === 'camera') await camera();
     else if (run === 'assign') await assign();
+    else if (run === 'send') await send();
+    else if (run === 'solo') await solo();
     else await pair(...run.split('-'));
   } catch (e) {
     failed = true;

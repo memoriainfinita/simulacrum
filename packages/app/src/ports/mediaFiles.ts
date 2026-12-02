@@ -43,18 +43,27 @@ const split = (path: string) => {
 
 const notFound = (e: unknown) => e instanceof DOMException && (e.name === 'NotFoundError' || e.name === 'TypeMismatchError');
 
-/** Files of a project stored in OPFS. URLs are blob URLs kept for the session. */
-export function opfsMediaStore(projectId: string): MediaStore {
+/** A file handle under <root>/<projectId>/ in OPFS. */
+export async function opfsHandle(root: string, projectId: string, path: string, create = false): Promise<FileSystemFileHandle> {
+  const { dirs, name } = split(path);
+  let d = await navigator.storage.getDirectory();
+  for (const p of [root, projectId, ...dirs]) d = await d.getDirectoryHandle(p, { create });
+  return d.getFileHandle(name, { create });
+}
+
+/**
+ * Files of a project stored in OPFS, under `root` (`projects` for the
+ * editor's, `received` for what a device was sent). URLs are blob URLs kept
+ * for the session.
+ */
+export function opfsMediaStore(projectId: string, root = 'projects'): MediaStore {
   const cache = new Map<string, Promise<string | null>>();
   const dir = async (dirs: readonly string[], create: boolean) => {
     let d = await navigator.storage.getDirectory();
-    for (const p of ['projects', projectId, ...dirs]) d = await d.getDirectoryHandle(p, { create });
+    for (const p of [root, projectId, ...dirs]) d = await d.getDirectoryHandle(p, { create });
     return d;
   };
-  const handle = async (path: string, create = false) => {
-    const { dirs, name } = split(path);
-    return (await dir(dirs, create)).getFileHandle(name, { create });
-  };
+  const handle = (path: string, create = false) => opfsHandle(root, projectId, path, create);
   const read = async (path: string) => {
     try {
       return await (await handle(path)).getFile();

@@ -8,6 +8,7 @@ import { t } from '../i18n.ts';
 import type { EditorContext } from './panels.tsx';
 import { Modal, usePopover } from './popover.tsx';
 import { useDeviceFields } from './DeviceFields.tsx';
+import { SendDialog } from './SendDialog.tsx';
 
 type Dialog = 'new' | 'arrange' | 'addTo' | 'device' | null;
 
@@ -17,6 +18,7 @@ const now = () => new Date().toISOString();
 export function SceneMenu({ ctx }: { ctx: EditorContext }) {
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [sendScene, setSendScene] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const back = () => {
     setOpen(false);
@@ -36,17 +38,109 @@ export function SceneMenu({ ctx }: { ctx: EditorContext }) {
             setOpen(false);
             setDialog(d);
           }}
+          onSend={(sceneId) => {
+            setOpen(false);
+            setSendScene(sceneId);
+          }}
         />
       )}
       {dialog === 'new' && <NewSceneDialog ctx={ctx} onClose={back} />}
       {dialog === 'arrange' && <ArrangeDialog ctx={ctx} onClose={back} />}
       {dialog === 'addTo' && <AddToSceneDialog ctx={ctx} onClose={back} />}
       {dialog === 'device' && <AddDeviceDialog ctx={ctx} onClose={back} />}
+      {sendScene && (
+        <SendDialog
+          ctx={ctx}
+          sceneIds={[sendScene]}
+          onClose={() => {
+            setSendScene(null);
+            button.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }
 
-function SceneList({ ctx, onClose, onDialog }: { ctx: EditorContext; onClose: () => void; onDialog: (d: Dialog) => void }) {
+/**
+ * "Escena activa" (board BB): what each scene's devices hold and the one they
+ * play. With the clock running nothing is sent and the active scene stays.
+ */
+function ActiveScene({ ctx, onSend }: { ctx: EditorContext; onSend: (sceneId: string) => void }) {
+  const { deliveries } = ctx;
+  const project = ctx.store.project.value;
+  const status = deliveries.sceneStatus.value;
+  const active = deliveries.activeSceneId.value;
+  const running = ctx.rehearsal.clock.value.running;
+  const [warning, setWarning] = useState<string | null>(null);
+  const names = (ids: string[]) => ids.map((id) => project.devices.find((d) => d.id === id)?.name ?? id);
+  const activate = (sceneId: string, anyway = false) => {
+    const lacking = deliveries.lacking(sceneId);
+    if (!anyway && lacking.length > 0) return setWarning(sceneId);
+    setWarning(null);
+    deliveries.activate(sceneId);
+  };
+  const warned = warning ? project.scenes.find((s) => s.id === warning) : undefined;
+  return (
+    <section class="sim-active-scene" aria-labelledby="sim-active-scene">
+      <h2 id="sim-active-scene" class="sim-menu-heading">
+        {t.net.activeScene.heading}
+      </h2>
+      {running && (
+        <p role="status" class="sim-notice sim-caution">
+          {t.net.send.clockRunning}
+        </p>
+      )}
+      <ul class="sim-active-list">
+        {project.scenes.map((s) => {
+          const st = status[s.id];
+          const text =
+            st?.sending != null ? t.net.activeScene.sending(st.sending) : st && st.held > 0 ? t.net.activeScene.held(st.held, st.of) : t.net.activeScene.missing;
+          return (
+            <li key={s.id} class="sim-active-row" data-scene={s.id} data-active={s.id === active || undefined}>
+              <span class="sim-active-name">
+                <span>{s.name}</span>
+                <small>
+                  {s.id === active && <strong>{t.net.activeScene.active} · </strong>}
+                  {text}
+                </small>
+              </span>
+              <button type="button" class="sim-button" disabled={running || s.id === active} onClick={() => activate(s.id)}>
+                {t.net.activeScene.activate}
+              </button>
+              <button type="button" class="sim-button" disabled={running} onClick={() => onSend(s.id)}>
+                {t.net.activeScene.send}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {warned && (
+        <div role="alertdialog" aria-label={warned.name} class="sim-confirm">
+          <p>{t.net.activeScene.lacks(names(deliveries.lacking(warned.id)), warned.name)}</p>
+          <div class="sim-inspector-actions">
+            <button type="button" class="sim-button" disabled={running} onClick={() => activate(warned.id, true)}>
+              {t.net.activeScene.activateAnyway}
+            </button>
+            <button
+              type="button"
+              class="sim-button sim-primary"
+              disabled={running}
+              onClick={() => {
+                setWarning(null);
+                onSend(warned.id);
+              }}
+            >
+              {t.net.activeScene.sendNow}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SceneList({ ctx, onClose, onDialog, onSend }: { ctx: EditorContext; onClose: () => void; onDialog: (d: Dialog) => void; onSend: (sceneId: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   usePopover(ref, onClose);
   const { store } = ctx;
@@ -86,6 +180,8 @@ function SceneList({ ctx, onClose, onDialog }: { ctx: EditorContext; onClose: ()
           </li>
         ))}
       </ul>
+      <hr />
+      <ActiveScene ctx={ctx} onSend={onSend} />
       <hr />
       <button type="button" class="sim-menu-item" onClick={() => onDialog('new')}>
         {t.sc.newScene}

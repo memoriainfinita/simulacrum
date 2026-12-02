@@ -22,6 +22,7 @@ import { ScreenPanel } from './ScreenPanel.tsx';
 import { TimelinePanel } from './TimelinePanel.tsx';
 import { TakesPanel } from './TakesPanel.tsx';
 import type { EditorStore } from './store.ts';
+import type { Deliveries } from '../net/delivery.ts';
 import { previewLayout, type Rect } from './previewGrid.ts';
 
 export interface EditorSettings {
@@ -61,6 +62,8 @@ export interface EditorContext {
   session: EditorSession;
   /** The scene clock of the previews: Iniciar, Parar, Reiniciar, Saltar a, and the take they play. */
   rehearsal: Rehearsal;
+  /** "Enviar a dispositivos" and the active scene (boards L, BB). */
+  deliveries: Deliveries;
 }
 
 export const panelName = (id: PanelId): string => t.panels[id];

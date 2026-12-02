@@ -19,6 +19,7 @@ import { Rehearsal } from './rehearsal.ts';
 import { createStore } from './store.ts';
 import { CannotOpen } from './CannotOpen.tsx';
 import { centralNet, rosterSource } from '../net/central.ts';
+import { Deliveries } from '../net/delivery.ts';
 import './editor.css';
 import '../home/home.css';
 
@@ -136,8 +137,16 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   const editorSettings = computed(() => ({ hiddenPreviews: settings.value.hiddenPreviews, previewFps: settings.value.previewFps }));
   const rehearsal = new Rehearsal({ store, files, fps: computed(() => editorSettings.value.previewFps), clock: browserClock });
   addEventListener('pagehide', () => void rehearsal.flush());
-  // Devices that join choose among this scene's devices (board AX).
-  centralNet().attach(computed(() => rosterSource(store.project.value, store.scene.value)));
+  // What each device holds, and the active scene: with the rehearsal's clock running, nothing is sent and it does not change.
+  const deliveries = new Deliveries(centralNet(), store.project, files, computed(() => rehearsal.clock.value.running));
+  // Devices that join choose among the active scene's devices (board AX); before there is one, among the open scene's.
+  centralNet().attach(
+    computed(() => {
+      const p = store.project.value;
+      return rosterSource(p, p.scenes.find((s) => s.id === deliveries.activeSceneId.value) ?? store.scene.value);
+    }),
+  );
+  addEventListener('pagehide', () => deliveries.dispose());
   // The tests read the running previews by device.
   effect(() => {
     previews.clear();
@@ -153,6 +162,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     settings: editorSettings,
     startup,
     rehearsal,
+    deliveries,
     session: {
       stored: id !== null,
       takeOver: () => void lock.takeOver(),
@@ -165,7 +175,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     },
   };
   document.documentElement.lang = t.locale;
-  if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files } });
+  if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries } });
   render(<EditorApp ctx={ctx} />, root);
 
 }

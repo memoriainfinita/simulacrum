@@ -289,6 +289,9 @@ function ProjectCard({ meta, options, onChanged, onReport }: { meta: ProjectMeta
           <button type="button" role="menuitem" class="sim-menu-item" onClick={() => void act('open')}>
             {t.home.open}
           </button>
+          <button type="button" role="menuitem" class="sim-menu-item" title={t.net.playHint} onClick={() => location.assign(`?play&project=${encodeURIComponent(meta.id)}`)}>
+            {t.net.playHere}
+          </button>
           <button type="button" role="menuitem" class="sim-menu-item" onClick={() => void act('duplicate')}>
             {t.proj.items.duplicate}
           </button>

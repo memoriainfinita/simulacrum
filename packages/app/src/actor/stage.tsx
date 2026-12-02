@@ -5,7 +5,7 @@
 // or idle screen and, on PC, the drawn cursor.
 import type { ComponentChildren, CSSProperties } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { mediaPositions, notice, sceneTimeAt, type Screen, type SystemPack, type Transition as FlowTransition } from '@simulacrum/core';
+import { formatFictionDate, formatFictionTime, mediaPositions, notice, sceneTimeAt, type Device, type Screen, type SystemPack, type Transition as FlowTransition } from '@simulacrum/core';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import { Icon } from '../system/icons.tsx';
 import { KeyboardView } from '../system/keyboard.tsx';
@@ -347,6 +347,38 @@ function Slate({ host, frame, d }: { host: ActorHost; frame: Frame; d: DrawConte
       </span>,
     ],
     { inset: 0 },
+  );
+}
+
+/**
+ * A device out of the active scene (board BB): its rest screen, black or the
+ * pack's lock screen with the local time, full screen and without a scene.
+ */
+export function RestView({ device, pack, locale }: { device: Pick<Device, 'idleScreen' | 'type'> | null; pack: SystemPack | null; locale: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  if (!device || device.idleScreen === 'black') return <div data-idle="black" style={{ position: 'fixed', inset: 0, background: '#000' }} />;
+  const lock = pack ? componentFor(pack, 'lockScreen', device.type) : null;
+  const slots: Slots = {
+    // Fiction instants are wall time written as UTC: the local wall time, written so.
+    time: formatFictionTime(now.getTime() - now.getTimezoneOffset() * 60_000, locale),
+    date: formatFictionDate(now.getTime() - now.getTimezoneOffset() * 60_000, locale),
+  };
+  if (lock && pack) {
+    return (
+      <div data-idle="lock" style={{ position: 'fixed', inset: 0 }}>
+        <PartView part={lock.root} ctx={{ pack, slots, states: new Set(), packFile: noFile }} />
+      </div>
+    );
+  }
+  return (
+    <div data-idle="lock" style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '18%', gap: '4px', background: role(pack, 'color.background', '#000'), color: role(pack, 'color.text', '#fff') }}>
+      <span style={{ font: role(pack, 'typography.clock', '500 44px system-ui') }}>{slots.time}</span>
+      <span style={{ font: role(pack, 'typography.body', '16px system-ui') }}>{slots.date}</span>
+    </div>
   );
 }
 

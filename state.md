@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 12 cerrado; mykl aceptó sus decisiones el 2026-12-02 con dos cambios, ya hechos, y la captura está pasada a `docs/spec.md`. Lo siguiente del plan es el bloque 13, Paquetes de sistema, cuando mykl lo diga.
+Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Parte 1 hecha; sigue la parte 2, fuentes, escrituras y recorte.
 
 ## Project
 
@@ -140,6 +140,11 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Decisiones de implementación aceptadas por mykl el 2026-12-02 (`docs/captura-2026-12-02.md`) con dos cambios:
     - Abrir otra escena (elegirla, nueva o duplicar) con aparatos en simulación pide confirmación: "Hay n aparatos en simulación: volverán a 00:00", con Cancelar como botón principal y "Abrir igualmente". Borrar la escena activa lo dice también en su confirmación
     - La pantalla de reposo atiende el gesto oculto del dispositivo (`actor/RestMenu.tsx`: esquina, tiempo y teclas de su `simulation.hiddenGesture`) y abre el menú del actor sin "Reiniciar toma": Reemparejar si el central se ha ido, Salir y Volver. `pair.e2e` `send` lo comprueba con ratón y con Reemparejar
+- Bloque 13, Paquetes de sistema (I, V, AG, AQ, M3), en marcha. Diseño aprobado por mykl el 2026-12-02 en `docs/captura-2026-12-02-b.md`, en cinco partes:
+  - Parte 1, el paquete dentro del proyecto: `systems[].pack` guarda el paquete propio (importado o copia para editar); sin él, el sistema es el incluido de su carpeta. `packOf` y `packOfRef` en `system/packs.ts` resuelven los dos casos. Formato 5 (migración sin cambios). En el `.simulacrum`, `systems/<carpeta>/pack.json` y sus fuentes e imágenes; un `pack.json` ilegible deja el incluido y Inicio lo dice. El barrido de archivos sin uso mira también `systems/`. Rutas de archivos del paquete sin `..`. Esquemas compartidos en `core/src/model/primitives.ts`
+  - Pruebas de la parte 1: Vitest 197 en el núcleo y 118 en la app; e2e project, actor, editor, scenes y data pasan
+  - Inestable: `project.e2e` "the lock was let go with the tab" falló una vez en Chrome y Firefox en tanda (pasa sola en los dos)
+
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva

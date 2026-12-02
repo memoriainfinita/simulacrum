@@ -2,11 +2,17 @@
 // System pack: data only (tokens, declarative components, fonts, images).
 // It has its own formatVersion and migration chain, separate from projects.
 import * as v from 'valibot';
-import { DeviceTypeSchema, IdSchema, TransitionSchema } from './schema.ts';
+import { DeviceTypeSchema, IdSchema, TransitionSchema } from './primitives.ts';
 
 export const SYSTEM_FORMAT_VERSION = 1;
 
-export const ScriptSchema = v.picklist(['latin', 'cyrillic', 'greek', 'arabic', 'hebrew', 'han', 'kana', 'hangul', 'other']);
+/**
+ * A file of the pack (font, image), relative to its folder: segments that start
+ * with a letter, digit or `_`, so `.` and `..` can never step out of it.
+ */
+export const PackFileSchema = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/));
+
+export const ScriptSchema =v.picklist(['latin', 'cyrillic', 'greek', 'arabic', 'hebrew', 'han', 'kana', 'hangul', 'other']);
 
 // ---------------------------------------------------------------- components
 // A component is a tree of parts: data only, no code (board V). Each style
@@ -80,7 +86,7 @@ export const PartSchema: v.GenericSchema<Part> = v.strictObject({
   states: v.exactOptional(v.partial(v.strictObject({ pressed: PartStyleSchema, dismissed: PartStyleSchema, hover: PartStyleSchema }))),
   text: v.exactOptional(v.union([v.string(), v.strictObject({ slot: SlotSchema })])),
   icon: v.exactOptional(IconSchema),
-  image: v.exactOptional(v.union([v.string(), v.strictObject({ slot: v.literal('icon') })])),
+  image: v.exactOptional(v.union([PackFileSchema, v.strictObject({ slot: v.literal('icon') })])),
   children: v.exactOptional(v.array(v.lazy(() => PartSchema))),
 }) as v.GenericSchema<Part>;
 
@@ -104,7 +110,7 @@ export const SystemPackSchema = v.strictObject({
   fonts: v.array(
     v.strictObject({
       family: v.string(),
-      file: v.string(),
+      file: PackFileSchema,
       scripts: v.array(ScriptSchema),
       /** A font without a declared licence raises a warning on import. */
       license: v.exactOptional(v.string()),
@@ -139,3 +145,14 @@ export const SystemPackSchema = v.strictObject({
   components: v.array(ComponentSchema),
 });
 export type SystemPack = v.InferOutput<typeof SystemPackSchema>;
+
+/** Files the pack points to (its fonts and the images of its components), relative to its folder. */
+export function packFiles(pack: SystemPack): string[] {
+  const out = new Set(pack.fonts.map((f) => f.file));
+  const walk = (p: Part) => {
+    if (typeof p.image === 'string') out.add(p.image);
+    p.children?.forEach(walk);
+  };
+  for (const c of pack.components) walk(c.root);
+  return [...out];
+}

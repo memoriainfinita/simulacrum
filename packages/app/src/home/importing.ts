@@ -32,6 +32,7 @@ export function describeImport(r: ImportReport): string {
       const parts = [x.copied ? t.home.importedCopy(x.name) : t.home.imported(x.name)];
       if (x.migratedFrom !== undefined) parts.push(t.proj.migrated(x.migratedFrom));
       if (x.missing.length > 0) parts.push(t.home.importMissing(x.missing));
+      if (x.unreadablePacks.length > 0) parts.push(t.home.importUnreadablePacks(x.unreadablePacks));
       return parts.join(' ');
     }
     case 'newer':

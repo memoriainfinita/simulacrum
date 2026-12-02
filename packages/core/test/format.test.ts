@@ -6,6 +6,7 @@ import { checkChain, type Migration, type MigrationChain } from '../src/format/m
 import { v1to2 } from '../src/format/v2.ts';
 import { v2to3 } from '../src/format/v3.ts';
 import { v3to4 } from '../src/format/v4.ts';
+import { v4to5 } from '../src/format/v5.ts';
 import { newLog, parseLog, serializeLog } from '../src/log/inputLog.ts';
 import { Driver, phone, structuredCloneJson } from './helpers.ts';
 
@@ -18,7 +19,7 @@ describe('loadProject', () => {
     if (r.status === 'ok') {
       expect(r.notices).toEqual([]);
       expect(r.migratedFrom).toBe(1);
-      expect(r.value.formatVersion).toBe(4);
+      expect(r.value.formatVersion).toBe(5);
       expect(r.value.scenes.every((s) => s.recordInputs)).toBe(true);
       const again = loadProject(structuredCloneJson(r.value) as unknown as Record<string, unknown>);
       expect(again.status === 'ok' && again.migratedFrom).toBeUndefined();
@@ -81,8 +82,8 @@ describe('loadProject', () => {
 });
 
 describe('migrations', () => {
-  // A synthetic chain 1 → 2 → 3 → 4 → 5 over the real steps: v2 renames `name` to
-  // `title`, v5 puts it back and rewrites the log's `pointer` inputs into `tap` gestures.
+  // A synthetic chain 1 → 2 → 3 → 4 → 5 → 6 over the real steps: v2 renames `name` to
+  // `title`, v6 puts it back and rewrites the log's `pointer` inputs into `tap` gestures.
   const m12: Migration = {
     from: 1,
     to: 2,
@@ -93,23 +94,24 @@ describe('migrations', () => {
   };
   const m23: Migration = { ...v2to3 };
   const m34: Migration = { ...v3to4 };
-  const m45: Migration = {
-    from: 4,
-    to: 5,
+  const m45: Migration = { ...v4to5 };
+  const m56: Migration = {
+    from: 5,
+    to: 6,
     project: (d) => {
       const { title, ...rest } = d;
       return { ...rest, name: title ?? '' };
     },
     logLine: (line, kind) => (kind === 'entry' && line['type'] === 'pointer' ? { ...line, gesture: 'tap' } : line),
   };
-  const chain: MigrationChain = { current: 5, migrations: [m12, m23, m34, m45] };
+  const chain: MigrationChain = { current: 6, migrations: [m12, m23, m34, m45, m56] };
 
   it('chains every step and reports where it came from', () => {
     const r = loadProject({ ...doc(), formatVersion: 1 }, chain);
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
       expect(r.migratedFrom).toBe(1);
-      expect(r.value.formatVersion).toBe(5);
+      expect(r.value.formatVersion).toBe(6);
       expect(r.value.name).toBe('Llamada de Marta');
     }
   });
@@ -120,7 +122,7 @@ describe('migrations', () => {
     const r = parseLog(serializeLog(log), chain);
     expect(r.status).toBe('ok');
     if (r.status === 'ok') {
-      expect(r.log.header.formatVersion).toBe(5);
+      expect(r.log.header.formatVersion).toBe(6);
       expect(r.log.inputs[0]).toMatchObject({ type: 'pointer', gesture: 'tap' });
     }
   });

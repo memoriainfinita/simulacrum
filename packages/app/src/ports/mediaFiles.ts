@@ -8,6 +8,7 @@
 // URLs handed out for a path stay right, and undo still finds the old file.
 // Files nothing points to any more are swept when the project opens.
 import type { Project } from '@simulacrum/core';
+import { systemFiles } from '../system/packs.ts';
 
 export interface MediaFiles {
   /** URL usable by <img>, <video> and fetch, or null if the file is missing. */
@@ -134,16 +135,19 @@ export function opfsMediaStore(projectId: string, root = 'projects'): MediaStore
 export function filesInUse(project: Project): Set<string> {
   const out = new Set(project.media.map((m) => m.file));
   for (const e of project.trash) if (e.kind === 'media') out.add((e.item as { file: string }).file);
+  // A system's own pack: its fonts and images, also while it waits in the trash.
+  for (const s of project.systems) for (const f of systemFiles(s)) out.add(f);
+  for (const e of project.trash) if (e.kind === 'system') for (const f of systemFiles(e.item as Project['systems'][number])) out.add(f);
   return out;
 }
 
 /**
- * Files under assets/ that nothing points to and that have not been written in
+ * Files under assets/ or systems/ that nothing points to and that have not been written in
  * the last day: another window may have just imported one and not saved yet.
  */
 export function orphans(files: readonly StoredFile[], project: Project, now: number, graceMs = 24 * 3600_000, alsoUsed: ReadonlySet<string> = new Set()): string[] {
   const used = filesInUse(project);
-  return files.filter((f) => f.path.startsWith('assets/') && !used.has(f.path) && !alsoUsed.has(f.path) && now - f.lastModified > graceMs).map((f) => f.path);
+  return files.filter((f) => (f.path.startsWith('assets/') || f.path.startsWith('systems/')) && !used.has(f.path) && !alsoUsed.has(f.path) && now - f.lastModified > graceMs).map((f) => f.path);
 }
 
 /** Cached thumbnails whose file is gone. */

@@ -3,12 +3,13 @@
 // backups, import and export. Each project lives in IndexedDB (its
 // project.json and its row in the list) and in OPFS under projects/<id>/
 // (media, cache and take logs).
-import { createScene, FORMAT_VERSION, loadProject, uniqueName, type Device, type Fiction, type Project } from '@simulacrum/core';
+import { createScene, FORMAT_VERSION, loadProject, loadSystemPack, uniqueName, type Device, type Fiction, type Project } from '@simulacrum/core';
 
 type SystemRef = Project['systems'][number];
 import { buildArchive, openArchive, type OpenedArchive } from './archive.ts';
 import { copyMissing, opfsMediaStore } from './mediaFiles.ts';
-import { asCopy, backupKey, backupPlan, backupRange, mediaFiles, newProjectId, recentFirst, type BackupRow, type ProjectMeta } from './projectRules.ts';
+import { asCopy, backupKey, backupPlan, backupRange, newProjectId, projectFiles, recentFirst, type BackupRow, type ProjectMeta } from './projectRules.ts';
+import { systemFiles } from '../system/packs.ts';
 import { allLogs, openDb, request, saveProjectAndMeta, writeLogFile, type StoreName } from './storage.ts';
 
 export type { ProjectMeta } from './projectRules.ts';
@@ -98,9 +99,12 @@ export async function backupFiles(id: string): Promise<Set<string>> {
   const values = await request<{ project: unknown }[]>('backups', 'readonly', (s) => s.getAll(range));
   const out = new Set<string>();
   for (const v of values) {
-    const p = v.project as { media?: { file?: unknown }[]; trash?: { kind?: string; item?: { file?: unknown } }[] };
+    const p = v.project as { media?: { file?: unknown }[]; systems?: unknown[]; trash?: { kind?: string; item?: { file?: unknown } }[] };
     for (const m of p?.media ?? []) if (typeof m.file === 'string') out.add(m.file);
     for (const e of p?.trash ?? []) if (e.kind === 'media' && typeof e.item?.file === 'string') out.add(e.item.file);
+    // A backup is not validated here: a pack that does not read leaves no files to keep.
+    const systems = [...(p?.systems ?? []), ...(p?.trash ?? []).filter((e) => e.kind === 'system').map((e) => e.item)];
+    for (const s of systems) for (const f of safeSystemFiles(s)) out.add(f);
   }
   return out;
 }
@@ -132,7 +136,7 @@ export async function duplicateProject(id: string): Promise<string> {
   if (!loaded || loaded.status !== 'ok') throw new Error('unreadable');
   const newId = newProjectId();
   const copy = asCopy(loaded.value, newId, await takenNames());
-  await copyFiles(id, newId, mediaFiles(copy));
+  await copyFiles(id, newId, projectFiles(copy));
   await saveProjectAndMeta(newId, copy, { opened: Date.now(), example: (await getMeta(id))?.example ?? false });
   return newId;
 }
@@ -146,7 +150,12 @@ export async function recoverBackup(id: string, key: string, suffix: (name: stri
   const newId = newProjectId();
   const copy = asCopy({ ...loaded.value, name: suffix(loaded.value.name) }, newId, await takenNames());
   copy.trash = loaded.value.trash;
-  await copyFiles(id, newId, [...new Set([...mediaFiles(copy), ...copy.trash.flatMap((e) => (e.kind === 'media' ? [(e.item as { file: string }).file] : []))])]);
+  await copyFiles(id, newId, [
+    ...new Set([
+      ...projectFiles(copy),
+      ...copy.trash.flatMap((e) => (e.kind === 'media' ? [(e.item as { file: string }).file] : e.kind === 'system' ? systemFiles(e.item as Project['systems'][number]) : [])),
+    ]),
+  ]);
   await saveProjectAndMeta(newId, copy, { opened: Date.now() });
   return newId;
 }
@@ -200,7 +209,7 @@ export async function exportProject(id: string): Promise<{ blob: Blob; name: str
   return { ...built, name: loaded.value.name };
 }
 
-export type Imported = Exclude<OpenedArchive, { status: 'ok' }> | { status: 'ok'; id: string; name: string; copied: boolean; migratedFrom?: number; missing: string[] };
+export type Imported = Exclude<OpenedArchive, { status: 'ok' }> | { status: 'ok'; id: string; name: string; copied: boolean; migratedFrom?: number; missing: string[]; unreadablePacks: string[] };
 
 /**
  * Takes an archive in. A project whose id is already here comes in as a copy;
@@ -220,7 +229,9 @@ export async function importArchive(blob: Blob): Promise<Imported> {
       if (!(await files.has(entry.path))) await files.write(entry.path, await entry.read());
     } catch {
       const m = project.media.find((x) => x.file === entry.path);
+      const s = project.systems.find((x) => systemFiles(x).includes(entry.path));
       if (m) missing.push(m.name);
+      else if (s && !missing.includes(s.name)) missing.push(s.name);
     }
   }
   for (const entry of opened.logs) {
@@ -231,7 +242,7 @@ export async function importArchive(blob: Blob): Promise<Imported> {
     }
   }
   await saveProjectAndMeta(id, project, { opened: Date.now() });
-  const result: Imported = { status: 'ok', id, name: project.name, copied, missing };
+  const result: Imported = { status: 'ok', id, name: project.name, copied, missing, unreadablePacks: opened.unreadablePacks };
   if (opened.migratedFrom !== undefined) result.migratedFrom = opened.migratedFrom;
   return result;
 }
@@ -273,4 +284,12 @@ export async function projectsInUse(): Promise<Set<string>> {
   if (!locks) return new Set();
   const state = await locks.query().catch(() => ({ held: [] as LockInfo[] }));
   return new Set((state.held ?? []).map((l) => l.name ?? '').filter((n) => n.startsWith('simulacrum-project-')).map((n) => n.slice('simulacrum-project-'.length)));
+}
+
+/** Files of a system entry read from a backup, if its pack validates. */
+function safeSystemFiles(entry: unknown): string[] {
+  const e = entry as { path?: unknown; pack?: unknown } | null;
+  if (typeof e?.path !== 'string' || e.pack === undefined) return [];
+  const r = loadSystemPack(e.pack);
+  return r.status === 'ok' ? systemFiles({ id: '', name: '', path: e.path, pack: r.value }) : [];
 }

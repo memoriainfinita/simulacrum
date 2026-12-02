@@ -60,7 +60,8 @@ async function prepareFiles(files: MediaStore, project: Project, exampleBase: st
     if (exampleBase) await copyMissing(files, project, exampleBase);
     if (!sweep) return;
     const kept = await backupFiles(project.id);
-    for (const path of orphans(await files.list('assets'), project, Date.now(), undefined, kept)) await files.remove(path);
+    const stored = [...(await files.list('assets')), ...(await files.list('systems'))];
+    for (const path of orphans(stored, project, Date.now(), undefined, kept)) await files.remove(path);
     for (const path of staleCache(await files.list('cache'), project, kept)) await files.remove(path);
   } catch {
     // No OPFS (private window): media show as missing; the editor still opens.

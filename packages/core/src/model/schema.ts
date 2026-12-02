@@ -2,13 +2,11 @@
 // Project data model. Types are inferred from these schemas, so the shape
 // that is validated on load is the shape the rest of the core works with.
 import * as v from 'valibot';
+import { DeviceTypeSchema, IdSchema, MicrosSchema, NonNegMicrosSchema, SwipeDirectionSchema, TransitionSchema, type Transition } from './primitives.ts';
+import { SystemPackSchema } from './system.ts';
 
-/** Integer microseconds. Every time value in the core uses this unit. */
-export const MicrosSchema = v.pipe(v.number(), v.integer());
-export const NonNegMicrosSchema = v.pipe(v.number(), v.integer(), v.minValue(0));
-export const IdSchema = v.pipe(v.string(), v.minLength(1));
+export * from './primitives.ts';
 
-export const DeviceTypeSchema = v.picklist(['phone', 'tablet', 'pc', 'monitor']);
 export const ValueSchema = v.union([v.boolean(), v.number(), v.string()]);
 
 // ---------------------------------------------------------------- text
@@ -22,7 +20,6 @@ export const TextSegmentSchema = v.union([
 
 // ---------------------------------------------------------------- logic
 
-export const SwipeDirectionSchema = v.picklist(['up', 'down', 'left', 'right']);
 
 export type Condition =
   | { type: 'compare'; variableId: string; op: 'eq' | 'ne' | 'lt' | 'le' | 'gt' | 'ge'; value: boolean | number | string }
@@ -88,12 +85,6 @@ export const EventSchema = v.variant('type', [
 ]);
 export type RuleEvent = v.InferOutput<typeof EventSchema>;
 
-export const TransitionSchema = v.variant('type', [
-  v.strictObject({ type: v.literal('none') }),
-  v.strictObject({ type: v.literal('fade'), durationUs: NonNegMicrosSchema }),
-  v.strictObject({ type: v.literal('slide'), durationUs: NonNegMicrosSchema, direction: SwipeDirectionSchema }),
-]);
-export type Transition = v.InferOutput<typeof TransitionSchema>;
 
 export type TextSegment = v.InferOutput<typeof TextSegmentSchema>;
 
@@ -331,6 +322,13 @@ export const SystemRefSchema = v.strictObject({
   name: v.string(),
   /** Folder inside systems/ of the archive. */
   path: v.string(),
+  /**
+   * The project's own pack (imported, or a copy made to edit). Without it the
+   * reference is to the built-in pack of the same folder, carried by the app.
+   * Its fonts and images are files under `path`. In the archive it goes as
+   * `<path>/pack.json`, not inside project.json.
+   */
+  pack: v.exactOptional(v.lazy(() => SystemPackSchema)),
 });
 
 // ---------------------------------------------------------------- scenes

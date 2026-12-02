@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { FORMAT_VERSION, loadProject, type Project } from '@simulacrum/core';
+import { FORMAT_VERSION, loadProject, type Project, type SystemPack } from '@simulacrum/core';
+import movilOscuro from '../src/system/movil-oscuro.json';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { buildArchive, openArchive } from '../src/ports/archive.ts';
-import { archivePath, asCopy, backupKey, backupPlan, exportName, liveTakeIds, logOfTakes, metaFromJson, missingMedia, recentFirst, type BackupRow } from '../src/ports/projectRules.ts';
+import { archivePath, asCopy, backupKey, backupPlan, exportName, liveTakeIds, logOfTakes, metaFromJson, missingMedia, packFiles, recentFirst, type BackupRow } from '../src/ports/projectRules.ts';
 import { readZip, writeZip } from '../src/ports/zip.ts';
 import { DEFAULT_SETTINGS, languageOf, normalizeSettings } from '../src/settings.ts';
 import { comboFor, comboOf, conflicts } from '../src/system/shortcuts.ts';
@@ -116,6 +117,39 @@ describe('.simulacrum', () => {
     expect((await openArchive(noProject)).status).toBe('notArchive');
     const bad = await writeZip([{ path: 'project.json', data: new Blob(['{"formatVersion": 4, "id": 3}']), compress: true }]);
     expect((await openArchive(bad)).status).toBe('invalid');
+  });
+
+  it('carries a system pack of its own as pack.json beside its files', async () => {
+    const p = project();
+    const own = { ...structuredClone(movilOscuro), id: 'sys-own', name: 'Propio', fonts: [{ family: 'Sans', file: 'fonts/sans.woff2', scripts: ['latin'], license: 'OFL-1.1' }] } as SystemPack;
+    p.systems = [...p.systems, { id: 'sys-own', name: 'Propio', path: 'systems/propio-1', pack: own }];
+    const { read, files } = filesOf(p);
+    files.set('systems/propio-1/fonts/sans.woff2', new File([new Uint8Array([1, 2, 3])], 'sans.woff2'));
+    const { blob, missing } = await buildArchive(p, { read }, []);
+    expect(missing).toEqual([]);
+    const entries = await readZip(blob);
+    expect(entries.map((e) => e.path)).toEqual(expect.arrayContaining(['systems/propio-1/pack.json', 'systems/propio-1/fonts/sans.woff2']));
+    const json = JSON.parse(await (await entries.find((e) => e.path === 'project.json')!.read()).text()) as Project;
+    expect(json.systems.every((s) => !('pack' in s))).toBe(true);
+    const opened = await openArchive(blob);
+    if (opened.status !== 'ok') throw new Error(opened.status);
+    expect(opened.project.systems.find((s) => s.id === 'sys-own')?.pack?.name).toBe('Propio');
+    expect(opened.assets.map((a) => a.path)).toContain('systems/propio-1/fonts/sans.woff2');
+    expect(opened.unreadablePacks).toEqual([]);
+    expect(packFiles(opened.project)).toEqual(['systems/propio-1/fonts/sans.woff2']);
+  });
+
+  it('leaves a pack that does not read as the built-in one, and says so', async () => {
+    const p = project();
+    const ref = p.systems[0]!;
+    const zip = await writeZip([
+      { path: 'project.json', data: new Blob([JSON.stringify(p)]), compress: true },
+      { path: `${ref.path.replace(/\/+$/, '')}/pack.json`, data: new Blob(['{"formatVersion": 1}']), compress: true },
+    ]);
+    const opened = await openArchive(zip);
+    if (opened.status !== 'ok') throw new Error(opened.status);
+    expect(opened.unreadablePacks).toEqual([ref.name]);
+    expect(opened.project.systems[0]?.pack).toBeUndefined();
   });
 
   it('goes out as ZIP64 when it must', async () => {

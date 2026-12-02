@@ -3,6 +3,7 @@
 // be tested: what a row of the list holds, copies, backups and which files of
 // an archive are taken in.
 import { uniqueName, type Project } from '@simulacrum/core';
+import { systemFiles, systemFolder } from '../system/packs.ts';
 
 /** A row of the list of projects (Inicio): enough to draw its card without opening it. */
 export interface ProjectMeta {
@@ -56,6 +57,15 @@ export function asCopy(project: Project, id: string, takenNames: Iterable<string
 
 /** Files of the project's media, without the trash's: what a copy or an export carries. */
 export const mediaFiles = (project: Project): string[] => [...new Set(project.media.map((m) => m.file))];
+
+/** Files of the project's own system packs (their fonts and images under systems/), without the trash's. */
+export const packFiles = (project: Pick<Project, 'systems'>): string[] => [...new Set(project.systems.flatMap(systemFiles))];
+
+/** Everything a copy or an export carries besides project.json and the logs. */
+export const projectFiles = (project: Project): string[] => [...new Set([...mediaFiles(project), ...packFiles(project)])];
+
+/** Where a system's own pack goes in the archive. */
+export const packJsonPath = (ref: Pick<Project['systems'][number], 'path'>) => `${systemFolder(ref)}/pack.json`;
 
 /** Take ids still in a scene: their logs go with an export; those of takes in the trash do not. */
 export function liveTakeIds(project: Project): Set<string> {

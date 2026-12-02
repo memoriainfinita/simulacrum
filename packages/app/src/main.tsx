@@ -10,7 +10,7 @@
 // &mute (no sound at all: tests, rehearsing on a shared machine)
 // &closewatcher (trial: Back through Chrome's CloseWatcher).
 import { render } from 'preact';
-import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
+import { loadProject, type Project } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { ActorHost } from './actor/host.ts';
 import { ActorApp } from './actor/ActorApp.tsx';
@@ -18,7 +18,7 @@ import { browserClock } from './ports/clock.ts';
 import { httpMediaFiles } from './ports/mediaFiles.ts';
 import { browserStorage } from './ports/storage.ts';
 import { broadcastTransport } from './ports/transport.ts';
-import { builtinPack } from './system/packs.ts';
+import { packOf } from './system/packs.ts';
 import { t } from './i18n.ts';
 import { DeviceServices } from './actor/deviceServices.ts';
 import { startServiceWorker } from './sw/register.ts';
@@ -28,12 +28,6 @@ import { applySettings, settings } from './settings.ts';
 const root = document.getElementById('app')!;
 // A new version waits here until it is accepted (by the actor, with the scene clock stopped).
 void startServiceWorker((apply) => (update.value = apply)).catch(() => {});
-
-function packFor(project: Project, systemId: string): SystemPack | null {
-  const ref = project.systems.find((s) => s.id === systemId);
-  const r = ref ? builtinPack(ref.path) : null;
-  return r?.status === 'ok' ? r.value : null;
-}
 
 async function main() {
   const loaded = loadProject(example);
@@ -58,7 +52,7 @@ async function main() {
           const handoff = take();
           if (!handoff) return;
           render(null, root);
-          await startEditor(root, { example: project, projectId: handoff.projectId, sceneId: null, exampleBase, packFor, handoff });
+          await startEditor(root, { example: project, projectId: handoff.projectId, sceneId: null, exampleBase, packFor: packOf, handoff });
         },
       });
     } else if (q.has('play')) {
@@ -66,10 +60,10 @@ async function main() {
       await startPlay(root);
     } else if (q.has('editor')) {
       const { startEditor } = await import('./editor/start.tsx');
-      await startEditor(root, { example: project, projectId: q.get('project'), sceneId: q.get('scene'), exampleBase, packFor });
+      await startEditor(root, { example: project, projectId: q.get('project'), sceneId: q.get('scene'), exampleBase, packFor: packOf });
     } else {
       const { startHome } = await import('./home/start.tsx');
-      await startHome(root, { example: project, exampleBase, packFor });
+      await startHome(root, { example: project, exampleBase, packFor: packOf });
     }
     return;
   }
@@ -101,7 +95,7 @@ async function main() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     render(<Exited />, root);
   };
-  render(<ActorApp host={host} pack={packFor(project, device.profile.systemId)} files={files} onExit={() => void exit()} update={update} closeWatcher={q.has('closewatcher')} />, root);
+  render(<ActorApp host={host} pack={packOf(project, device.profile.systemId)} files={files} onExit={() => void exit()} update={update} closeWatcher={q.has('closewatcher')} />, root);
 }
 
 /** After leaving: the take is over, so a waiting version can be taken in on the way back. */

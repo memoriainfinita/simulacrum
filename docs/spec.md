@@ -57,13 +57,16 @@ Resultados de pruebas (Xiaomi, Chrome 156):
 - [dicho] Si el central cae, un operador pulsa "Tomar el control" y pasa a ser el central, también para editar; el antiguo, al volver, entra como operador y recibe la versión del nuevo; no se fusionan cambios, y si tenía cambios sin enviar se guardan como copia (2026-11-08)
 - [dicho] Los operadores se conectan entre sí, con orden fijo de sucesión: el primero emparejado (2026-11-08)
 - [dicho] Solo el siguiente en el orden de sucesión ve "Tomar el control"; los demás ven "Esperando a que [operador] tome el control", y si el siguiente también falta el aviso pasa al que viene después; el aviso de central caído dice que los mensajes entre dispositivos no llegan hasta que alguien tome el control; el antiguo central vuelve con el QR de "Reemparejar" del nuevo (2026-11-25)
+- [dicho] Toma de control (2026-12-02): el nuevo central abre la escena activa donde iba (toma, intento y reloj) con la disposición Operador, sin guardarla como la del usuario, y no registra el intento en curso; si no puede abrir el editor, sigue como operador y lo avisa; la copia "Tenías cambios sin enviar" solo se hace si lo guardado en ese navegador difiere de la versión de la red; el aviso "X es ahora el central" se queda hasta cerrarlo
 
 ## Comunicación y reloj
 
 - [dicho] WebRTC con señalización manual (confirmado 2026-11-04)
-- [dicho] Siempre hay un dispositivo central; no hay ajuste "central o en estrella". Cada dispositivo se empareja una vez con el central por QR; el central hace de intermediario de señalización para que cada operador abra su propia conexión directa con cada actor, sin otro QR, y así la toma de control no obliga a emparejar de nuevo (2026-11-08; señalización por intermediario sin probar)
-- [dicho] Sin servidor no hay reconexión automática tras un reinicio o una recarga: el dispositivo conserva su identidad y vuelve con un QR de "Reemparejar", sin repetir la preparación; un corte breve de wifi quizá se recupere solo, sin probar (2026-11-08)
-- [dicho] El central necesita cámara para leer la respuesta y se avisa si no la tiene; las ventanas del mismo navegador se conectan solas, sin QR (2026-11-08; sin probar)
+- [dicho] Siempre hay un dispositivo central; no hay ajuste "central o en estrella". Cada dispositivo se empareja una vez con el central por QR; el central hace de intermediario de señalización para que cada operador abra su propia conexión directa con cada actor, sin otro QR, y así la toma de control no obliga a emparejar de nuevo (2026-11-08; probado el 2026-12-02 en el PC y con el Xiaomi por wifi)
+- [dicho] Código de emparejamiento: la descripción de la conexión entera, comprimida y en base64url; el QR lo genera y lo lee la librería `qr`, porque `BarcodeDetector` no existe en Chrome de Windows ni en Firefox (2026-12-02)
+- [dicho] Un enlace sin oír al otro extremo en 10 s se da por perdido; con "Recuperar conexión si es posible" (activo por defecto), en 30 s (2026-12-02)
+- [dicho] Sin servidor no hay reconexión automática tras un reinicio o una recarga: el dispositivo conserva su identidad y vuelve con un QR de "Reemparejar", sin repetir la preparación; un corte breve de wifi quizá se recupere solo, sin probar (2026-11-08). En el actor, "Reemparejar" está en el menú oculto, también en la pantalla de reposo, y abre el lector de la app (cámara o pegar) (2026-12-02)
+- [dicho] El central necesita cámara para leer la respuesta y se avisa si no la tiene, solo cuando falla al pedirla (2026-12-02); las ventanas del mismo navegador se conectan solas, sin QR (2026-11-08; sin probar)
 - [dicho] Se compara la versión de la app al emparejar y se avisa si difiere; la app solo se actualiza al pulsar "Buscar actualización" (2026-11-08)
 - [dicho] Versiones distintas con el mismo `formatVersion`: solo aviso, se puede seguir. Un dispositivo que no entiende el `formatVersion` del proyecto no recibe nada: aviso "Actualiza simulacrum en [dispositivo]" y botón "Actualizar" en ese dispositivo, que recarga con la versión nueva del service worker (2026-11-25)
 
@@ -79,6 +82,8 @@ Resultados de pruebas:
 | Disparo programado sincronizado | sd 0,27 ms, máximo 1,47 ms, solo en el temporizador de JavaScript |
 | Permiso de red local, Chrome 156 de escritorio | No afecta a WebRTC; bloquea `fetch` a LAN y localhost sin permiso |
 | Permiso de red local, Chrome 156 de Android, origen público | WebRTC al PC se abre sin permiso en 44 ms, UDP directo, RTT mediana 5,4 ms; `fetch` a LAN y localhost muestra el aviso con Block y Allow y queda pendiente |
+| App, PC a Xiaomi por wifi (2026-12-02) | Enlace abierto en 267-355 ms; reloj de escena a 1-3 ms del central; enlaces directos de dos operadores en unos 70 ms |
+| Toma de control con el Xiaomi (2026-12-02) | Aviso a los 17 s de irse el central; el móvil sigue al nuevo con 3-8 ms de desfase |
 
 - El disparo supone ruta simétrica y no incluye el barrido de pantalla (hasta 16,7 ms por dispositivo)
 - Chrome anuncia WebRTC y WebSocket para el permiso de red local
@@ -128,6 +133,8 @@ Proyecto y escenas (2026-11-08):
 - Al crear una escena, cada dispositivo elige su flujo en un desplegable: "Mapa vacío" o copiar de cualquier escena en la que participe; se pueden copiar también las variables y los mensajes de otra escena (2026-11-25)
 - El menú de escenas tiene "Eliminar escena…": la escena va a la papelera del proyecto (2026-11-25)
 - El menú de escenas muestra a cuántos dispositivos ha llegado cada una ("enviada a 2 de 3"); "Activar" avisa de los que no la tienen y ofrece "Enviar ahora" o "Activar igualmente" (2026-11-25)
+- [dicho] Activar una escena la abre también en el editor. Abrir otra escena, crear una nueva o duplicar con aparatos en simulación en la escena activa pide confirmación: "Hay n aparatos en simulación: volverán a 00:00", con "Abrir igualmente" o Cancelar; enviar a la papelera la escena activa lo dice en su confirmación (2026-12-02)
+- [dicho] La escena activa y la asignación de cada aparato viven en la memoria del central: al recargar el editor no hay escena activa hasta activarla, y cambiar de proyecto borra las asignaciones (2026-12-02)
 - Cada dispositivo tiene un perfil (resolución, tipo, paquete de sistema) y, en cada escena, su propio mapa de flujo
 - Cada dispositivo tiene una pantalla de reposo para cuando no participa en la escena activa: negro (por defecto) o la pantalla de bloqueo del paquete (2026-11-25)
 - La interacción entre dispositivos va solo por variables y mensajes, sin enlaces directos entre mapas
@@ -150,7 +157,7 @@ Pantallas y reglas (2026-11-08):
 - La rama alternativa de un condicional se rotula "si no", en el mapa y en el panel (2026-11-25)
 - Elegir el destino en "Ir a pantalla" del inspector crea la flecha en el mapa: se puede conectar sin gestos, con lector de pantalla o acceso por conmutador (2026-11-25)
 - Variables con la red cortada: cada escritura lleva el instante del reloj y, al reconectar, gana la última
-- Mensajes: de dispositivo a dispositivo; entre actores pasan por el central; se descartan si llevan más de 2 s de retraso (ajustable), con aviso al operador
+- Mensajes: de dispositivo a dispositivo; entre actores pasan por el central; se descartan si llevan más de 2 s de retraso (ajustable a 1, 2 o 5 s, 2026-12-02), con aviso al operador; "Enviar ahora" lo reenvía como escritura del operador, con el reloj de ese momento (2026-12-02)
 - Orden remota: disparo con nombre desde el operador
 - Bajo un popup, los tiempos de la pantalla siguen corriendo, los toques se bloquean y "pantalla mostrada" no se repite al cerrar
 - Bloqueo es una pantalla, construida con el componente "Pantalla de bloqueo"
@@ -223,7 +230,7 @@ Prueba de dockview-core 8.6.1 (MIT, sin dependencias), fijada en 8.6.1; la 8.8.3
 Pantalla del actor:
 
 - Pantalla completa de PWA con Wake Lock, solo el SO emulado, sin controles propios visibles; el Wake Lock también se pide en el central y en los operadores (2026-11-08)
-- Gesto oculto: pulsación larga de 2 s en una esquina configurable; abre un menú con "Reiniciar toma" y "Salir"; ambas cosas están también en el operador (2026-11-08). En PC, combinación de teclas mantenida, configurable; por defecto Ctrl+Alt+Mayús durante 2 s (2026-11-25)
+- Gesto oculto: pulsación larga de 2 s en una esquina configurable; abre un menú con "Reiniciar toma" y "Salir"; ambas cosas están también en el operador (2026-11-08). En PC, combinación de teclas mantenida, configurable; por defecto Ctrl+Alt+Mayús durante 2 s (2026-11-25). En la pantalla de reposo el mismo gesto abre el menú sin "Reiniciar toma": "Reemparejar", si falta el central, y "Salir" (2026-12-02)
 - Sin botón de reinicio en la pantalla del actor: el reinicio de toma va en el operador y en el gesto oculto
 - Un toque o clic en una zona sin definir da una respuesta mínima configurable: ninguna, destello discreto o vibración; en PC y monitor no se ofrece la vibración (2026-11-25)
 - Teclado emulado con `inputmode="none"` en el campo, solo en móvil y tableta: cualquier tecla escribe el texto del guion
@@ -245,11 +252,15 @@ Operador:
 - Selector de escena activa (2026-11-08)
 - Reloj de escena (iniciar, parar, reiniciar) y variables compartidas
 - Batería real de cada dispositivo (2026-11-08; depende de la API de batería de Chrome, sin comprobar; que Firefox no la tenga es conocimiento previo, sin comprobar). Sin la API, el operador ve "no disponible" (distinto de "—" con corriente) y Preparar pide comprobarla a mano (2026-11-25)
-- Supervisar replicando el estado (pantalla y variables) y dibujando el mismo runtime, no con vídeo; sin probar
+- Supervisar replicando el estado (pantalla y variables) y dibujando el mismo runtime, no con vídeo; probado el 2026-12-02
+- [dicho] Un solo reloj: con aparatos reales conectados, Iniciar, Parar y Reiniciar mandan en todos; la vista previa de un aparato conectado es su réplica y la de uno no conectado sigue simulando (2026-12-02)
+- [dicho] Una variable del operador va a todos los dispositivos de la escena; Disparar, solo al elegido; "Entrar" desde el panel solo con el aparato en Listo, y entra en su ventana tal como esté, porque la pantalla completa pide un toque en el aparato; "Reproducir la toma" se desactiva con aparatos reales en simulación (2026-12-02)
+- [dicho] Entrar a mitad de escena o saltar: cada aparato llega por sus propias señales de tiempo y no recibe lo que otros habrían mandado antes de ese instante (2026-12-02)
 
 Emparejamiento:
 
-- Oferta del dispositivo central en QR y código copiable; el dispositivo que se une muestra su respuesta, que el central lee con cámara o recibe pegada; la cámara real sin probar
+- Oferta del dispositivo central en QR y código copiable; el dispositivo que se une muestra su respuesta, que el central lee con cámara o recibe pegada; cámara real probada el 2026-12-02 con el Xiaomi: la cámara del sistema abre el enlace en Chrome y el lector de la app lee el QR de la pantalla del PC
+- "Emparejar dispositivos…" está en el menú Proyecto (2026-12-02)
 - Si el código se lee y los dispositivos no llegan a verse (wifi con clientes aislados), se avisa al emparejar (2026-11-08; sin probar)
 - Lienzo de diseño: tableros D, E y F, aprobados por mykl el 2026-11-04
 
@@ -315,7 +326,8 @@ Proyecto y envío:
 - Registro de entradas y perfiles de calibración se guardan dentro del proyecto; el registro, como texto legible en git (AE, AK)
 - El registro guarda todo lo que llega de fuera: toques, teclas, órdenes, mensajes y variables remotas; cada dispositivo lo envía al central al acabar la toma o al reconectar (2026-11-08)
 - Un registro por intento de toma: grabar otra vez la misma toma abre uno nuevo y conserva los anteriores, numerados (2026-11-25)
-- Opción "Enviar solo lo que cambió"
+- El registro de un aparato real se guarda como "Dispositivo" solo si es del intento que se está registrando y lo jugó entero desde 00:00 sin salir; si no, se descarta (2026-12-02)
+- Opción "Enviar solo lo que cambió": viajan solo los medios que le faltan al dispositivo, por su hash; desmarcada, se envía todo (2026-12-02)
 - Cada dispositivo muestra qué escenas tiene y su estado: al día, desactualizado, versión incompatible (con "Actualizar") o sin conexión (2026-11-25)
 - Caudal del canal con vídeos grandes: sin probar
 
@@ -356,7 +368,7 @@ Operación y estados:
 
 - Menú de paneles y layouts: paneles (Escenario, Mapa, Pantalla, Inspector, Línea de tiempo, Sistema, Operador, Tomas, Medios, Variables; Sistema y Tomas añadidos el 2026-11-08), previews por dispositivo y disposiciones guardadas (Escena, Edición, Operador), con guardar la actual y restablecer
 - Operador en móvil y tableta: mismas funciones que en escritorio, con los dispositivos como fichas, controles grandes y el reloj fijo abajo
-- Avisos y estados: dispositivo desconectado, enviado, central que no responde (esperar o tomar el control; mecanismo decidido el 2026-11-08, sin probar), versión desactualizada (enviar cambios), medio que no carga (reintentar o quitar) y escena sin dispositivos
+- Avisos y estados: dispositivo desconectado, enviado, central que no responde (esperar o tomar el control; mecanismo decidido el 2026-11-08, probado el 2026-12-02), versión desactualizada (enviar cambios), medio que no carga (reintentar o quitar) y escena sin dispositivos
 - Avisos de red y versión (AW, 2026-11-25): "Esperando a que [operador] tome el control" junto a "Toma de control hecha"; versión incompatible con "Actualizar"; en PC, el aviso de pantalla del operador pide desactivar el apagado de pantalla y el salvapantallas en Windows
 
 Exportación:
@@ -576,7 +588,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 ## Pendientes
 
 - [PENDIENTE: permiso de red local en versiones de Chrome posteriores a la 156 y con WebSocket; no se probó Allow en Android]
-- [PENDIENTE: QR con cámara real; Firefox Android]
+- [PENDIENTE: QR con cámara real en Firefox Android]
 - [PENDIENTE: latencia real de audio con sonido]
 - [PENDIENTE: salida accidental con gestos laterales en Chrome; recuperación del Wake Lock tras ocultar la página]
 - [PENDIENTE: Firefox Android: instalar como PWA, gesto oculto con el dedo de verdad, entrada a pantalla completa sin toque previo]
@@ -587,14 +599,12 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 
 Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaron decididos (`captura-2026-11-08.md`). Sigue abierto:
 
-- [PENDIENTE: probar la señalización a través del central (operador con actor sin QR) y la toma de control]
-- [PENDIENTE: probar "Reemparejar", si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador]
+- [PENDIENTE: probar si un corte breve de wifi se recupera solo y la conexión sin QR entre ventanas del mismo navegador]
 - [PENDIENTE: probar la exportación de una toma larga; extrapolado de la prueba de 2 s, 2 min en ProRes serían unos 23 min y unos 750 MB; si falla, ProRes queda limitado por duración]
 - [PENDIENTE: probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis]
 - [PENDIENTE: probar el bloqueo de orientación y las zonas seguras en Chrome y Firefox de Android]
 - [PENDIENTE: probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas]
 - [PENDIENTE: probar el Wake Lock en central y operadores]
-- [PENDIENTE: comprobar la API de batería en Chrome de Android]
 
 Revisión del 2026-11-25 (`captura-2026-11-25.md`). Sigue abierto:
 
@@ -602,3 +612,5 @@ Revisión del 2026-11-25 (`captura-2026-11-25.md`). Sigue abierto:
 - [PENDIENTE: escritura guionizada con un IME activo (japonés, chino) ignorando la composición]
 - [PENDIENTE: conectar pantallas con dos toques (manejador y destino) en el editor táctil, junto a la prueba de React Flow]
 - [PENDIENTE: comprobar que Firefox no tiene la API de batería]
+
+Bloque 12, red y operador (`captura-2026-12-02.md`, decisiones aceptadas por mykl el 2026-12-02): probados en el PC y con el Xiaomi la señalización por el central, la toma de control, "Reemparejar", el QR con cámara real en Chrome de Android y la API de batería en Chrome de Android.

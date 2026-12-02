@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 12 cerrado; mykl aceptó sus decisiones el 2026-12-02 con dos cambios, ya hechos. Lo siguiente del plan es el bloque 13, Paquetes de sistema, cuando mykl lo diga.
+Siguiente paso: bloque 12 cerrado; mykl aceptó sus decisiones el 2026-12-02 con dos cambios, ya hechos, y la captura está pasada a `docs/spec.md`. Lo siguiente del plan es el bloque 13, Paquetes de sistema, cuando mykl lo diga.
 
 ## Project
 

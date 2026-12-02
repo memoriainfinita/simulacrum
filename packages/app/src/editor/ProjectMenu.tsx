@@ -15,13 +15,14 @@ import { SettingsView } from '../settings/SettingsView.tsx';
 import type { EditorContext } from './panels.tsx';
 import { Modal, usePopover } from './popover.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
+import { PairDialog } from './PairDialog.tsx';
 
 /** A line about the last thing done from the menu (an export, an import). */
 const message = signal<{ lines: string[]; failed: boolean } | null>(null);
 
 const editorUrl = (id: string) => `?editor&project=${encodeURIComponent(id)}`;
 
-type Dialog = 'new' | 'trash' | 'settings' | null;
+type Dialog = 'new' | 'trash' | 'settings' | 'pair' | null;
 
 export interface ProjectActions {
   run(id: ProjectItemId): Promise<void>;
@@ -29,7 +30,7 @@ export interface ProjectActions {
   close(): void;
 }
 
-export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'trash' | 'settings';
+export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'pair' | 'trash' | 'settings';
 
 /** The menu's items in order; some need the project kept in this browser. */
 export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boolean }[] = [
@@ -39,6 +40,7 @@ export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boo
   { id: 'duplicate', stored: true },
   { id: 'export', stored: true },
   { id: 'import', stored: true },
+  { id: 'pair' },
   { id: 'trash' },
   { id: 'settings' },
 ];
@@ -69,6 +71,7 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
           case 'new':
           case 'trash':
           case 'settings':
+          case 'pair':
             return setDialog(item);
           case 'open':
             return await open();
@@ -103,6 +106,7 @@ function Dialogs({ ctx, actions, onClosed }: { ctx: EditorContext; actions: Proj
   };
   if (actions.dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then(() => location.assign(editorUrl(id)))} />;
   if (actions.dialog === 'trash') return <TrashDialog ctx={ctx} onClose={close} />;
+  if (actions.dialog === 'pair') return <PairDialog onClose={close} />;
   if (actions.dialog === 'settings')
     return (
       <Modal label={t.settings.heading} onClose={close} wide>
@@ -187,7 +191,7 @@ export function ProjectMoreItems({ ctx, onPicked }: { ctx: EditorContext; onPick
           class={`sim-menu-item${item.id === 'trash' ? ' sim-more-trash' : ''}`}
           disabled={item.stored === true && !ctx.session.stored}
           onClick={() => {
-            if (item.id !== 'trash' && item.id !== 'settings' && item.id !== 'new') onPicked();
+            if (item.id !== 'trash' && item.id !== 'settings' && item.id !== 'new' && item.id !== 'pair') onPicked();
             void actions.run(item.id);
           }}
         >

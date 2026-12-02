@@ -16,6 +16,7 @@ import { SettingsView } from '../settings/SettingsView.tsx';
 import { pendingUpdate } from '../sw/pending.ts';
 import { describeImport, exportToFile, importFiles } from './importing.ts';
 import { NewProjectDialog } from './NewProjectDialog.tsx';
+import { OfferField } from '../join/JoinPage.tsx';
 
 export interface HomeOptions {
   example: Project;
@@ -139,6 +140,7 @@ export function Home({ options }: { options: HomeOptions }) {
                 </ul>
               )}
             </section>
+            <JoinCard phone={phone} />
             <section aria-labelledby="sim-examples">
               <h2 id="sim-examples">{t.home.examples}</h2>
               <ul class="sim-cards">
@@ -160,6 +162,26 @@ export function Home({ options }: { options: HomeOptions }) {
       )}
       {creating && <NewProjectDialog onClose={() => setCreating(false)} onCreated={(id) => location.assign(editorUrl(id))} />}
     </div>
+  );
+}
+
+/** "Unirse a una escena" (boards O and M6): on a phone the two ways in; elsewhere also the code, read or pasted. */
+function JoinCard({ phone }: { phone: boolean }) {
+  const [code, setCode] = useState<string | null>(null);
+  const go = (role: 'actor' | 'operator') => location.assign(`?join&as=${role}${code ? '#' + code : ''}`);
+  return (
+    <section class="sim-join-card" aria-labelledby="sim-join-title">
+      <h2 id="sim-join-title">{t.net.joinTitle}</h2>
+      {!phone && <OfferField onOffer={(_, text) => setCode(text.slice(text.lastIndexOf('#') + 1).replace(/\s+/g, ''))} />}
+      <div class="sim-row">
+        <button type="button" class="sim-button sim-primary" onClick={() => go('actor')}>
+          {t.net.asActor}
+        </button>
+        <button type="button" class="sim-button" onClick={() => go('operator')}>
+          {t.net.asOperator}
+        </button>
+      </div>
+    </section>
   );
 }
 

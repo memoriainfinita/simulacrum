@@ -27,6 +27,8 @@ export interface Settings {
   /** What a preview does while nobody sees it. */
   hiddenPreviews: 'paused' | 'active';
   previewFps: 30 | 60;
+  /** How the other devices see this one; empty: a name from the browser and the system. */
+  deviceName: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcuts: {},
   hiddenPreviews: 'paused',
   previewFps: 30,
+  deviceName: '',
 };
 
 const pick = <T,>(x: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(x as T) ? (x as T) : fallback);
@@ -64,6 +67,7 @@ export function normalizeSettings(x: unknown): Settings {
     shortcuts,
     hiddenPreviews: pick(o.hiddenPreviews, ['paused', 'active'] as const, d.hiddenPreviews),
     previewFps: pick(o.previewFps, [30, 60] as const, d.previewFps),
+    deviceName: typeof o.deviceName === 'string' ? o.deviceName.trim().slice(0, 80) : d.deviceName,
   };
 }
 

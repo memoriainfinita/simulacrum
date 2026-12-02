@@ -13,6 +13,8 @@ export const WireSchema = v.variant('type', [
   v.strictObject({
     type: v.literal('hello'),
     instanceId: IdSchema,
+    /** The name the user gave this device (Settings), shown in the other devices' lists. */
+    name: v.pipe(v.string(), v.maxLength(80)),
     appVersion: v.string(),
     formatVersion: int,
     role: v.picklist(['central', 'operator', 'actor']),

@@ -352,3 +352,181 @@
   font-size: calc(13px * var(--sim-text-scale, 1));
   font-weight: 600;
 }
+
+/* Pairing (board F) and joining a scene (boards O and M6). */
+.sim-qr {
+  /* Black on white in every theme: cameras read dark modules on a light ground. */
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px;
+  width: min(240px, 100%);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  line-height: 0;
+}
+.sim-qr svg {
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+}
+.sim-qr-scanner video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 8px;
+  background: #000;
+  object-fit: cover;
+}
+.sim-pair-code {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--sim-line);
+  background: var(--sim-bg);
+  color: var(--sim-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(12px * var(--sim-text-scale, 1));
+}
+.sim-pair-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 24px;
+}
+.sim-pair-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.sim-pair-offer h3 {
+  align-self: flex-start;
+}
+.sim-pair-offer .sim-button {
+  align-self: flex-end;
+}
+.sim-pair-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .sim-pair-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sim-peers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-peer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sim-raised);
+  border: 1px solid var(--sim-line);
+}
+.sim-peer-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sim-peer-name small {
+  color: var(--sim-muted);
+}
+.sim-peer-name .sim-peer-warning {
+  color: var(--sim-caution-text);
+}
+.sim-peer-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sim-accent);
+}
+.sim-peer[data-state='open'] .sim-peer-dot,
+.sim-peer-dot[data-state='open'] {
+  background: var(--sim-ok);
+}
+.sim-peer[data-state='closed'] .sim-peer-dot {
+  background: var(--sim-faint);
+}
+.sim-offer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sim-join-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+}
+.sim-home[data-phone] .sim-join-card {
+  max-width: none;
+}
+.sim-join-card .sim-row .sim-button {
+  flex: 1;
+}
+.sim-join {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px 32px;
+  background: var(--sim-bg);
+  color: var(--sim-text);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.sim-join[data-phone] {
+  padding: 16px;
+}
+.sim-join-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sim-join-head h1 {
+  margin: 0;
+  font-size: calc(20px * var(--sim-text-scale, 1));
+  font-weight: 600;
+}
+.sim-join-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 420px;
+}
+.sim-join-answer {
+  align-items: center;
+}
+.sim-join-answer .sim-row {
+  width: 100%;
+}
+.sim-join-roles .sim-button,
+.sim-join-answer .sim-row .sim-button {
+  flex: 1;
+  min-height: 44px;
+}
+.sim-join-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}

@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: diseñar el bloque 12 de `docs/plan.md` (Red y operador).
+Siguiente paso: bloque 12, parte 2 (asignar, Preparar y ajustes W), según `docs/captura-2026-12-02.md`.
 
 ## Project
 
@@ -115,6 +115,11 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Probado en el Xiaomi el 2026-12-02 con `e2e/editor.phone.mjs` ampliado, que pasa entera: Inicio en una columna con la miniatura dibujada, el menú de la tarjeta con el dedo, la barra de abajo con Inicio y Ajustes, y Ajustes como lista y una página por categoría con vuelta atrás. Después se borraron del Chrome del móvil las bases, OPFS y las pestañas de prueba
   - Inestable: `editor.e2e` en Chrome, un clic sin respuesta en 30 s en la pasada entera (no se repitió en seis pasadas sueltas)
   - Lienzo actualizado: O, L, W, U y M6 (versión 118); las versiones anteriores, en Archivo
+- Red y operador (bloque 12, diseño aprobado por mykl el 2026-12-02 con un solo reloj; todo en `docs/captura-2026-12-02.md`). Parte 1 de 5 hecha:
+  - `net/`: código de emparejamiento (el SDP entero con deflate-raw en base64url, prefijo `1o` o `1a`, unos 570 caracteres), WebRTC sin servidores ICE ni trickle, dos canales negociados (control y archivos). `PeerSession`: hola con nombre, rol y versiones (compatibilidad del núcleo), ping-pong para el desfase y latido desde un Worker para que una página oculta no se dé por perdida; 10 s sin oír nada cierra el enlace (Firefox tarda 30 s o más en notarlo solo)
+  - Emparejar (tablero F): "Emparejar dispositivos…" en el menú Proyecto, con el QR de la oferta, el código, el campo de la respuesta y la lista de dispositivos. `?join` para unirse como actor u operador; el QR se lee con un lector propio sobre la cámara (`qr` 0.7.2 de paulmillr), porque Chrome de Windows y Firefox no tienen `BarcodeDetector`. Tarjeta para unirse en Inicio. Nombre del dispositivo en los ajustes (`deviceName`, aún sin pantalla)
+  - Pruebas: Vitest 107 en la app y 192 en el núcleo; `e2e/pair.e2e.mjs` (Chrome y Firefox, también cruzados, códigos erróneos, y el QR leído con una cámara falsa en Chrome), dentro de `pnpm --dir packages/app e2e`. Con el Xiaomi, `e2e/pair.phone.mjs` (páginas por el cable, enlace por la wifi): abierto en 238 ms, 12 ms de ida y vuelta, el móvil ve irse al central en 11 s, sin errores
+  - Para presentar al final del bloque: el elemento del menú Proyecto (el tablero L no lo tiene) y los 10 s de silencio
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
 - Spec: `docs/spec.md`, revisado y dado por bueno por mykl el 2026-11-05. Fuentes: `captura-2026-11-04-b.md`, `captura-2026-11-04-c.md`, `captura-2026-11-05.md` (reconstruida el 2026-11-08 desde state.md), `captura-2026-11-08.md` `captura-2026-11-25.md` (llevada al spec el 2026-11-25) y `captura-2026-11-26.md` (llevada al spec el 2026-11-26); `captura-2026-11-04.md` se conserva
@@ -155,7 +160,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Lienzo: actualizar el operador E y R (aviso de duración pasada) antes de construir esas pantallas (decidido el 2026-11-26; AE quedó al día en el bloque 10)
 - [ ] Limpiar en el Chrome del móvil lo que dejaron las pruebas del 2026-11-04 (service worker de `localhost:5180/pwa/` y pestañas de prueba, 22 en total entonces; el 2026-11-26 quedó al menos una pestaña más de `localhost:5181`); comprobar antes qué sigue ahí
 - [ ] Repetir la prueba de A en Chrome 157 estable (sin bandera) cuando salga
-- [ ] Probar el emparejamiento con QR de verdad (cámara) y con Firefox de Android; hasta ahora la señalización fue por buzón del servidor
+- [ ] Probar el emparejamiento con QR de verdad (cámara del móvil) y con Firefox de Android; el 2026-12-02 el Xiaomi se emparejó por la wifi con el código pasado por adb
 - [ ] Repetir la prueba del permiso de red local (`tests/lna.mjs` en el PC, `tests/lna-phone.mjs` en el móvil) cada vez que salga una versión nueva de Chrome: WebRTC y WebSocket están anunciados para el permiso y hoy WebRTC no lo pide; probar también WebSocket
 - [ ] Medir la latencia real de salida de audio del Xiaomi (bucle con micrófono) y con altavoz externo
 - [ ] Probar cómo ocultar las barras que aparecen tras un gesto de borde y qué hace volver con navegación por gestos; decidir cómo se evita la salida accidental del actor (la trampa de historial no basta)

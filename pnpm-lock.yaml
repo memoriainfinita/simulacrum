@@ -25,6 +25,9 @@ importers:
       preact:
         specifier: 11.1.1
         version: 11.1.1
+      qr:
+        specifier: 0.7.2
+        version: 0.7.2
     devDependencies:
       '@types/node':
         specifier: 24.9.1
@@ -570,6 +573,10 @@ packages:
     peerDependenciesMeta:
       preact-render-to-string:
         optional: true
+
+  qr@0.7.2:
+    resolution: {integrity: sha512-yovYRuacJBJkG9fWSwcB2bKZhr58c04DpOXguDU+rAAoJZdi6/J3DtlomkKqdd1MutIptIK+kigWmT7LKz8y7A==}
+    engines: {node: '>= 20.19.0'}
 
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
@@ -1147,6 +1154,8 @@ snapshots:
       source-map-js: 1.2.4
 
   preact@11.1.1: {}
+
+  qr@0.7.2: {}
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:

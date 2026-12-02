@@ -21,6 +21,7 @@
   --sim-danger-line: #7a2a31;
   --sim-amber: #e8a84a;
   --sim-blue: #6c9be0;
+  --sim-ok: #4fb36f;
   --sim-line-soft: #232830;
   --sim-selected: #202530;
   --sim-grid: #252a33;
@@ -64,6 +65,7 @@
   --sim-danger-line: #e3a1a6;
   --sim-amber: #9a5f08;
   --sim-blue: #3d6fc0;
+  --sim-ok: #2e8a4c;
   --sim-line-soft: #dde2ee;
   --sim-selected: #e3e7f1;
   --sim-grid: #c9d0df;
@@ -106,6 +108,7 @@
     --sim-danger-line: #e3a1a6;
     --sim-amber: #9a5f08;
     --sim-blue: #3d6fc0;
+    --sim-ok: #2e8a4c;
     --sim-line-soft: #dde2ee;
     --sim-selected: #e3e7f1;
     --sim-grid: #c9d0df;

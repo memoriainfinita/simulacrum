@@ -2,7 +2,7 @@
 // Entry point. Without a query, Inicio (board O): the projects kept in this
 // browser; the installed app opens there too. ?editor&project=<id> edits one
 // (?editor alone opens the last one opened, or a copy of the example if there
-// is none). ?actor plays the built-in example as a device, until block 12
+// is none). ?join joins a scene of another device (block 12). ?actor plays the built-in example as a device, until block 12
 // brings real devices:
 // ?actor&scene=<id>&device=<id>&take=<id>&operator (waits for the operator
 // instead of starting the clock by itself) &resume (from the saved snapshot)
@@ -46,7 +46,10 @@ async function main() {
   if (!q.has('actor')) {
     // Before anything of the actor's: no full screen, wake lock or Back trap in the editor or Inicio.
     applySettings(settings.peek());
-    if (q.has('editor')) {
+    if (q.has('join')) {
+      const { startJoin } = await import('./join/start.tsx');
+      await startJoin(root);
+    } else if (q.has('editor')) {
       const { startEditor } = await import('./editor/start.tsx');
       await startEditor(root, { example: project, projectId: q.get('project'), sceneId: q.get('scene'), exampleBase, packFor });
     } else {

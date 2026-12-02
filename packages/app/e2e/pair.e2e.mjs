@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -345,6 +345,134 @@ async function send() {
   }
 }
 
+/** Scene time on a joined device now, in µs, by its own clock and offset. */
+const deviceSceneUs = (page) =>
+  page.evaluate(() => {
+    const h = globalThis.simHost;
+    const c = h.state.clock;
+    return c.running ? c.baseUs + (h.centralNow() - c.anchorUs) : c.baseUs;
+  });
+
+/**
+ * One clock and the operator (E, block 12 part 4) in Chrome: the phone joins
+ * and the laptop does not, so the laptop's preview keeps simulating. From the
+ * Operador panel the phone enters; Iniciar, Parar and Reiniciar reach it, on
+ * the central's time; Disparar and a variable reach it; its preview is its
+ * replica; its log arrives marked Dispositivo; Salir takes it back to Listo.
+ */
+async function operator() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const central = await openCentral(browser, errors);
+    const phone = await joinAsActor(browser, central, errors, 'phone');
+    await toReady(phone, 'Móvil de Ana');
+    await central.page.keyboard.press('Escape');
+    const c = central.page;
+
+    await c.getByRole('button', { name: 'Proyecto', exact: true }).click();
+    await c.locator('.sim-project-menu').getByRole('button', { name: 'Enviar a dispositivos…' }).click();
+    const dialog = c.getByRole('dialog', { name: 'Enviar a dispositivos' });
+    await dialog.locator('.sim-send-row').first().waitFor();
+    await dialog.getByRole('button', { name: 'Enviar a todos' }).click();
+    await c.waitForFunction(() => document.querySelector('.sim-send-row[data-device="dev-phone"]')?.dataset.chip === 'current', null, { timeout: 60000 });
+    await dialog.getByRole('button', { name: 'Cerrar' }).click();
+    await c.locator('.sim-scene-button').click();
+    await c.locator('.sim-active-row[data-scene="scene-1"]').getByRole('button', { name: 'Activar' }).click();
+    // The laptop is not there: it keeps simulating in its preview.
+    await c.getByRole('alertdialog').getByRole('button', { name: 'Activar igualmente' }).click();
+    await c.locator('.sim-active-row[data-scene="scene-1"][data-active]').waitFor();
+    await c.keyboard.press('Escape');
+    await c.getByRole('button', { name: 'Paneles' }).click();
+    await c.getByRole('dialog').getByRole('radio', { name: 'Operador' }).check();
+    await c.keyboard.press('Escape');
+    const panel = c.locator('.sim-operator');
+    const phoneRow = panel.locator('.sim-op-row[data-device="dev-phone"]');
+    await phoneRow.filter({ hasText: 'Conectado · Listo' }).waitFor({ timeout: 10000 });
+    assert.match(await panel.locator('.sim-op-row[data-device="dev-laptop"]').innerText(), /Sin conexión · Sigue su flujo/);
+    step('panel: phone ready, laptop not connected');
+
+    // Activar from the panel: the phone enters, its preview becomes its replica.
+    await phoneRow.click();
+    await panel.locator('[data-detail="dev-phone"]').getByRole('button', { name: 'Entrar en simulación' }).click();
+    await phone.waitForFunction(() => globalThis.simHost?.frame.value != null, null, { timeout: 20000 });
+    await phoneRow.filter({ hasText: 'En simulación · Bloqueo' }).waitFor({ timeout: 10000 });
+    await c.locator('.sim-preview[data-preview="dev-phone"][data-live]').waitFor({ timeout: 10000 });
+    assert.match(await phoneRow.locator('[data-latency]').innerText(), /^\d+ ms$/);
+    step('entered from the panel; replica in the stage');
+
+    // Iniciar: the same scene time on both, from the slate on.
+    const bar = c.locator('.sim-tl-bar');
+    await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
+    await phone.waitForFunction(() => globalThis.simHost.state.clock.running, null, { timeout: 5000 });
+    const run1 = await phone.evaluate(() => globalThis.simHost.state.run);
+    assert.equal(run1, await c.evaluate(() => globalThis.simEditor.ctx.rehearsal.point().run), 'the attempt the central records');
+    await c.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.sceneNow() > 1_000_000, null, { timeout: 5000 });
+    const gaps = [];
+    for (let i = 0; i < 3; i++) {
+      const [d, e] = await Promise.all([deviceSceneUs(phone), c.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
+      gaps.push(Math.round((d - e) / 1000));
+    }
+    step('scene clock, device minus central (ms)', gaps);
+    assert.ok(gaps.every((g) => Math.abs(g) < 150), 'one clock');
+    await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-call', null, { timeout: 6000 });
+    await c.waitForFunction(() => globalThis.simEditor.live.replicas.value.get('dev-phone')?.state.screen.id === 's-call', null, { timeout: 3000 });
+    await phoneRow.filter({ hasText: 'En simulación · Llamada' }).waitFor({ timeout: 3000 });
+    step('the call rings on the phone and in its replica');
+
+    // Disparar and a variable from the panel.
+    const detail = panel.locator('[data-detail="dev-phone"]');
+    await detail.locator('[data-command="cmd-hangup"]').click();
+    await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-lock', null, { timeout: 3000 });
+    await detail.locator('[data-variable="v-count"]').fill('7');
+    await detail.locator('[data-variable="v-count"]').press('Enter');
+    await phone.waitForFunction(() => globalThis.simHost.state.vars.values['v-count'] === 7, null, { timeout: 3000 });
+    const laptopCount = await c.evaluate(() => globalThis.simEditor.ctx.rehearsal.hosts.value.get('dev-laptop').state.vars.values['v-count']);
+    assert.equal(laptopCount, 7, 'the preview of the laptop too');
+    step('Colgar and intentos = 7 reached the phone');
+
+    // Parar, then Reiniciar and Iniciar: a new attempt.
+    await bar.getByRole('button', { name: 'Parar', exact: true }).click();
+    await phone.waitForFunction(() => !globalThis.simHost.state.clock.running, null, { timeout: 3000 });
+    const [stoppedD, stoppedC] = await Promise.all([deviceSceneUs(phone), c.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
+    step('paused, device minus central (ms)', Math.round((stoppedD - stoppedC) / 1000));
+    assert.ok(Math.abs(stoppedD - stoppedC) < 150_000);
+    // The phone's log reaches the central before the attempt ends (it writes every 2 s).
+    await c.waitForTimeout(2500);
+    await bar.getByRole('button', { name: 'Reiniciar', exact: true }).click();
+    await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-lock' && globalThis.simHost.state.vars.values['v-count'] === 0, null, { timeout: 3000 });
+    await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
+    await phone.waitForFunction((r) => globalThis.simHost.state.run === r + 1 && globalThis.simHost.state.clock.running, run1, { timeout: 5000 });
+    step('Reiniciar and Iniciar: attempt', run1 + 1);
+    await bar.getByRole('button', { name: 'Parar', exact: true }).click();
+
+    // The first attempt's log of the phone, kept here with the device's mark.
+    const header = await c.evaluate(
+      async ([run]) => {
+        const { readStoredLog } = await import('/src/ports/storage.ts');
+        const text = await readStoredLog(globalThis.simEditor.store.project.peek().id, 'take-1', run, 'dev-phone');
+        return text ? { headers: text.split('\n').filter((l) => l.includes('"mode"')).length, first: JSON.parse(text.split('\n')[0]) } : null;
+      },
+      [run1],
+    );
+    assert.ok(header, 'the phone log is stored');
+    assert.equal(header.first.mode, 'simulation', 'marked Dispositivo');
+    assert.equal(header.headers, 1, 'one header');
+    step('the phone log of attempt', run1);
+
+    // Salir: back to Listo; its preview simulates it again.
+    await detail.getByRole('button', { name: 'Salir de la simulación' }).click();
+    await phone.getByRole('button', { name: 'Entrar en simulación' }).waitFor({ timeout: 10000 });
+    await c.waitForFunction(() => !document.querySelector('.sim-preview[data-preview="dev-phone"][data-live]'), null, { timeout: 5000 });
+    await phoneRow.filter({ hasText: 'Conectado · Listo' }).waitFor({ timeout: 5000 });
+    step('left from the panel: back to Listo');
+    assert.deepEqual(errors, []);
+    console.log('  operator: no errors');
+  } finally {
+    await browser.close();
+  }
+}
+
 /**
  * "Un solo aparato, sin operador" (BB): from Inicio's card, the scene and the
  * device chosen here, Preparar, and on entering the clock runs by itself.
@@ -424,7 +552,7 @@ async function camera() {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -433,6 +561,7 @@ for (const run of runs.length ? runs : all) {
     else if (run === 'assign') await assign();
     else if (run === 'send') await send();
     else if (run === 'solo') await solo();
+    else if (run === 'operator') await operator();
     else await pair(...run.split('-'));
   } catch (e) {
     failed = true;

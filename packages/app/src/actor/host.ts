@@ -63,6 +63,13 @@ export interface HostOptions {
   state?: DeviceState;
   /** Save no snapshot (the editor's previews: the snapshot belongs to the real device of this browser). */
   noSnapshot?: boolean;
+  /** central = monotonic + offsetUs: a device linked to a central, from the ping-pong estimate. */
+  offsetUs?: number;
+  /**
+   * A replica: draws the state another device reports (`adopt`) and never
+   * steps the engine, sends or records (the central's preview of a real device).
+   */
+  replica?: boolean;
 }
 
 const SAVE_EVERY_MS = 2000;
@@ -75,6 +82,8 @@ export class ActorHost {
   readonly notices = signal<Notice[]>([]);
   readonly sounds: SoundPlayer;
   private runtime!: DeviceRuntime;
+  private ports!: ConstructorParameters<typeof DeviceRuntime>[2];
+  private offsetUs = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private raf = 0;
   private saver: ReturnType<typeof setInterval> | null = null;
@@ -103,6 +112,8 @@ export class ActorHost {
         }),
     };
     const ports = { clock: options.clock, transport, storage: options.storage, output: { apply: (e: Effect) => host.apply(e) } };
+    host.ports = ports;
+    host.offsetUs = options.offsetUs ?? 0;
     const projectId = options.project.id;
     let runtime: DeviceRuntime | null = null;
     if (options.resume) {
@@ -112,16 +123,16 @@ export class ActorHost {
         runtime = DeviceRuntime.resume(host.ctx, snapshot, ports, projectId);
       }
     }
-    if (!runtime && options.state) runtime = new DeviceRuntime(host.ctx, options.state, ports, { projectId, offsetUs: 0 });
+    if (!runtime && options.state) runtime = new DeviceRuntime(host.ctx, options.state, ports, { projectId, offsetUs: options.offsetUs ?? 0 });
     if (!runtime) {
       const centralUs = options.clock.monotonic();
       const state = createDeviceState(host.ctx, { centralUs, takeId: options.takeId, autoStart: options.autoStart, mode: options.mode ?? 'simulation' });
-      runtime = new DeviceRuntime(host.ctx, state, ports, { projectId, offsetUs: 0 });
+      runtime = new DeviceRuntime(host.ctx, state, ports, { projectId, offsetUs: options.offsetUs ?? 0 });
     }
     host.runtime = runtime;
     host.schedule();
     host.loop();
-    host.saver = setInterval(() => void host.save(), SAVE_EVERY_MS);
+    if (!options.replica) host.saver = setInterval(() => void host.save(), SAVE_EVERY_MS);
     addEventListener('pagehide', host.onHide);
     document.addEventListener('visibilitychange', host.onHide);
     return host;
@@ -136,6 +147,8 @@ export class ActorHost {
   }
 
   input(body: InputBody): void {
+    // A replica only shows: what is touched there belongs to the real device.
+    if (this.options.replica) return;
     this.runtime.input(body);
     this.schedule();
     this.draw();
@@ -178,9 +191,44 @@ export class ActorHost {
     if (document.visibilityState === 'hidden') void this.save();
   };
 
+  /** The central's time moved against this device's (a new ping-pong estimate). */
+  setOffset(offsetUs: number): void {
+    this.offsetUs = offsetUs;
+    this.runtime.setOffset(offsetUs);
+    this.schedule();
+  }
+
+  /**
+   * Goes on from another state with the same ports (a device told where the
+   * scene stands); what the log held is written first.
+   */
+  replace(state: DeviceState): void {
+    if (this.stopped) return;
+    const old = this.runtime;
+    old.dispose();
+    void old.flushLog();
+    this.runtime = new DeviceRuntime(this.ctx, state, this.ports, { projectId: this.options.project.id, offsetUs: this.offsetUs });
+    this.schedule();
+    if (this.drawing) this.draw();
+  }
+
+  /** A replica takes the state its device reports, and draws it. */
+  adopt(state: DeviceState): void {
+    if (this.stopped) return;
+    this.runtime.dispose();
+    this.runtime = new DeviceRuntime(this.ctx, state, { ...this.replicaPorts, clock: this.options.clock }, { projectId: this.options.project.id, offsetUs: 0 });
+    if (this.drawing) this.draw();
+  }
+
+  private readonly replicaPorts = {
+    transport: { send: () => {}, onReceive: () => () => {} },
+    storage: { loadProject: async () => null, saveProject: async () => {}, appendLog: async () => {}, readLog: async () => null, saveSnapshot: async () => {}, loadSnapshot: async () => null },
+    output: { apply: () => {} },
+  };
+
   /** One timer for the next thing the engine scheduled; inputs reschedule it. */
   private schedule(): void {
-    if (this.stopped) return;
+    if (this.stopped || this.options.replica) return;
     if (this.timer) clearTimeout(this.timer);
     const at = this.runtime.nextWakeMonotonic();
     if (at === null) return;

@@ -3,8 +3,8 @@
 // received from the central, played full screen; out of the active scene,
 // its rest screen (board BB). With the clock stopped, a new active scene or a
 // new copy of it starts the device again; with it running nothing changes.
-// The scene clock comes from the operator (part 4): until then the device
-// waits at the start of its take.
+// Joined, the scene clock comes from the central (DeviceLink): until it says
+// where the scene stands the device waits at the start of its take.
 import { effect } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { Project, SystemPack } from '@simulacrum/core';
@@ -13,7 +13,7 @@ import { ActorHost } from '../actor/host.ts';
 import { RestView } from '../actor/stage.tsx';
 import { t } from '../i18n.ts';
 import type { PreparingActor, SceneSource } from './actorSource.ts';
-
+import { DeviceLink } from '../net/deviceLink.ts';
 import { browserClock } from '../ports/clock.ts';
 import { browserStorage, noStorage } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
@@ -50,6 +50,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
     let gone = false;
     let host: ActorHost | null = null;
     let stopWatch = () => {};
+    let link: DeviceLink | null = null;
     void (async () => {
       const received = actor.project();
       const slice = plays && active && received ? await received.scene(active.sceneId) : null;
@@ -57,9 +58,16 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
       const scene = slice?.scenes.find((s) => s.id === active?.sceneId);
       if (!slice || !scene || !received || !deviceId || !scene.participants.some((p) => p.deviceId === deviceId)) {
         const rest = await anySlice(received, actor.held.peek());
-        if (!gone) setShown({ kind: 'rest', slice: rest });
+        if (gone) return;
+        if (actor.session && deviceId) {
+          link = new DeviceLink(actor.session, deviceId, false);
+          link.attach(null);
+        }
+        setShown({ kind: 'rest', slice: rest });
         return;
       }
+      // Joined: the clock, the other devices and the log go through the central.
+      if (actor.session) link = new DeviceLink(actor.session, deviceId, scene.recordInputs);
       const h = await ActorHost.start({
         project: slice,
         sceneId: scene.id,
@@ -68,8 +76,9 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
         // On its own the clock starts on entering; joined, the operator starts it.
         autoStart: actor.solo,
         clock: browserClock,
-        transport: noTransport,
-        storage: actor.solo ? browserStorage(deviceId) : noStorage,
+        transport: link?.transport ?? noTransport,
+        storage: link?.storage ?? (actor.solo ? browserStorage(deviceId) : noStorage),
+        offsetUs: actor.session?.estimate.peek()?.offsetUs ?? 0,
         files: received.files,
       });
       if (gone) {
@@ -77,6 +86,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
         return;
       }
       host = h;
+      link?.attach(h);
       h.sounds.muted = muted;
       // The central refuses to send and the device keeps its scene while this clock runs.
       stopWatch = effect(() => {
@@ -88,6 +98,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
     return () => {
       gone = true;
       stopWatch();
+      link?.dispose();
       actor.clockRunning.value = false;
       if (host) void host.save().finally(() => host?.stop());
     };

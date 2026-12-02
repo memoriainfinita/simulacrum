@@ -71,6 +71,33 @@ export const WireSchema = v.variant('type', [
   /** "Actualizar" for a device whose version cannot read the project: it looks for a new version. */
   v.strictObject({ type: v.literal('updateApp') }),
   // take control
+  /**
+   * Where the active scene stands, from the central: its take and attempt, and
+   * its clock on the central's time. Sent when a device enters the simulation,
+   * on Reiniciar, on a jump and when a new attempt starts; the device goes to
+   * that instant without firing what came before (seek), and follows the
+   * `clock` commands from there.
+   */
+  v.strictObject({
+    type: v.literal('take'),
+    sceneId: IdSchema,
+    takeId: v.nullable(IdSchema),
+    run: int,
+    clock: v.strictObject({ running: v.boolean(), baseUs: v.number(), anchorUs: v.number() }),
+  }),
+  /** From a device, for the operator: where it is, its screen and its battery (null where the browser does not say). */
+  v.strictObject({
+    type: v.literal('status'),
+    deviceId: IdSchema,
+    state: v.picklist(['preparing', 'ready', 'simulation', 'rest']),
+    screenId: v.nullable(IdSchema),
+    battery: v.nullable(v.pipe(v.number(), v.minValue(0), v.maxValue(100))),
+    charging: v.nullable(v.boolean()),
+  }),
+  /** From the operator: a device enters (from Listo) or leaves the simulation. */
+  v.strictObject({ type: v.literal('simulation'), deviceId: IdSchema, on: v.boolean() }),
+  /** The central lost the thread of a device's replica: a full one, please. */
+  v.strictObject({ type: v.literal('replicaRequest'), deviceId: IdSchema }),
   // Start, pause and full reset of the take, for every device.
   v.strictObject({ type: v.literal('clock'), command: ClockCommandSchema }),
   // "Reiniciar toma" on one device: it joins the running scene clock.

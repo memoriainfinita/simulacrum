@@ -41,11 +41,27 @@ import type { EditorStore } from './store.ts';
 /** Messages between the previews of this page, as the central would carry them. */
 export class LocalBus {
   private readonly handlers = new Map<string, (m: Wire) => void>();
+  /**
+   * Devices playing on real hardware: their previews neither send nor receive
+   * here (the real device does, through the central), so nothing is doubled.
+   */
+  live: () => ReadonlySet<string> = () => new Set();
+  /** What a preview sends, for the real devices. */
+  out: (m: Wire, from: string) => void = () => {};
+
+  /** From a real device, to the previews of the others. */
+  inject(m: Wire, from: string): void {
+    this.deliver(m, from);
+  }
 
   /** The transport of one device: what it sends reaches every other device. */
   port(deviceId: string): Transport {
     return {
-      send: (m) => this.deliver(m, deviceId),
+      send: (m) => {
+        if (this.live().has(deviceId)) return;
+        this.deliver(m, deviceId);
+        this.out(m, deviceId);
+      },
       onReceive: (handler) => {
         this.handlers.set(deviceId, handler);
         return () => {
@@ -62,7 +78,8 @@ export class LocalBus {
 
   private deliver(m: Wire, from: string | null): void {
     // To the devices there when it is sent, after the step that sent it, as it would arrive over the network.
-    const to = [...this.handlers].filter(([id]) => id !== from).map(([, handler]) => handler);
+    const live = this.live();
+    const to = [...this.handlers].filter(([id]) => id !== from && !live.has(id)).map(([, handler]) => handler);
     queueMicrotask(() => {
       for (const handler of to) handler(m);
     });
@@ -75,6 +92,21 @@ export interface RehearsalOptions {
   fps: ReadonlySignal<number>;
   clock: Clock;
 }
+
+/** Where the scene stands, for the real devices (the `take` message). */
+export interface TakePoint {
+  sceneId: string;
+  takeId: string | null;
+  run: number;
+  clock: SceneClock;
+}
+
+/**
+ * What the operator did to the clock, for the real devices: a new point
+ * (Reiniciar, a jump, a new attempt) or a start or pause from where they are.
+ * Rebuilding the previews after an edit is not one: the devices carry on.
+ */
+export type NetEvent = { kind: 'take'; point: TakePoint } | { kind: 'clock'; command: { kind: 'start' | 'pause'; atCentralUs: number } };
 
 /** The attempt being recorded: from 00:00 of the take until a jump, an edit or a restart. */
 export interface Attempt {
@@ -95,7 +127,12 @@ export class Rehearsal {
   /** The recorded attempt playing back in the previews. */
   readonly replaying = signal<Attempt | null>(null);
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly bus = new LocalBus();
+  readonly bus = new LocalBus();
+  /** The run of the attempt the devices are in: the last one begun. */
+  private run = 0;
+  /** Devices that played on real hardware in this attempt: the attempt's log of each is theirs, not their preview's. */
+  private silenced = new Set<string>();
+  private readonly listeners = new Set<(e: NetEvent) => void>();
   /** At 00:00 since the last restart or jump there: Iniciar begins a new attempt. */
   private pristine = true;
   private generation = 0;
@@ -124,7 +161,7 @@ export class Rehearsal {
       fps = f;
       // Built after that change already (Iniciar, Reiniciar, a jump): an attempt just begun goes on.
       if (sameFps && this.builtFrom === options.store.project.peek()) return;
-      this.jump(this.sceneNow(), this.clock.peek().running);
+      this.jumpTo(this.sceneNow(), this.clock.peek().running);
     });
     this.restart();
   }
@@ -136,6 +173,21 @@ export class Rehearsal {
     const chosen = this.activeTakes.peek()[sceneId];
     if (chosen && scene.takes.some((t) => t.id === chosen)) return chosen;
     return scene.takes[0]?.id ?? null;
+  }
+
+  /** Clock actions for the real devices. */
+  onNet(fn: (e: NetEvent) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** Where the scene stands now: for a device that enters it. */
+  point(): TakePoint {
+    return { sceneId: this.sceneId, takeId: this.takeId(), run: this.run, clock: this.clock.peek() };
+  }
+
+  private emit(e: NetEvent): void {
+    for (const fn of this.listeners) fn(e);
   }
 
   /** Scene time now, as the previews have it. */
@@ -154,10 +206,14 @@ export class Rehearsal {
     const project = this.options.store.project.peek();
     const scene = project.scenes.find((s) => s.id === this.sceneId);
     const takeId = this.takeId(project);
+    const fresh = this.pristine;
     // A tab that only shows the project (another one edits it) records nothing: both would write the same attempt.
     if (this.pristine && scene && takeId !== null && scene.recordInputs && !this.options.store.readOnly.peek()) {
+      // The runs of the real devices' logs count too: they are stored here as they arrive.
       const runs = await listLogs(project.id, takeId).catch(() => []);
       const run = nextRun(runs.map((l) => l.run));
+      this.run = run;
+      this.silenced = new Set(this.bus.live());
       const now = this.options.clock.monotonic();
       const states: Record<string, DeviceState> = {};
       for (const p of scene.participants) {
@@ -166,35 +222,75 @@ export class Rehearsal {
       await this.build(project, states, { attempt: { takeId, run } });
     }
     this.pristine = false;
+    // A new attempt: the real devices go to 00:00 of it first.
+    if (fresh) this.emit({ kind: 'take', point: this.point() });
     const at = this.options.clock.monotonic();
     const preRoll = scene?.slate.enabled ? scene.slate.durationUs : 0;
     this.clock.value = startClock(this.clock.peek(), at, preRoll);
     this.bus.broadcast({ type: 'clock', command: { kind: 'start', atCentralUs: at } });
+    this.emit({ kind: 'clock', command: { kind: 'start', atCentralUs: at } });
   }
 
   /** Parar: every preview pauses at the same instant; Iniciar goes on from there. Playing back, it stays where it is. */
   pause(): void {
     if (!this.clock.peek().running) return;
     if (this.replaying.peek()) {
-      this.jump(this.sceneNow());
+      this.jumpTo(this.sceneNow());
       return;
     }
     const at = this.options.clock.monotonic();
     this.clock.value = pauseClock(this.clock.peek(), at);
     this.bus.broadcast({ type: 'clock', command: { kind: 'pause', atCentralUs: at } });
+    this.emit({ kind: 'clock', command: { kind: 'pause', atCentralUs: at } });
   }
 
   /** Reiniciar: back to 00:00 of the take, paused, showing where it starts. */
   restart(): void {
     this.pristine = true;
-    this.jump(0, false, true);
+    this.jumpTo(0, false, true);
+    this.emit({ kind: 'take', point: this.point() });
   }
 
   /**
    * Saltar a: every preview at that instant, by the time signals alone (the
-   * actor's inputs are not replayed). A recorded attempt ends here.
+   * actor's inputs are not replayed). A recorded attempt ends here. The real
+   * devices go there too, each by its own signals.
    */
-  jump(sceneUs: number, play = false, keepPristine = false): void {
+  jump(sceneUs: number, play = false): void {
+    this.jumpTo(sceneUs, play, false, true);
+    this.emit({ kind: 'take', point: this.point() });
+  }
+
+  /** A device plays on real hardware: its preview records nothing more of this attempt. */
+  silence(deviceId: string): void {
+    this.silenced.add(deviceId);
+  }
+
+  /**
+   * A real device left the simulation: its preview, which stood still meanwhile,
+   * goes to where the scene is now and follows the clock again, by its own signals.
+   */
+  resync(deviceId: string): void {
+    const host = this.hosts.peek().get(deviceId);
+    if (!host || this.replaying.peek()) return;
+    const project = this.options.store.project.peek();
+    const scene = project.scenes.find((s) => s.id === this.sceneId);
+    if (!scene) return;
+    const now = this.options.clock.monotonic();
+    const c = this.clock.peek();
+    const sceneUs = c.running ? sceneTimeAt(c, now) : c.baseUs;
+    const seeked = seekScene(project, scene.id, this.takeId(project), Math.max(0, sceneUs))[deviceId];
+    if (!seeked) return;
+    host.replace({ ...rebaseState(seeked.state, now), run: this.run, mode: 'preview' });
+    if (c.running) host.input({ type: 'clock', command: { kind: 'start', atCentralUs: sceneUs > 0 ? now : c.anchorUs - host.ctx.preRollUs } });
+  }
+
+  /** The previews again from where they are (media that load now): the real devices carry on. */
+  refresh(): void {
+    this.jumpTo(this.sceneNow(), this.clock.peek().running, true);
+  }
+
+  private jumpTo(sceneUs: number, play = false, keepPristine = false, net = false): void {
     // Paused at 00:00 the previews are as the take starts, whatever brought them there (an edit, a new take).
     this.pristine = keepPristine || (sceneUs <= 0 && !play);
     const project = this.options.store.project.peek();
@@ -204,13 +300,15 @@ export class Rehearsal {
     const now = this.options.clock.monotonic();
     const seeked = seekScene(project, scene.id, this.takeId(project), target);
     const states: Record<string, DeviceState> = {};
-    for (const [id, r] of Object.entries(seeked)) states[id] = rebaseState(r.state, now);
+    // The run of the last attempt, as the real devices are told (point): their messages and variables belong to it.
+    for (const [id, r] of Object.entries(seeked)) states[id] = { ...rebaseState(r.state, now), run: this.run };
     this.clock.value = { running: false, baseUs: target, anchorUs: now };
     void this.build(project, states, { attempt: null }).then((built) => {
       if (!built || !play) return;
       const at = this.options.clock.monotonic();
       this.clock.value = startClock(this.clock.peek(), at, 0);
       this.bus.broadcast({ type: 'clock', command: { kind: 'start', atCentralUs: at } });
+      if (net) this.emit({ kind: 'clock', command: { kind: 'start', atCentralUs: at } });
     });
   }
 
@@ -300,7 +398,8 @@ export class Rehearsal {
           mode: 'preview',
           clock: this.options.clock,
           transport: how.replay ? noTransport : this.bus.port(deviceId),
-          storage: attempt ? logStorage : noStorage,
+          // A device playing on real hardware records there; its preview here does not.
+          storage: attempt ? { ...logStorage, appendLog: (...a) => (this.bus.live().has(deviceId) || this.silenced.has(deviceId) ? Promise.resolve() : logStorage.appendLog(...a)) } : noStorage,
           noSnapshot: true,
           files: this.options.files,
           fps: this.options.fps.peek(),

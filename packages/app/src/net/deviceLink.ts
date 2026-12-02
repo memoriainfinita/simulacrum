@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A joined device in the simulation, linked to the central (block 12, part 4):
+// the scene clock and what the other devices send arrive through the central;
+// what this one sends, its log, its notices, where it is (status) and its
+// state for the replica go to it. Until the central says where the scene
+// stands (`take`) the device waits and takes no clock command.
+import { effect } from '@preact/signals';
+import { rebaseState, replicaUpdate, sceneTimeAt, seek, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
+import type { ActorHost } from '../actor/host.ts';
+import { noStorage } from '../ports/storage.ts';
+import type { PeerSession } from './peer.ts';
+
+/** What reaches the engine from the central. */
+const INPUTS = new Set<Wire['type']>(['clock', 'message', 'variableOp', 'command', 'restartTake']);
+/** What the engine and the host send that the central relays. */
+const OUTPUTS = new Set<Wire['type']>(['message', 'variableOp', 'notice']);
+const REPLICA_EVERY_MS = 100;
+const BATTERY_EVERY_MS = 30_000;
+
+type Take = Extract<Wire, { type: 'take' }>;
+type Status = Extract<Wire, { type: 'status' }>;
+
+interface BatteryLike extends EventTarget {
+  level: number;
+  charging: boolean;
+}
+
+export class DeviceLink {
+  readonly transport: Transport;
+  readonly storage: Storage;
+  private host: ActorHost | null = null;
+  private joined = false;
+  private handlers = new Set<(m: Wire) => void>();
+  private stops: (() => void)[] = [];
+  private seq = 0;
+  private sent: DeviceState | null = null;
+  private battery: { level: number; charging: boolean } | null = null;
+  private lastStatus = '';
+  private state: Status['state'] = 'ready';
+
+  constructor(
+    private readonly session: PeerSession,
+    private readonly deviceId: string,
+    /** The scene records its takes (Tomas): the log goes to the central. */
+    record: boolean,
+  ) {
+    this.transport = {
+      send: (m) => {
+        if (OUTPUTS.has(m.type)) session.send(m);
+      },
+      onReceive: (handler) => {
+        this.handlers.add(handler);
+        return () => this.handlers.delete(handler);
+      },
+    };
+    this.storage = {
+      ...noStorage,
+      appendLog: async (_projectId, takeId, run, deviceId, text) => {
+        // Before the central says where the scene stands there is no attempt of its to keep.
+        if (record && this.joined) session.send({ type: 'log', takeId, run, deviceId, text });
+      },
+    };
+    this.stops.push(session.onMessage((m) => this.receive(m)));
+    void this.readBattery();
+  }
+
+  /** The host playing the scene, once started; null when it rests. */
+  attach(host: ActorHost | null): void {
+    this.host = host;
+    for (const s of this.stops.splice(1)) s();
+    this.joined = false;
+    this.sent = null;
+    if (!host) {
+      this.setState('rest');
+      return;
+    }
+    this.stops.push(
+      // The central's clock against this device's.
+      effect(() => {
+        const e = this.session.estimate.value;
+        if (e) host.setOffset(e.offsetUs);
+      }),
+      effect(() => {
+        void host.frame.value;
+        this.sendStatus();
+      }),
+    );
+    const timer = setInterval(() => this.sendReplica(), REPLICA_EVERY_MS);
+    const battery = setInterval(() => void this.readBattery(), BATTERY_EVERY_MS);
+    this.stops.push(() => clearInterval(timer), () => clearInterval(battery));
+    this.setState('simulation');
+  }
+
+  dispose(): void {
+    for (const s of this.stops) s();
+    this.stops = [];
+    this.host = null;
+    this.setState('ready');
+  }
+
+  private setState(state: Status['state']): void {
+    this.state = state;
+    this.sendStatus();
+  }
+
+  private sendStatus(): void {
+    const screenId = this.state === 'simulation' ? (this.host?.frame.peek()?.state.screen.id ?? null) : null;
+    const m: Status = { type: 'status', deviceId: this.deviceId, state: this.state, screenId, battery: this.battery ? Math.round(this.battery.level * 100) : null, charging: this.battery?.charging ?? null };
+    const key = JSON.stringify(m);
+    if (key === this.lastStatus) return;
+    this.lastStatus = key;
+    this.session.send(m);
+  }
+
+  private sendReplica(): void {
+    const host = this.host;
+    if (!host) return;
+    const next = host.state;
+    if (next === this.sent) return;
+    const u = replicaUpdate(this.sent, next, ++this.seq);
+    this.sent = next;
+    this.session.send({ type: 'replica', deviceId: this.deviceId, seq: u.seq, full: u.full, changes: u.changes as Record<string, unknown>, ...(u.vars ? { vars: u.vars } : {}) });
+  }
+
+  private async readBattery(): Promise<void> {
+    const get = (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery;
+    if (!get) return;
+    try {
+      const b = await get.call(navigator);
+      this.battery = { level: b.level, charging: b.charging };
+      this.sendStatus();
+    } catch {
+      // Not given: "no disponible" in the operator's panel.
+    }
+  }
+
+  private receive(m: Wire): void {
+    if (m.type === 'take') return this.take(m);
+    if (m.type === 'replicaRequest') {
+      if (m.deviceId !== this.deviceId) return;
+      this.sent = null;
+      this.sendReplica();
+      return;
+    }
+    if (!this.joined || !INPUTS.has(m.type)) return;
+    for (const h of this.handlers) h(m);
+  }
+
+  /** Where the scene stands: this device goes there without firing what came before. */
+  private take(m: Take): void {
+    const host = this.host;
+    if (!host || host.state.sceneId !== m.sceneId) return;
+    const now = host.centralNow();
+    const sceneUs = m.clock.running ? sceneTimeAt(m.clock, now) : m.clock.baseUs;
+    const at = Math.max(0, sceneUs);
+    const reached = seek(host.ctx, m.takeId, at).state;
+    const state: DeviceState = { ...rebaseState(reached, now), run: m.run, mode: 'simulation' };
+    // The log of the state left behind is not one of the central's attempts.
+    this.joined = false;
+    host.replace(state);
+    this.joined = true;
+    if (m.clock.running) {
+      // In the slate (scene time below zero) it starts as the central did, so the slate ends together.
+      const startAt = sceneUs > 0 ? now : m.clock.anchorUs - host.ctx.preRollUs;
+      host.input({ type: 'clock', command: { kind: 'start', atCentralUs: startAt } });
+    }
+    this.sent = null;
+  }
+}

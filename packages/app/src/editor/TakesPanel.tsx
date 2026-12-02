@@ -296,7 +296,9 @@ function Recording({ ctx, scene, take }: { ctx: EditorContext; scene: Scene; tak
                   <button
                     type="button"
                     class="sim-button"
-                    disabled={live}
+                    // With real devices in the simulation the previews show them: nothing to play back over.
+                    disabled={live || ctx.live.live.value.size > 0}
+                    title={ctx.live.live.value.size > 0 ? t.takes.replayWithDevices : undefined}
                     aria-pressed={playing}
                     onClick={() => {
                       setFailed(null);

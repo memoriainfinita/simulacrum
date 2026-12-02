@@ -35,6 +35,17 @@ export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: b
   useEffect(() => {
     if (actor.refused.value !== null) setWaitingFor(null);
   }, [actor.refused.value]);
+  // The operator's panel sees where it is; the simulation reports for itself.
+  useEffect(() => {
+    if (step !== 'simulation' && deviceId !== null) actor.report?.(step === 'ready' ? 'ready' : 'preparing');
+  }, [step, deviceId]);
+  // The operator's Activar and Desactivar (board E). Out of Listo the device is not ready to enter.
+  const asked = actor.asked?.value;
+  useEffect(() => {
+    if (!asked) return;
+    if (asked.on && step === 'ready') setStep('simulation');
+    if (!asked.on && step === 'simulation') setStep('ready');
+  }, [asked]);
   // One set of services for the whole preparation: the screen stays on through it.
   const services = useMemo(
     () =>

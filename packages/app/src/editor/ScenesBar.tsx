@@ -78,7 +78,8 @@ function ActiveScene({ ctx, onSend }: { ctx: EditorContext; onSend: (sceneId: st
     const lacking = deliveries.lacking(sceneId);
     if (!anyway && lacking.length > 0) return setWarning(sceneId);
     setWarning(null);
-    deliveries.activate(sceneId);
+    // The editor's clock drives the active scene: it opens here too.
+    if (deliveries.activate(sceneId)) ctx.store.setScene(sceneId);
   };
   const warned = warning ? project.scenes.find((s) => s.id === warning) : undefined;
   return (

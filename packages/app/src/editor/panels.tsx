@@ -23,6 +23,8 @@ import { TimelinePanel } from './TimelinePanel.tsx';
 import { TakesPanel } from './TakesPanel.tsx';
 import type { EditorStore } from './store.ts';
 import type { Deliveries } from '../net/delivery.ts';
+import type { LiveStage } from '../net/liveStage.ts';
+import { OperatorPanel } from './OperatorPanel.tsx';
 import { previewLayout, type Rect } from './previewGrid.ts';
 
 export interface EditorSettings {
@@ -64,6 +66,8 @@ export interface EditorContext {
   rehearsal: Rehearsal;
   /** "Enviar a dispositivos" and the active scene (boards L, BB). */
   deliveries: Deliveries;
+  /** The real devices in the simulation: their clock, replicas, logs and the operator's panel (board E). */
+  live: LiveStage;
 }
 
 export const panelName = (id: PanelId): string => t.panels[id];
@@ -106,6 +110,7 @@ function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'variables') return <VariablesPanel ctx={ctx} />;
   if (id === 'timeline') return <TimelinePanel ctx={ctx} />;
   if (id === 'takes') return <TakesPanel ctx={ctx} />;
+  if (id === 'operator') return <OperatorPanel ctx={ctx} />;
   return (
     <div class="sim-placeholder" aria-label={panelName(id)}>
       {panelName(id)}
@@ -176,13 +181,15 @@ interface TileProps {
 
 function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProps) {
   // The rehearsal owns the device's preview: it starts, stops and jumps them all together.
-  const host = ctx.rehearsal.hosts.value.get(device.id) ?? null;
+  // A device playing on real hardware shows its replica: what it has on screen, not a simulation of it.
+  const replica = ctx.live.replicas.value.get(device.id) ?? null;
+  const host = replica ?? ctx.rehearsal.hosts.value.get(device.id) ?? null;
   useEffect(() => {
     host?.setDrawing(active);
     return () => host?.setDrawing(false);
   }, [host, active]);
   return (
-    <figure class="sim-preview" data-preview={device.id} data-enlarged={enlarged || undefined} style={{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }}>
+    <figure class="sim-preview" data-preview={device.id} data-live={replica ? '' : undefined} data-enlarged={enlarged || undefined} style={{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }}>
       <figcaption>
         <span title={device.name}>{device.name}</span>
         <button type="button" aria-pressed={enlarged} aria-label={enlarged ? t.shrinkPreview(device.name) : t.enlargePreview(device.name)} onClick={onToggle}>

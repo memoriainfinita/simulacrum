@@ -9,6 +9,7 @@ import { deviceChoices, projectForActor, type DeviceChoice, type Project } from 
 import { rosterSource, type Roster } from '../net/central.ts';
 import { instanceId } from '../net/identity.ts';
 import type { RosterDevice } from '../net/joinedActor.ts';
+import type { PeerSession } from '../net/peer.ts';
 import { opfsMediaStore, type MediaFiles } from '../ports/mediaFiles.ts';
 
 /** Where the device's part of a scene comes from. */
@@ -45,6 +46,12 @@ export interface PreparingActor {
   /** On its own the device also chooses the scene. */
   readonly scenes?: ReadonlySignal<readonly { id: string; name: string }[]>;
   chooseScene?(sceneId: string): void;
+  /** Joined to a central: the link the simulation uses for the clock, the replica and the log. */
+  readonly session?: PeerSession;
+  /** The operator asked it to enter (on) or leave the simulation; `n` tells one request from the next. */
+  readonly asked?: ReadonlySignal<{ on: boolean; n: number } | null>;
+  /** Where the preparation stands, for the operator's panel. */
+  report?(state: 'preparing' | 'ready'): void;
   ask(deviceId: string): void;
   mark(id: string, on: boolean): void;
   project(): SceneSource | null;

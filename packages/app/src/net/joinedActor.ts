@@ -62,6 +62,8 @@ export class JoinedActor {
   readonly updateAsked = signal(false);
   /** Bumped when a scene arrives, so a simulation waiting at rest picks it up. */
   readonly arrivals = signal(0);
+  /** The operator's Activar or Desactivar for this device. */
+  readonly asked = signal<{ on: boolean; n: number } | null>(null);
   private received: ReceivedProject | null = null;
   private transfer: { id: string; receiver: FileReceiver } | null = null;
   private readonly stop: () => void;
@@ -80,6 +82,9 @@ export class JoinedActor {
       else if (m.type === 'pushCancel') {
         if (this.transfer?.id === m.transferId) void this.transfer.receiver.abort();
       } else if (m.type === 'updateApp') this.updateAsked.value = true;
+      else if (m.type === 'simulation') {
+        if (m.deviceId === this.deviceId.peek()) this.asked.value = { on: m.on, n: (this.asked.peek()?.n ?? 0) + 1 };
+      }
     });
     session.link.files.addEventListener('message', this.onChunk);
   }
@@ -144,6 +149,11 @@ export class JoinedActor {
     this.held.value = r.scenes();
     this.session.send({ type: 'held', projectId: m.projectId, scenes: this.held.peek() });
     this.arrivals.value++;
+  }
+
+  report(state: 'preparing' | 'ready'): void {
+    const deviceId = this.deviceId.peek();
+    if (deviceId) this.session.send({ type: 'status', deviceId, state, screenId: null, battery: null, charging: null });
   }
 
   ask(deviceId: string): void {

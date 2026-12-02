@@ -20,6 +20,7 @@ import { createStore } from './store.ts';
 import { CannotOpen } from './CannotOpen.tsx';
 import { centralNet, rosterSource } from '../net/central.ts';
 import { Deliveries } from '../net/delivery.ts';
+import { LiveStage } from '../net/liveStage.ts';
 import './editor.css';
 import '../home/home.css';
 
@@ -147,6 +148,9 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     }),
   );
   addEventListener('pagehide', () => deliveries.dispose());
+  // One clock: the real devices in the simulation follow the editor's.
+  const live = new LiveStage(centralNet(), deliveries, rehearsal, store, files);
+  addEventListener('pagehide', () => live.dispose());
   // The tests read the running previews by device.
   effect(() => {
     previews.clear();
@@ -163,6 +167,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     startup,
     rehearsal,
     deliveries,
+    live,
     session: {
       stored: id !== null,
       takeOver: () => void lock.takeOver(),
@@ -175,12 +180,12 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     },
   };
   document.documentElement.lang = t.locale;
-  if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries } });
+  if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries, live } });
   render(<EditorApp ctx={ctx} />, root);
 
 }
 
 /** Media that load now show in the previews: they start again from where they are. */
 function previewsAgain(rehearsal: Rehearsal): void {
-  rehearsal.jump(rehearsal.sceneNow(), rehearsal.clock.peek().running, true);
+  rehearsal.refresh();
 }

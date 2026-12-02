@@ -34,7 +34,7 @@ export interface PartContext {
   replace?: Partial<Record<string, (part: Part, ctx: PartContext) => ComponentChild>>;
 }
 
-function PackImage({ path, ctx, style }: { path: string; ctx: PartContext; style: CSSProperties }) {
+function PackImage({ path, part, ctx, style }: { path: string; part: string; ctx: PartContext; style: CSSProperties }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -43,7 +43,7 @@ function PackImage({ path, ctx, style }: { path: string; ctx: PartContext; style
       live = false;
     };
   }, [path, ctx.packFile]);
-  return url ? <img src={url} alt="" style={{ ...style, objectFit: 'cover' }} /> : null;
+  return url ? <img data-part={part} src={url} alt="" style={{ ...style, objectFit: 'cover' }} /> : null;
 }
 
 export function PartView({ part, ctx }: { part: Part; ctx: PartContext }): ComponentChild {
@@ -75,7 +75,7 @@ export function PartView({ part, ctx }: { part: Part; ctx: PartContext }): Compo
     case 'image': {
       const img = part.image;
       if (img === undefined) return null;
-      if (typeof img === 'string') return <PackImage path={img} ctx={ctx} style={style} />;
+      if (typeof img === 'string') return <PackImage path={img} part={part.id} ctx={ctx} style={style} />;
       const url = ctx.slots.icon;
       return url ? <img data-part={part.id} src={url} alt="" style={{ ...style, objectFit: 'cover' }} /> : null;
     }

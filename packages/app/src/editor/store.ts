@@ -6,6 +6,7 @@
 import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
 import {
   cutForPurge,
+  partPath,
   emptyHistory,
   purge as purgeTrash,
   jumpTo as jumpHistory,
@@ -38,8 +39,11 @@ export type Selection =
   | { kind: 'variable' | 'message' | 'command'; id: string }
   /** A rule of the device whose flow is open, found by its id wherever it lives; `actionPath`: the action picked on the map. */
   | { kind: 'rule'; ruleId: string; actionPath?: ActionPath }
-  /** A pack of the Sistema panel (board I), by its entry's key, and the component shown. */
-  | { kind: 'system'; id: string; role?: string }
+  /**
+   * A pack of the Sistema panel (board I), by its entry's key; the component
+   * shown, the part edited and the state it is seen and edited in (board V).
+   */
+  | { kind: 'system'; id: string; role?: string; partId?: string; state?: 'rest' | 'hover' | 'pressed' | 'dismissed' }
   | null;
 export type SaveState = 'saved' | 'pending' | 'failed';
 
@@ -179,6 +183,20 @@ export function createStore(options: StoreOptions): EditorStore {
       (s?.kind === 'command' && !sc.commands.some((x) => x.id === s.id)) ||
       (s?.kind === 'rule' && (!p || ![...rulesOf(p)].some((x) => x.rule.id === s.ruleId)));
     if (gone) selection.value = null;
+    // A pack of the project's own that went, or the component or part of it that went (built-in ones stay).
+    if (s?.kind === 'system' && !s.id.startsWith('builtin:')) {
+      const ref = project.peek().systems.find((x) => x.id === s.id);
+      const pack = ref?.pack;
+      const component = s.role ? pack?.components.find((c) => c.role === s.role) : undefined;
+      if (!ref) selection.value = null;
+      else if (!pack) {
+        // A built-in pack the project uses: its components do not change.
+      } else if (s.role && !component) selection.value = { kind: 'system', id: s.id };
+      else if (s.partId && component && !partPath(component.root, s.partId)) {
+        const { partId: _, ...rest } = s;
+        selection.value = rest;
+      }
+    }
     // The scene open may have gone to the trash: the store shows the first one.
     if (!project.peek().scenes.some((x) => x.id === sceneId.peek())) sceneId.value = scene.peek().id;
     if (!p && scene.peek().participants[0]) deviceId.value = scene.peek().participants[0]!.deviceId;

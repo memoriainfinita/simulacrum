@@ -12,6 +12,7 @@ import { duplicateScreen, trashScreen } from './MapPanel.tsx';
 import type { EditorContext } from './panels.tsx';
 import { DeviceRules, RuleInspector, ScreenRules } from './RuleInspector.tsx';
 import { DeviceSettings, SceneInspector } from './SceneInspector.tsx';
+import { ComponentInspector } from './ComponentInspector.tsx';
 import { SystemInspector } from './SystemInspector.tsx';
 import { entryOf } from './systemModel.ts';
 import type { EditorStore, Selection } from './store.ts';
@@ -75,7 +76,12 @@ function dataInspector(ctx: EditorContext, selection: NonNullable<Selection>) {
       return <RuleInspector key={selection.ruleId} ctx={ctx} ruleId={selection.ruleId} actionPath={selection.actionPath} />;
     case 'system': {
       const entry = entryOf(ctx.store.project.value, selection.id);
-      return entry ? <SystemInspector key={entry.key} ctx={ctx} entry={entry} /> : null;
+      if (!entry) return null;
+      // A component of the pack (board V), in the state the panel shows.
+      if (selection.role) {
+        return <ComponentInspector key={`${entry.key}:${selection.role}`} ctx={ctx} entry={entry} role={selection.role} partId={selection.partId ?? null} state={selection.state ?? 'rest'} />;
+      }
+      return <SystemInspector key={entry.key} ctx={ctx} entry={entry} />;
     }
     default:
       return null;

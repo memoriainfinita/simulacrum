@@ -5,13 +5,14 @@
 // When the panel is narrow (a phone) the lists and the component take the
 // whole panel in turn, with Volver.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { directionOf, formatFictionDate, formatFictionTime, type Component, type SystemPack } from '@simulacrum/core';
+import { addComponent, ComponentRoleSchema, directionOf, formatFictionDate, formatFictionTime, type Component, type ComponentRole, type SystemPack } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import { fontVar, packFileUrl, usePackFonts } from '../system/fonts.ts';
 import { KeyboardView } from '../system/keyboard.tsx';
 import { PartView, type PartContext, type Slots } from '../system/part.tsx';
 import { packColor } from '../system/tokens.ts';
 import type { EditorContext } from './panels.tsx';
+import { Select } from './RuleInspector.tsx';
 import { componentsOf, packEntries, statesOf, type PackEntry, type TypeFilter } from './systemModel.ts';
 
 const FILTERS: TypeFilter[] = ['all', 'handheld', 'desktop'];
@@ -28,13 +29,22 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
   const entry = (key ? entries.find((e) => e.key === key) : undefined) ?? entries[0] ?? null;
   const role = selection?.kind === 'system' && selection.id === entry?.key ? (selection.role ?? null) : null;
   const [filter, setFilter] = useState<TypeFilter>('all');
-  const [state, setState] = useState<State>('rest');
   if (!entry) return <p class="sim-empty">{t.sy.noPacks}</p>;
   const components = componentsOf(entry.pack, filter);
   const component = role ? (entry.located.components.find((c) => c.role === role) ?? null) : null;
-  const pick = (id: string, r?: string) => {
-    store.select(r ? { kind: 'system', id, role: r } : { kind: 'system', id });
-    setState('rest');
+  const sel = selection?.kind === 'system' && component ? selection : null;
+  // The state seen and edited, and the part edited, live in the selection: the Inspector edits them.
+  const state: State = sel?.state && statesOf(component!).includes(sel.state) ? sel.state : 'rest';
+  const partId = sel?.partId ?? null;
+  const pick = (id: string, r?: string) => store.select(r ? { kind: 'system', id, role: r } : { kind: 'system', id });
+  const missing = entry.editable && !store.readOnly.value ? ComponentRoleSchema.options.filter((r) => !entry.pack.components.some((c) => c.role === r)) : [];
+  const add = (r: string) => {
+    if (!entry.ref || !r) return;
+    const component: Component = { role: r as ComponentRole, deviceTypes: [...entry.pack.deviceTypes], root: { id: 'root', kind: 'box' } };
+    if (store.apply(addComponent(store.project.peek(), entry.ref.id, component), undefined, { code: 'addComponent', params: { kind: 'system', id: entry.ref.id, name: entry.name, role: r } })) {
+      setFilter('all');
+      pick(entry.key, r);
+    }
   };
   return (
     <div class="sim-system" data-open={component ? 'component' : 'lists'}>
@@ -72,6 +82,9 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
             ))}
           </ul>
         )}
+        {missing.length > 0 && (
+          <Select label={t.sy.addComponent} value="" options={[['', t.sy.addComponentPick], ...missing.map((r) => [r, t.sy.roles[r] ?? r] as const)]} onChange={add} />
+        )}
       </aside>
       <section class="sim-system-view" aria-label={component ? t.sy.roles[component.role] : t.sy.preview}>
         {component ? (
@@ -82,13 +95,20 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
               </button>
               <div class="sim-segmented" role="tablist" aria-label={t.sy.statesLabel}>
                 {statesOf(component).map((s) => (
-                  <button key={s} type="button" role="tab" aria-selected={state === s} onClick={() => setState(s)}>
+                  <button key={s} type="button" role="tab" aria-selected={state === s} onClick={() => sel && store.select({ ...sel, state: s })}>
                     {t.sy.states[s]}
                   </button>
                 ))}
               </div>
             </div>
-            <ComponentPreview ctx={ctx} entry={entry} component={component} state={state} />
+            <ComponentPreview
+              ctx={ctx}
+              entry={entry}
+              component={component}
+              state={state}
+              partId={partId}
+              onPart={(id) => sel && store.select({ ...sel, partId: id })}
+            />
           </>
         ) : (
           <p class="sim-empty">{t.sy.pickComponent}</p>
@@ -114,7 +134,21 @@ function frameFor(ctx: EditorContext, component: Component): { w: number; h: num
 }
 
 /** The component with example data, in the chosen state, scaled to the panel. */
-function ComponentPreview({ ctx, entry, component, state }: { ctx: EditorContext; entry: PackEntry; component: Component; state: State }) {
+function ComponentPreview({
+  ctx,
+  entry,
+  component,
+  state,
+  partId,
+  onPart,
+}: {
+  ctx: EditorContext;
+  entry: PackEntry;
+  component: Component;
+  state: State;
+  partId: string | null;
+  onPart: (id: string) => void;
+}) {
   const pack: SystemPack = entry.located;
   const scene = ctx.store.scene.value;
   const participant = ctx.store.participant.value;
@@ -129,6 +163,13 @@ function ComponentPreview({ ctx, entry, component, state }: { ctx: EditorContext
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // The part edited, outlined where it is drawn (a key of the keyboard is drawn once per key).
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.querySelectorAll('[data-picked]').forEach((x) => x.removeAttribute('data-picked'));
+    if (partId) el.querySelectorAll(`[data-part="${CSS.escape(partId)}"]`).forEach((x) => x.setAttribute('data-picked', ''));
+  });
   const device = frameFor(ctx, component);
   const full = FULL.has(component.role);
   const band = BANDS[component.role];
@@ -157,7 +198,16 @@ function ComponentPreview({ ctx, entry, component, state }: { ctx: EditorContext
       <PartView part={component.root} ctx={partCtx} />
     );
   return (
-    <div ref={box} class="sim-system-stage">
+    // A click picks the part under it; the parts tree in the Inspector is the keyboard's way.
+    <div
+      ref={box}
+      class="sim-system-stage"
+      onClick={(e) => {
+        const hit = (e.target as Element).closest('[data-part]');
+        const id = hit?.getAttribute('data-part');
+        if (id && box.current?.contains(hit)) onPart(id);
+      }}
+    >
       <div
         class="sim-system-device"
         data-component={component.role}
@@ -170,6 +220,7 @@ function ComponentPreview({ ctx, entry, component, state }: { ctx: EditorContext
           background: packColor(pack, 'background', '#000'),
           color: packColor(pack, 'text', '#fff'),
           transform: `scale(${scale})`,
+          '--sim-preview-scale': String(scale),
           display: 'flex',
           flexDirection: 'column',
           justifyContent: band || full ? 'stretch' : 'center',

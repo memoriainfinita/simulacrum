@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 a 3 hechas; sigue la parte 4, editor de componente.
+Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 a 4 hechas; sigue la parte 5: importar y exportar, los tres paquetes nuevos, el viaje por la red y borrar paquetes propios.
 
 ## Project
 
@@ -150,6 +150,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Parte 3, panel Sistema y tokens: `editor/SystemPanel.tsx` (paquetes del proyecto y los incluidos sin usar, componentes con filtro por tipo, vista del componente con el mismo dibujo que el runtime y pestañas de estado; en estrecho, lista o componente con Volver) y `editor/SystemInspector.tsx` en el Inspector (datos, colores y los del otro tema, tipografía, forma, transición, escrituras y fuentes, idioma de la escena, usos, Duplicar). Modelo en `editor/systemModel.ts`. Ediciones del núcleo en `core/src/edit/pack.ts` (`setPackToken`, `setPackFields`, `setOtherTheme`). Rutas `app:` en los paquetes propios para usar las fuentes de la app. `isSafeCss` pasa al núcleo
   - Pruebas de la parte 3: Vitest 205 en el núcleo y 134 en la app; `editor.e2e` en Chrome y Firefox con el panel Sistema, Duplicar, un token con deshacer y el móvil; actor, screen y scenes pasan; `data.e2e` pasa en Chrome
   - Resuelto el 2026-12-02: `data.e2e` comprobaba los archivos de caché (onda, fotograma) justo al verlos dibujados, y se escriben un momento después; ahora los espera. Los clics que no llegaban al empezar en Firefox no se repitieron en cinco pasadas, dos de ellas con otra tanda en paralelo
+  - Parte 4, editor de componente (V): `editor/ComponentInspector.tsx` en el Inspector cuando la selección lleva rol (datos del componente con tipos y "Al aparecer", árbol de partes con Alt y flechas, Suprimir y arrastre, propiedades de la parte en el estado elegido con lo cambiado marcado y "Como en reposo", contenido en reposo). La selección `system` gana `partId` y `state`; el panel marca la parte elegida (`data-picked`) y la elige con un clic; "Añadir componente" para los roles que faltan. Ediciones del núcleo en `core/src/edit/part.ts` (`setPartStyle`, `setPartContent`, `addPart`, `removePart`, `movePart`, `setComponentFields`, `addComponent`). `keepSelection` suelta la parte o el componente que un deshacer quita
+  - Pruebas de la parte 4: Vitest 212 en el núcleo y 134 en la app; `editor.e2e` en Chrome y Firefox con un estilo en Pulsado y su vuelta a reposo, una parte elegida en el dibujo, añadida, sacada de su caja con el teclado, metida en otra arrastrando, quitada y deshecho todo, y la hoja de la parte en el móvil
 
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26

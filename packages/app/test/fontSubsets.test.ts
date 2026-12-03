@@ -15,26 +15,38 @@ const project = (): Project => {
   return structuredClone(r.value);
 };
 
-const firstPart = (p: Project) => {
+const JP = 'app:fonts/noto-sans-jp/NotoSansJP.ttf';
+
+/** The first device's part, with a line of Japanese in its scene. */
+const firstPart = (p: Project, text = '今向かってる') => {
   const scene = p.scenes[0]!;
+  p.scenes[0] = { ...scene, name: `${scene.name} ${text}` };
   return { deviceId: scene.participants[0]!.deviceId, sceneId: scene.id };
 };
 
 describe('fonts cut for a device', () => {
-  it('names a cut of each font whose scripts the part writes, and the device reads it from there', () => {
+  it('names a cut of the Chinese, Japanese, Korean and emoji fonts the part writes; the others go whole', () => {
     const p = project();
     const { deviceId, sceneId } = firstPart(p);
     const { slice, subsets } = actorSlice(p, deviceId, [sceneId], '1.0.0');
     const fonts = subsets.map((s) => s.font);
-    expect(fonts).toContain('app:fonts/inter/Inter.ttf');
-    expect(fonts.some((f) => f.includes('arabic') || f.includes('noto-sans-jp'))).toBe(false);
+    expect(fonts).toContain(JP);
+    expect(fonts.some((f) => f.includes('inter') || f.includes('arabic') || f.includes('kr'))).toBe(false);
     for (const s of subsets) expect(s.path).toMatch(/^subsets\/[0-9a-f]{16}\.ttf$/);
     const device = slice.devices[0]!;
     const ref = slice.systems.find((s) => s.id === device.profile.systemId)!;
     expect(ref.subsets).toEqual(Object.fromEntries(subsets.map((s) => [s.font, s.path])));
     expect(loadProject(JSON.parse(JSON.stringify(slice)), projectChain, { actorSlice: true }).status).toBe('ok');
     const drawn = packOf(slice, device.profile.systemId, device.type)!;
-    expect(drawn.fonts.find((f) => f.family === 'Inter')!.file).toBe(ref.subsets!['app:fonts/inter/Inter.ttf']);
+    expect(drawn.fonts.find((f) => f.file.includes('jp') || f.file === ref.subsets![JP])!.file).toBe(ref.subsets![JP]);
+    expect(drawn.fonts.find((f) => f.family === 'Inter')!.file).toBe('app:fonts/inter/Inter.ttf');
+  });
+
+  it('for a part in Latin letters, cuts only the emoji font (the keyboard signs fall in its range)', () => {
+    const p = project();
+    const { deviceId, sceneId } = firstPart(p, 'ñ');
+    const { subsets } = actorSlice(p, deviceId, [sceneId], '1.0.0');
+    expect(subsets.map((s) => s.font)).toEqual(['app:fonts/noto-color-emoji/NotoColorEmoji-COLRv1.ttf']);
   });
 
   it('keeps the name while the characters stay, and changes it with the app version or the text', () => {
@@ -43,9 +55,9 @@ describe('fonts cut for a device', () => {
     const a = actorSlice(p, deviceId, [sceneId], '1.0.0').subsets;
     expect(actorSlice(p, deviceId, [sceneId], '1.0.0').subsets).toEqual(a);
     expect(actorSlice(p, deviceId, [sceneId], '1.0.1').subsets.map((s) => s.path)).not.toEqual(a.map((s) => s.path));
-    p.scenes[0] = { ...p.scenes[0]!, name: `${p.scenes[0]!.name} ŵ` };
+    p.scenes[0] = { ...p.scenes[0]!, name: `${p.scenes[0]!.name}、動かないで` };
     const b = actorSlice(p, deviceId, [sceneId], '1.0.0').subsets;
-    expect(b.find((s) => s.font.includes('inter'))!.path).not.toBe(a.find((s) => s.font.includes('inter'))!.path);
+    expect(b.find((s) => s.font === JP)!.path).not.toBe(a.find((s) => s.font === JP)!.path);
     expect(nameHash('x')).toMatch(/^[0-9a-f]{16}$/);
   });
 

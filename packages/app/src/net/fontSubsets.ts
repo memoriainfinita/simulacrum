@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The fonts a device is sent (board AQ): each font its pack may use, cut to
-// the characters its part of a scene draws, as subsets/<hash>.<ext>. The name
+// The fonts a device is sent (board AQ): the Chinese, Japanese, Korean and
+// emoji fonts its pack may use, cut to the characters its part of a scene
+// draws, as subsets/<hash>.<ext>; any other font goes whole. The name
 // comes from the font (and, for the app's own, the app's version) and the
 // characters, so it is known without cutting: the part names its files, and
 // a font whose characters did not change is not sent again. The cut runs only
@@ -18,6 +19,9 @@ export interface SubsetFile {
   font: string;
   codepoints: readonly number[];
 }
+
+/** Scripts whose fonts are cut: Chinese, Japanese, Korean and emoji, megabytes each. */
+const CUT: ReadonlySet<string> = new Set(['han', 'kana', 'hangul', 'emoji']);
 
 const parsed = new Map<string, [number, number][]>();
 function rangesOf(css: string): [number, number][] {
@@ -60,7 +64,8 @@ export function actorSlice(project: Project, deviceId: string, sceneIds: readonl
   const subsets: SubsetFile[] = [];
   const names: Record<string, string> = {};
   for (const font of pack.fonts) {
-    if (names[font.file]) continue;
+    // Only the heavy ones (board AQ): any other goes whole, so text that reaches the device live still has its letters.
+    if (names[font.file] || font.scripts.length === 0 || !font.scripts.every((s) => CUT.has(s))) continue;
     const css = font.scripts.map((s) => SCRIPT_RANGES[s]);
     const ranges = css.every((r) => r !== null) ? css.flatMap((r) => rangesOf(r!)) : null;
     const codepoints = ranges ? all.filter((cp) => ranges.some(([lo, hi]) => cp >= lo && cp <= hi)) : all;

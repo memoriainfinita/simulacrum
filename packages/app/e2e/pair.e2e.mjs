@@ -269,7 +269,7 @@ async function send() {
     const needs = await phone.evaluate(() => globalThis.simNeeds);
     step('sent to both', { ms: Date.now() - t0, phoneFiles: needs[0].length });
     assert.ok(needs[0].includes('scenes/scene-1.json') && needs[0].some((p) => p.startsWith('assets/')), 'the scene and its media');
-    assert.ok(needs[0].some((p) => /^subsets\/[0-9a-f]{16}\.ttf$/.test(p)), 'the pack fonts, cut');
+    assert.ok(needs[0].some((p) => /^subsets\/[0-9a-f]{16}\.ttf$/.test(p)), 'the emoji font, cut');
 
     // Again, only what changed: nothing.
     await dialog.getByRole('button', { name: 'Enviar a todos' }).click();
@@ -297,11 +297,11 @@ async function send() {
     await phone.waitForFunction(() => globalThis.simHost?.frame.value != null, null, { timeout: 20000 });
     const played = await phone.evaluate(() => ({ scene: globalThis.simHost.ctx.scene.id, device: globalThis.simHost.ctx.device.id }));
     assert.deepEqual(played, { scene: 'scene-1', device: 'dev-phone' });
-    // The phone draws with the cut it was sent, not with the app's whole font.
+    // The phone draws with the pack fonts; the heavy ones only as the cuts it was sent, never whole.
     await phone.waitForFunction(() => [...document.fonts].some((f) => f.family.startsWith('sim-') && f.status === 'loaded'), null, { timeout: 10000 });
-    const wholeFonts = await phone.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/fonts\/[^/]+\/[^/]+\.ttf/.test(n)));
-    assert.deepEqual(wholeFonts, [], 'no whole font fetched by the phone');
-    step('the phone draws with the fonts it was sent, cut');
+    const wholeFonts = await phone.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/fonts\/(noto-sans-(jp|sc|kr)|noto-color-emoji)\//.test(n)));
+    assert.deepEqual(wholeFonts, [], 'no whole Chinese, Japanese, Korean or emoji font fetched by the phone');
+    step('the phone draws with the pack fonts, the heavy ones cut');
     await laptop.getByRole('button', { name: 'Entrar en simulación' }).click();
     await laptop.waitForFunction(() => globalThis.simHost?.ctx.device.id === 'dev-laptop', null, { timeout: 20000 });
     step('both entered scene 1');

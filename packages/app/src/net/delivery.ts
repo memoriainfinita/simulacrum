@@ -9,7 +9,7 @@ import { APP_FILE, guardWhileRunning, projectForActor, type Project, type Wire }
 import type { MediaStore } from '../ports/mediaFiles.ts';
 import { projectFiles } from '../ports/projectRules.ts';
 import { hashBlob } from '../ports/sha256.ts';
-import { systemFiles, systemFolder } from '../system/packs.ts';
+import { systemFiles } from '../system/packs.ts';
 import { browserSubsetter } from '../system/subset.ts';
 import { actorSlice, cutFont, type SubsetFile } from './fontSubsets.ts';
 import { APP_VERSION } from './identity.ts';
@@ -351,10 +351,10 @@ export class Deliveries {
       if (data) out.push({ path: s.path, hash: s.path.slice('subsets/'.length).split('.')[0]!, bytes: data.size, data: async () => data });
     }
     const slice = projectForActor(project, deviceId, sceneIds);
-    // The images of the device's own pack go whole; its fonts went cut.
-    const fontFiles = new Set(slice.systems.flatMap((s) => s.pack?.fonts.map((f) => `${systemFolder(s)}/${f.file}`) ?? []));
-    const packImages = slice.systems.flatMap(systemFiles).filter((f) => !fontFiles.has(f));
-    for (const m of [...slice.media, ...packImages.map((file) => ({ file, hash: undefined, bytes: undefined }))]) {
+    // The files of the device's own pack go whole, but for the fonts that went cut.
+    const cut = new Set([...fonts.values()].map((s) => s.font));
+    const packWhole = slice.systems.flatMap(systemFiles).filter((f) => !cut.has(f));
+    for (const m of [...slice.media, ...packWhole.map((file) => ({ file, hash: undefined, bytes: undefined }))]) {
       const file = m.file;
       let hash = m.hash ?? this.hashes.get(file);
       let bytes = m.bytes;

@@ -30,12 +30,18 @@ const KEYS: Record<string, { css: keyof CSSProperties; length?: boolean }> = {
   opacity: { css: 'opacity' },
 };
 
+/** Colour and typography: with the pack's modo libre off, only its roles count here. */
+const BOUND: ReadonlySet<string> = new Set(['background', 'color', 'borderColor', 'font', 'fontSize', 'fontWeight']);
+
 export function elementCss(pack: SystemPack | null, style: Record<string, string> | undefined): CSSProperties {
   const out: Record<string, string> = {};
   if (!style) return out as CSSProperties;
+  const free = pack?.free !== false;
   for (const [key, raw] of Object.entries(style)) {
     const k = KEYS[key];
     if (!k) continue;
+    // An own value is kept in the project and drawn again when modo libre is back on.
+    if (!free && BOUND.has(key) && !ROLE.test(raw)) continue;
     let v = value(pack, raw);
     if (v === undefined) continue;
     if (k.length) v = px(v);

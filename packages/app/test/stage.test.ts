@@ -27,6 +27,13 @@ describe('stage helpers', () => {
     expect(elementCss(null, { background: 'color.accent' })).toEqual({});
   });
 
+  it('with modo libre off, own colours and typography are not drawn; roles and the rest are', () => {
+    const style = { background: 'color.accent', color: '#ff0000', borderColor: 'red', font: '700 20px serif', fontSize: '18', fontWeight: '700', radius: '4', padding: '8' };
+    const css = elementCss({ ...pack(), free: false }, style) as Record<string, string>;
+    expect(css).toEqual({ background: '#4a5a8f', borderRadius: '4px', padding: '8px' });
+    expect(Object.keys(elementCss(pack(), style))).toContain('fontSize');
+  });
+
   it('the keyboard layout follows the fiction language, English by default', () => {
     expect(layoutFor('es-ES')[1]!.map((k) => k.label).join('')).toBe('asdfghjklñ');
     expect(layoutFor('fr-FR')[1]!.map((k) => k.label).join('')).toBe('asdfghjkl');

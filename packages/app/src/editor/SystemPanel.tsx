@@ -5,7 +5,7 @@
 // When the panel is narrow (a phone) the lists and the component take the
 // whole panel in turn, with Volver.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { addComponent, ComponentRoleSchema, directionOf, formatFictionDate, formatFictionTime, type Component, type ComponentRole, type SystemPack } from '@simulacrum/core';
+import { addComponent, ComponentRoleSchema, freeComponentId, directionOf, formatFictionDate, formatFictionTime, type Component, type ComponentRole, type SystemPack } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import { fontVar, packFileUrl, usePackFonts } from '../system/fonts.ts';
 import { KeyboardView } from '../system/keyboard.tsx';
@@ -28,23 +28,26 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
   const openSystem = project.devices.find((d) => d.id === store.deviceId.value)?.profile.systemId;
   const key = selection?.kind === 'system' ? selection.id : (openSystem ?? entries[0]?.key);
   const entry = (key ? entries.find((e) => e.key === key) : undefined) ?? entries[0] ?? null;
-  const role = selection?.kind === 'system' && selection.id === entry?.key ? (selection.role ?? null) : null;
+  const componentId = selection?.kind === 'system' && selection.id === entry?.key ? (selection.component ?? null) : null;
   const [filter, setFilter] = useState<TypeFilter>('all');
   if (!entry) return <p class="sim-empty">{t.sy.noPacks}</p>;
   const components = componentsOf(entry.pack, filter);
-  const component = role ? (entry.located.components.find((c) => c.role === role) ?? null) : null;
+  const component = componentId ? (entry.located.components.find((c) => c.id === componentId) ?? null) : null;
   const sel = selection?.kind === 'system' && component ? selection : null;
   // The state seen and edited, and the part edited, live in the selection: the Inspector edits them.
   const state: State = sel?.state && statesOf(component!).includes(sel.state) ? sel.state : 'rest';
   const partId = sel?.partId ?? null;
-  const pick = (id: string, r?: string) => store.select(r ? { kind: 'system', id, role: r } : { kind: 'system', id });
-  const missing = entry.editable && !store.readOnly.value ? ComponentRoleSchema.options.filter((r) => !entry.pack.components.some((c) => c.role === r)) : [];
+  const pick = (id: string, c?: string) => store.select(c ? { kind: 'system', id, component: c } : { kind: 'system', id });
+  // A role can be added for the pack's device types that have none of it.
+  const lacking = (r: ComponentRole) => entry.pack.deviceTypes.filter((type) => !entry.pack.components.some((c) => c.role === r && c.deviceTypes.includes(type)));
+  const missing = entry.editable && !store.readOnly.value ? ComponentRoleSchema.options.filter((r) => lacking(r).length > 0) : [];
   const add = (r: string) => {
     if (!entry.ref || !r) return;
-    const component: Component = { role: r as ComponentRole, deviceTypes: [...entry.pack.deviceTypes], root: { id: 'root', kind: 'box' } };
-    if (store.apply(addComponent(store.project.peek(), entry.ref.id, component), undefined, { code: 'addComponent', params: { kind: 'system', id: entry.ref.id, name: entry.name, role: r } })) {
+    const role = r as ComponentRole;
+    const component: Component = { id: freeComponentId(entry.pack, role), role, deviceTypes: lacking(role), root: { id: 'root', kind: 'box' } };
+    if (store.apply(addComponent(store.project.peek(), entry.ref.id, component), undefined, { code: 'addComponent', params: { kind: 'system', id: entry.ref.id, name: entry.name, role, componentId: component.id } })) {
       setFilter('all');
-      pick(entry.key, r);
+      pick(entry.key, component.id);
     }
   };
   return (
@@ -77,8 +80,8 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
         ) : (
           <ul class="sim-system-list" aria-label={t.sy.components}>
             {components.map((c) => (
-              <li key={c.role}>
-                <button type="button" class="sim-system-item" aria-current={c.role === role ? 'true' : undefined} onClick={() => pick(entry.key, c.role)}>
+              <li key={c.id}>
+                <button type="button" class="sim-system-item" aria-current={c.id === componentId ? 'true' : undefined} onClick={() => pick(entry.key, c.id)}>
                   <span>{t.sy.roles[c.role]}</span>
                   <small>{typesText(c.deviceTypes)}</small>
                 </button>
@@ -90,7 +93,7 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
           <Select label={t.sy.addComponent} value="" options={[['', t.sy.addComponentPick], ...missing.map((r) => [r, t.sy.roles[r] ?? r] as const)]} onChange={add} />
         )}
       </aside>
-      <section class="sim-system-view" aria-label={component ? t.sy.roles[component.role] : t.sy.preview}>
+      <section class="sim-system-view" aria-label={component ? componentLabel(entry.pack, component) : t.sy.preview}>
         {component ? (
           <>
             <div class="sim-system-viewbar">
@@ -124,6 +127,12 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
 
 export function typesText(types: readonly string[]): string {
   return types.map((x) => t.sc.types[x as 'phone']).join(' · ');
+}
+
+/** The component's role, and its device types when the pack has another of that role. */
+export function componentLabel(pack: SystemPack, component: Component): string {
+  const role = t.sy.roles[component.role] ?? component.role;
+  return pack.components.some((c) => c !== component && c.id !== component.id && c.role === component.role) ? `${role} · ${typesText(component.deviceTypes)}` : role;
 }
 
 /** Where a component sits on the device: the whole screen, a band, or its own size. */
@@ -215,6 +224,7 @@ function ComponentPreview({
       <div
         class="sim-system-device"
         data-component={component.role}
+        data-component-id={component.id}
         lang={locale}
         dir={directionOf(locale)}
         style={{

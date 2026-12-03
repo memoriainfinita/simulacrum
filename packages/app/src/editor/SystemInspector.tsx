@@ -117,6 +117,8 @@ export function SystemInspector({ ctx, entry }: { ctx: EditorContext; entry: Pac
           <dd>{pack.license || '—'}</dd>
           <dt>{t.sy.forTypes}</dt>
           <dd>{typesText(pack.deviceTypes)}</dd>
+          <dt title={t.sy.freeTip}>{t.sy.free}</dt>
+          <dd>{pack.free === false ? t.sy.freeOff : t.sy.freeOn}</dd>
         </dl>
       ) : (
         <>
@@ -143,6 +145,10 @@ export function SystemInspector({ ctx, entry }: { ctx: EditorContext; entry: Pac
               })}
             </div>
           </fieldset>
+          <label class="sim-check" title={t.sy.freeTip}>
+            <input type="checkbox" checked={pack.free !== false} onChange={(e) => fields({ free: (e.target as HTMLInputElement).checked })} />
+            {t.sy.free}
+          </label>
         </>
       )}
 

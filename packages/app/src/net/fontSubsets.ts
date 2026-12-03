@@ -9,7 +9,7 @@
 // is not sent: the device never asks for it.
 import { projectForActor, type Project } from '@simulacrum/core';
 import { SCRIPT_RANGES } from '../system/fonts.ts';
-import { packOf } from '../system/packs.ts';
+import { fallbackRef, packOf } from '../system/packs.ts';
 import { codepointsOf, type FontSubsetter } from '../system/subset.ts';
 
 export interface SubsetFile {
@@ -55,8 +55,16 @@ export function nameHash(text: string): string {
  */
 export function actorSlice(project: Project, deviceId: string, sceneIds: readonly string[], version: string): { slice: Project; subsets: SubsetFile[] } {
   const slice = projectForActor(project, deviceId, sceneIds);
-  const device = slice.devices[0];
-  const ref = device && slice.systems.find((s) => s.id === device.profile.systemId);
+  let device = slice.devices[0];
+  let ref = device && slice.systems.find((s) => s.id === device!.profile.systemId);
+  // A pack in the trash: the device draws with the built-in one of its type, so it is sent that one, to take its cuts.
+  const stand = device && !ref ? fallbackRef(device.type) : null;
+  if (device && stand) {
+    device = { ...device, profile: { ...device.profile, systemId: stand.id } };
+    slice.devices = [device];
+    slice.systems = [...slice.systems.filter((s) => s.id !== stand.id), stand];
+    ref = stand;
+  }
   const pack = device && ref ? packOf(project, ref.id, device.type) : null;
   if (!device || !ref || !pack) return { slice, subsets: [] };
   const locales = [...new Set(slice.scenes.flatMap((s) => [s.locale, ...s.participants.map((p) => p.locale).filter((l): l is string => l !== undefined)]))];

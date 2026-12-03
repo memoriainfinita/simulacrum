@@ -135,6 +135,7 @@
  },
  "components": [
   {
+   "id": "statusBar",
    "role": "statusBar",
    "deviceTypes": [
     "phone",
@@ -234,6 +235,7 @@
    }
   },
   {
+   "id": "navigation",
    "role": "navigation",
    "deviceTypes": [
     "phone",
@@ -265,6 +267,7 @@
    }
   },
   {
+   "id": "notification",
    "role": "notification",
    "deviceTypes": [
     "phone",
@@ -403,6 +406,7 @@
    }
   },
   {
+   "id": "keyboard",
    "role": "keyboard",
    "deviceTypes": [
     "phone",
@@ -467,6 +471,7 @@
    }
   },
   {
+   "id": "call",
    "role": "call",
    "deviceTypes": [
     "phone",
@@ -570,6 +575,7 @@
    }
   },
   {
+   "id": "lockScreen",
    "role": "lockScreen",
    "deviceTypes": [
     "phone",

@@ -43,7 +43,7 @@ export type Selection =
    * A pack of the Sistema panel (board I), by its entry's key; the component
    * shown, the part edited and the state it is seen and edited in (board V).
    */
-  | { kind: 'system'; id: string; role?: string; partId?: string; state?: 'rest' | 'hover' | 'pressed' | 'dismissed' }
+  | { kind: 'system'; id: string; component?: string; partId?: string; state?: 'rest' | 'hover' | 'pressed' | 'dismissed' }
   | null;
 export type SaveState = 'saved' | 'pending' | 'failed';
 
@@ -187,11 +187,11 @@ export function createStore(options: StoreOptions): EditorStore {
     if (s?.kind === 'system' && !s.id.startsWith('builtin:')) {
       const ref = project.peek().systems.find((x) => x.id === s.id);
       const pack = ref?.pack;
-      const component = s.role ? pack?.components.find((c) => c.role === s.role) : undefined;
+      const component = s.component ? pack?.components.find((c) => c.id === s.component) : undefined;
       if (!ref) selection.value = null;
       else if (!pack) {
         // A built-in pack the project uses: its components do not change.
-      } else if (s.role && !component) selection.value = { kind: 'system', id: s.id };
+      } else if (s.component && !component) selection.value = { kind: 'system', id: s.id };
       else if (s.partId && component && !partPath(component.root, s.partId)) {
         const { partId: _, ...rest } = s;
         selection.value = rest;

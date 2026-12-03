@@ -35,6 +35,17 @@ describe('system pack', () => {
     expect(partCss(p, 'box', { background: 'url(evil)' }).background).toBeUndefined();
   });
 
+  it('borders on some sides, letter spacing, tabular figures and sizes from a shape role', () => {
+    const p = { ...pack(), tokens: { ...pack().tokens, shape: { ...pack().tokens.shape, tick: '6', tracking: '1.2' } } };
+    const css = partCss(p, 'text', { borderWidth: [0, 0, 1, { token: 'shape.tick' }], borderColor: '#fff', letterSpacing: { token: 'shape.tracking' }, numerals: 'tabular', width: { token: 'shape.tick' }, height: 'fill' });
+    expect(css.borderWidth).toBe('0px 0px 1px 6px');
+    expect(css.borderStyle).toBe('solid');
+    expect(css.letterSpacing).toBe('1.2px');
+    expect(css.fontVariantNumeric).toBe('tabular-nums');
+    expect(css.width).toBe('6px');
+    expect(css.height).toBe('100%');
+  });
+
   it('states override the base style', () => {
     const s = mergeStates({ background: 'red', opacity: 1 }, { pressed: { background: 'blue' } }, new Set(['pressed']));
     expect(s).toEqual({ background: 'blue', opacity: 1 });
@@ -83,6 +94,9 @@ describe('built-in packs and stand-ins', () => {
     for (const type of ['phone', 'tablet', 'pc', 'monitor'] as const) {
       for (const role of expectedRoles(type)) expect(componentFor(consola, role, type), `${type} ${role}`).not.toBeNull();
     }
+    // One notification for phone and tablet, from the top; another for PC and monitor, from the right.
+    expect(componentFor(consola, 'notification', 'tablet')!.id).toBe('notification');
+    expect(componentFor(consola, 'notification', 'monitor')).toMatchObject({ id: 'notification-pc', enter: { from: 'right' } });
     // Nothing borrowed: every token it names is its own.
     expect(withFallbacks(consola)).toBe(consola);
     const refs = JSON.stringify(consola.components).match(/"token":"[^"]+"/g)!.map((x) => x.slice(9, -1));

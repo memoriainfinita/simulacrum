@@ -297,16 +297,33 @@ function FrameFields({ el, onChange }: { el: Element; onChange: (frame: Element[
   );
 }
 
-/** Colours by role of the pack, or any colour; the rest as written (px when a bare number). */
+/**
+ * Colours by role of the pack, or any colour; the rest as written (px when a
+ * bare number). With the pack's modo libre off, colours and typography are its
+ * roles only: an own value already there stays in view, marked, to be taken out.
+ */
 function StyleFields({ el, pack, edit }: { el: Element; pack: ReturnType<EditorContext['packFor']>; edit: (style: Record<string, string> | undefined, gesture?: string) => void }) {
   const style = el.style ?? {};
-  const roles = pack ? Object.keys(pack.tokens.color) : [];
+  const free = pack?.free !== false;
+  // The roles of the pack itself; those a stand-in brought in to draw a role the pack lacks (fb-…) are not offered.
+  const own = (table: Record<string, string>) => Object.keys(table).filter((r) => !r.startsWith('fb-'));
+  const roles = pack ? own(pack.tokens.color) : [];
+  const typeRoles = pack ? own(pack.tokens.typography) : [];
   const set = (key: string, value: string | undefined, g?: string) => {
     const next = { ...style };
     if (value === undefined || value === '') delete next[key];
     else next[key] = value;
     edit(Object.keys(next).length === 0 ? undefined : next, g);
   };
+  /** An own value the pack does not allow: shown with why, and a way to take it out. */
+  const notAllowed = (key: (typeof COLOR_KEYS)[number] | (typeof OTHER_KEYS)[number]) => (
+    <div key={key} class="sim-style-row" data-not-allowed="">
+      <TextInput label={`${t.se.styleKeys[key]} · ${t.se.ownNotAllowed}`} mono value={style[key] ?? ''} commit={(text, g) => (set(key, text.trim(), g), true)} />
+      <button type="button" class="sim-link" title={t.se.ownNotAllowedTip} onClick={() => set(key, undefined)}>
+        {t.se.takeOut}
+      </button>
+    </div>
+  );
   return (
     <fieldset class="sim-field sim-style-fields">
       <legend>{t.se.style}</legend>
@@ -314,6 +331,7 @@ function StyleFields({ el, pack, edit }: { el: Element; pack: ReturnType<EditorC
         const v = style[key] ?? '';
         const isRole = v.startsWith('color.');
         const choice = v === '' ? '' : isRole ? v : '*';
+        if (!free && choice === '*') return notAllowed(key);
         const swatch = isRole && pack ? (pack.tokens.color as Record<string, string>)[v.slice(6)] : v;
         return (
           <div key={key} class="sim-style-row">
@@ -321,19 +339,36 @@ function StyleFields({ el, pack, edit }: { el: Element; pack: ReturnType<EditorC
             <Select
               label={t.se.styleKeys[key]}
               value={choice}
-              options={[['', t.se.byDefault], ...roles.map((r) => [`color.${r}`, `${t.se.colorRoles[r] ?? r} · ${t.se.roleTag}`] as const), ['*', t.se.otherColor]]}
+              options={[['', t.se.byDefault], ...roles.map((r) => [`color.${r}`, `${t.se.colorRoles[r] ?? r} · ${t.se.roleTag}`] as const), ...(free ? [['*', t.se.otherColor] as const] : [])]}
               onChange={(x) => set(key, x === '*' ? (isRole || v === '' ? '#ffffff' : v) : x)}
             />
             {choice === '*' && <TextInput label={t.se.colorValue} mono value={v} commit={(text, g) => (set(key, text, g), true)} />}
           </div>
         );
       })}
-      {OTHER_KEYS.map((key) => (
-        <TextInput key={key} label={t.se.styleKeys[key]} mono value={style[key] ?? ''} commit={(text, g) => (set(key, text.trim(), g), true)} />
-      ))}
+      {OTHER_KEYS.map((key) => {
+        const v = style[key] ?? '';
+        if (free || !TYPE_KEYS.has(key)) return <TextInput key={key} label={t.se.styleKeys[key]} mono value={v} commit={(text, g) => (set(key, text.trim(), g), true)} />;
+        if (key === 'font' && (v === '' || v.startsWith('typography.'))) {
+          return (
+            <Select
+              key={key}
+              label={t.se.styleKeys[key]}
+              value={v}
+              options={[['', t.se.byDefault], ...typeRoles.map((r) => [`typography.${r}`, `${t.sy.typeRoles[r] ?? r} · ${t.se.roleTag}`] as const)]}
+              onChange={(x) => set(key, x)}
+            />
+          );
+        }
+        // Size and weight have no role: without modo libre they are not offered.
+        return v === '' ? null : notAllowed(key);
+      })}
     </fieldset>
   );
 }
+
+/** What modo libre covers besides colours: typography. */
+const TYPE_KEYS: ReadonlySet<string> = new Set(['font', 'fontSize', 'fontWeight']);
 
 /**
  * A touch zone (board H): its destination is a shortcut to the Ir a pantalla

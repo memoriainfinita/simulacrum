@@ -22,6 +22,7 @@ const pack = (over: Partial<SystemPack> = {}): SystemPack => ({
   },
   components: [
     {
+      id: 'lock',
       role: 'lockScreen',
       deviceTypes: ['phone'],
       root: { id: 'r', kind: 'box', children: [{ id: 'bg', kind: 'image', image: 'images/wall.png' }, { id: 'n', kind: 'image', image: { slot: 'icon' } }] },

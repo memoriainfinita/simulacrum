@@ -49,6 +49,23 @@ describe('fonts cut for a device', () => {
     expect(subsets.map((s) => s.font)).toEqual(['app:fonts/noto-color-emoji/NotoColorEmoji-COLRv1.ttf']);
   });
 
+  it('a device whose pack is in the trash is sent the built-in one of its type, with its cuts', () => {
+    const p = project();
+    const { deviceId, sceneId } = firstPart(p);
+    const gone = p.devices.find((d) => d.id === deviceId)!.profile.systemId;
+    p.systems = p.systems.filter((s) => s.id !== gone);
+    const { slice, subsets } = actorSlice(p, deviceId, [sceneId], '1.0.0');
+    const device = slice.devices[0]!;
+    expect(device.profile.systemId).toBe('builtin-movil-oscuro');
+    expect(p.devices.find((d) => d.id === deviceId)!.profile.systemId).toBe(gone);
+    const ref = slice.systems.find((s) => s.id === device.profile.systemId)!;
+    expect(ref.path).toBe('systems/movil-oscuro');
+    expect(subsets.map((s) => s.font)).toContain(JP);
+    expect(ref.subsets![JP]).toBe(subsets.find((s) => s.font === JP)!.path);
+    expect(loadProject(JSON.parse(JSON.stringify(slice)), projectChain, { actorSlice: true })).toMatchObject({ status: 'ok', notices: [] });
+    expect(packOf(slice, device.profile.systemId, device.type)!.fonts.some((f) => f.file === ref.subsets![JP])).toBe(true);
+  });
+
   it('keeps the name while the characters stay, and changes it with the app version or the text', () => {
     const p = project();
     const { deviceId, sceneId } = firstPart(p);

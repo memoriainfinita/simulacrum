@@ -5,7 +5,7 @@
 // changes only that place of the pack and checks the pack against its schema.
 import * as v from 'valibot';
 import type { Project } from '../model/schema.ts';
-import { ComponentSchema, SystemPackSchema, isSafeCss, type Component, type ComponentRole, type Part, type PartStyle, type SystemPack } from '../model/system.ts';
+import { ComponentSchema, SystemPackSchema, componentClash, isSafeCss, type Component, type ComponentRole, type Part, type PartStyle, type SystemPack } from '../model/system.ts';
 import { notice } from '../notice.ts';
 import type { EditResult } from './history.ts';
 import { done } from './ops.ts';
@@ -23,13 +23,13 @@ interface At {
   base: Path;
 }
 
-function componentAt(project: Project, systemId: string, role: ComponentRole): At | EditResult {
+function componentAt(project: Project, systemId: string, componentId: string): At | EditResult {
   const sys = project.systems.findIndex((s) => s.id === systemId);
   if (sys < 0) return { status: 'refused', notice: notice('notFound', { kind: 'system', id: systemId }) };
   const ref = project.systems[sys]!;
   if (!ref.pack) return { status: 'refused', notice: notice('packNotEditable', { systemId }) };
-  const comp = ref.pack.components.findIndex((c) => c.role === role);
-  if (comp < 0) return { status: 'refused', notice: notice('notFound', { kind: 'component', id: role }) };
+  const comp = ref.pack.components.findIndex((c) => c.id === componentId);
+  if (comp < 0) return { status: 'refused', notice: notice('notFound', { kind: 'component', id: componentId }) };
   return { sys, comp, pack: ref.pack, name: ref.name, component: ref.pack.components[comp]!, base: ['systems', sys, 'pack', 'components', comp] };
 }
 
@@ -70,7 +70,7 @@ function checked(at: At, component: Component, systemId: string): EditResult | n
   return { status: 'refused', notice: notice('invalidEdit', { kind: 'system', id: systemId, path: v.getDotPath(issue) ?? '', message: issue.message }) };
 }
 
-const label = (code: string, at: At, systemId: string, role: ComponentRole) => ({ code, params: { kind: 'system', id: systemId, name: at.name, role } });
+const label = (code: string, at: At, systemId: string) => ({ code, params: { kind: 'system', id: systemId, name: at.name, role: at.component.role, componentId: at.component.id } });
 
 /** A string of a style value that would reach CSS as it is. */
 function unsafe(value: unknown): boolean {
@@ -91,8 +91,8 @@ function replacePart(root: Part, id: string, next: Part | null): Part {
  * Sets a style value of a part: at rest, or what a state changes over rest
  * (`undefined` takes the change back, and a state left with no change goes).
  */
-export function setPartStyle(project: Project, systemId: string, role: ComponentRole, partId: string, state: PartState, key: StyleKey, value: PartStyle[StyleKey] | undefined): EditResult {
-  const at = componentAt(project, systemId, role);
+export function setPartStyle(project: Project, systemId: string, componentId: string, partId: string, state: PartState, key: StyleKey, value: PartStyle[StyleKey] | undefined): EditResult {
+  const at = componentAt(project, systemId, componentId);
   if ('status' in at) return at;
   const found = partPath(at.component.root, partId);
   if (!found) return { status: 'refused', notice: notice('notFound', { kind: 'part', id: partId }) };
@@ -117,12 +117,12 @@ export function setPartStyle(project: Project, systemId: string, role: Component
   if (bad) return bad;
   const tx = new Tx(project);
   tx.set([...at.base, ...found.path], next);
-  return done(tx, label('partStyle', at, systemId, role));
+  return done(tx, label('partStyle', at, systemId));
 }
 
 /** Changes what a part shows: its text (literal or slot), icon or image. */
-export function setPartContent(project: Project, systemId: string, role: ComponentRole, partId: string, fields: { text?: Part['text'] | undefined; icon?: Part['icon'] | undefined; image?: Part['image'] | undefined }): EditResult {
-  const at = componentAt(project, systemId, role);
+export function setPartContent(project: Project, systemId: string, componentId: string, partId: string, fields: { text?: Part['text'] | undefined; icon?: Part['icon'] | undefined; image?: Part['image'] | undefined }): EditResult {
+  const at = componentAt(project, systemId, componentId);
   if ('status' in at) return at;
   const found = partPath(at.component.root, partId);
   if (!found) return { status: 'refused', notice: notice('notFound', { kind: 'part', id: partId }) };
@@ -133,12 +133,12 @@ export function setPartContent(project: Project, systemId: string, role: Compone
   if (bad) return bad;
   const tx = new Tx(project);
   tx.set([...at.base, ...found.path], next);
-  return done(tx, label('partContent', at, systemId, role));
+  return done(tx, label('partContent', at, systemId));
 }
 
 /** Adds a part inside a box, at `index` (the end by default). Its id must be new in the component. */
-export function addPart(project: Project, systemId: string, role: ComponentRole, parentId: string, part: Part, index?: number): EditResult {
-  const at = componentAt(project, systemId, role);
+export function addPart(project: Project, systemId: string, componentId: string, parentId: string, part: Part, index?: number): EditResult {
+  const at = componentAt(project, systemId, componentId);
   if ('status' in at) return at;
   const found = partPath(at.component.root, parentId);
   if (!found) return { status: 'refused', notice: notice('notFound', { kind: 'part', id: parentId }) };
@@ -154,12 +154,12 @@ export function addPart(project: Project, systemId: string, role: ComponentRole,
   const tx = new Tx(project);
   if (found.part.children) tx.insert([...at.base, ...found.path, 'children'], at_, part);
   else tx.set([...at.base, ...found.path, 'children'], [part]);
-  return done(tx, label('addPart', at, systemId, role));
+  return done(tx, label('addPart', at, systemId));
 }
 
 /** Takes a part and everything inside it out; the root stays. */
-export function removePart(project: Project, systemId: string, role: ComponentRole, partId: string): EditResult {
-  const at = componentAt(project, systemId, role);
+export function removePart(project: Project, systemId: string, componentId: string, partId: string): EditResult {
+  const at = componentAt(project, systemId, componentId);
   if ('status' in at) return at;
   if (at.component.root.id === partId) return { status: 'refused', notice: notice('invalidEdit', { kind: 'part', id: partId, path: 'root', message: 'the root stays' }) };
   const parent = parentOf(at.component.root, partId);
@@ -167,7 +167,7 @@ export function removePart(project: Project, systemId: string, role: ComponentRo
   const path = partPath(at.component.root, parent.parent.id)!.path;
   const tx = new Tx(project);
   tx.remove([...at.base, ...path, 'children'], parent.index);
-  return done(tx, label('removePart', at, systemId, role));
+  return done(tx, label('removePart', at, systemId));
 }
 
 /**
@@ -175,8 +175,8 @@ export function removePart(project: Project, systemId: string, role: ComponentRo
  * without the part): reorders it, nests it, or takes it out. Never into
  * itself or a part inside it.
  */
-export function movePart(project: Project, systemId: string, role: ComponentRole, partId: string, parentId: string, index: number): EditResult {
-  const at = componentAt(project, systemId, role);
+export function movePart(project: Project, systemId: string, componentId: string, partId: string, parentId: string, index: number): EditResult {
+  const at = componentAt(project, systemId, componentId);
   if ('status' in at) return at;
   const root = at.component.root;
   const from = parentOf(root, partId);
@@ -195,12 +195,12 @@ export function movePart(project: Project, systemId: string, role: ComponentRole
   if (bad) return bad;
   const tx = new Tx(project);
   tx.set([...at.base, 'root'], next);
-  return done(tx, label('movePart', at, systemId, role));
+  return done(tx, label('movePart', at, systemId));
 }
 
 /** The component's device types and how it appears. */
-export function setComponentFields(project: Project, systemId: string, role: ComponentRole, fields: { deviceTypes?: Component['deviceTypes']; enter?: Component['enter'] | undefined }): EditResult {
-  const at = componentAt(project, systemId, role);
+export function setComponentFields(project: Project, systemId: string, componentId: string, fields: { deviceTypes?: Component['deviceTypes']; enter?: Component['enter'] | undefined }): EditResult {
+  const at = componentAt(project, systemId, componentId);
   if ('status' in at) return at;
   const component = { ...at.component, ...fields } as Component;
   if ('enter' in fields && fields.enter === undefined) delete component.enter;
@@ -208,18 +208,26 @@ export function setComponentFields(project: Project, systemId: string, role: Com
   if (bad) return bad;
   const tx = new Tx(project);
   for (const [k, x] of Object.entries(fields)) tx.set([...at.base, k], x);
-  return done(tx, label('componentData', at, systemId, role));
+  return done(tx, label('componentData', at, systemId));
 }
 
-/** Adds a component for a role the pack lacks: a box to fill. */
+/** Adds a component for a role the pack lacks on some of its device types: a box to fill. */
 export function addComponent(project: Project, systemId: string, component: Component): EditResult {
   const sys = project.systems.findIndex((s) => s.id === systemId);
   if (sys < 0) return { status: 'refused', notice: notice('notFound', { kind: 'system', id: systemId }) };
   const ref = project.systems[sys]!;
   if (!ref.pack) return { status: 'refused', notice: notice('packNotEditable', { systemId }) };
-  if (ref.pack.components.some((c) => c.role === component.role)) return { status: 'refused', notice: notice('duplicateId', { kind: 'component', id: component.role }) };
   if (!v.safeParse(ComponentSchema, component).success) return { status: 'refused', notice: notice('invalidEdit', { kind: 'component', id: String((component as { role?: string }).role), path: '', message: 'invalid' }) };
+  if (componentClash([...ref.pack.components, component])) return { status: 'refused', notice: notice('duplicateId', { kind: 'component', id: component.id }) };
   const tx = new Tx(project);
   tx.push(['systems', sys, 'pack', 'components'], component);
-  return done(tx, { code: 'addComponent', params: { kind: 'system', id: systemId, name: ref.name, role: component.role } });
+  return done(tx, { code: 'addComponent', params: { kind: 'system', id: systemId, name: ref.name, role: component.role, componentId: component.id } });
+}
+
+/** A free id for a new component of this role in the pack: the role, or the role and a number. */
+export function freeComponentId(pack: SystemPack, role: ComponentRole): string {
+  const taken = new Set(pack.components.map((c) => c.id));
+  let id: string = role;
+  for (let n = 2; taken.has(id); n++) id = `${role}-${n}`;
+  return id;
 }

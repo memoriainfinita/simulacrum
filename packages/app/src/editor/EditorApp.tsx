@@ -118,7 +118,7 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
   const selection = ctx.store.selection.value;
   // A component of the Sistema panel opens in the panel itself, with Volver (board M3); one of its parts, in the sheet.
   const selected =
-    !selection || selection.kind === 'device' || (selection.kind === 'system' && selection.role && !selection.partId)
+    !selection || selection.kind === 'device' || (selection.kind === 'system' && selection.component && !selection.partId)
       ? null
       : selection.kind === 'screen'
         ? selection.screenId

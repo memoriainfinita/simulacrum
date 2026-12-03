@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as v from 'valibot';
 import { ProjectSchema, type Project } from '../model/schema.ts';
-import { SystemPackSchema, type SystemPack } from '../model/system.ts';
+import { SystemPackSchema, withComponentIds, type SystemPack } from '../model/system.ts';
 import { notice, type Notice } from '../notice.ts';
 import { checkIntegrity, type IntegrityOptions } from './integrity.ts';
 import { checkChain, migrateProject, versionOf, type Json, type MigrationChain } from './migrate.ts';
@@ -50,11 +50,19 @@ function mediaNotices(project: Project): Notice[] {
 
 /** Opens project.json: migrates an older one, refuses a newer one, validates and checks references. */
 export function loadProject(doc: unknown, chain: MigrationChain = projectChain, options: IntegrityOptions = {}): LoadResult<Project> {
-  return load(doc, chain, ProjectSchema, (p) => [...checkIntegrity(p, options), ...mediaNotices(p)]);
+  return load(packsWithIds(doc), chain, ProjectSchema, (p) => [...checkIntegrity(p, options), ...mediaNotices(p)]);
+}
+
+/** The packs a project carries, with an id on every component (see `withComponentIds`). */
+function packsWithIds(doc: unknown): unknown {
+  const systems = typeof doc === 'object' && doc !== null ? (doc as { systems?: unknown }).systems : undefined;
+  if (!Array.isArray(systems)) return doc;
+  const next = systems.map((s) => (typeof s === 'object' && s !== null && 'pack' in s ? { ...s, pack: withComponentIds((s as { pack: unknown }).pack) } : s));
+  return next.every((s, i) => s === systems[i] || (s as { pack: unknown }).pack === (systems[i] as { pack: unknown }).pack) ? doc : { ...(doc as object), systems: next };
 }
 
 export function loadSystemPack(doc: unknown, chain: MigrationChain = systemChain): LoadResult<SystemPack> {
-  return load(doc, chain, SystemPackSchema, (pack) =>
+  return load(withComponentIds(doc), chain, SystemPackSchema, (pack) =>
     pack.fonts
       .filter((f) => f.license === undefined)
       .map((f) => notice('fontWithoutLicense', { family: f.family })),

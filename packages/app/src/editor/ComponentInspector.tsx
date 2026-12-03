@@ -17,7 +17,6 @@ import {
   setPartStyle,
   SlotSchema,
   type Component,
-  type ComponentRole,
   type Device,
   type EditLabel,
   type EditResult,
@@ -30,7 +29,7 @@ import { t } from '../i18n.ts';
 import type { EditorContext } from './panels.tsx';
 import { Select, TextInput } from './RuleInspector.tsx';
 import { statesOf, type PackEntry } from './systemModel.ts';
-import { typesText } from './SystemPanel.tsx';
+import { componentLabel, typesText } from './SystemPanel.tsx';
 
 const TYPES: Device['type'][] = ['phone', 'tablet', 'pc', 'monitor'];
 const FROM = ['top', 'bottom', 'left', 'right', 'fade'] as const;
@@ -57,15 +56,16 @@ export function flatParts(root: Part): Row[] {
 
 const inside = (part: Part, id: string): boolean => part.id === id || (part.children ?? []).some((c) => inside(c, id));
 
-export function ComponentInspector({ ctx, entry, role, partId, state: asked }: { ctx: EditorContext; entry: PackEntry; role: string; partId: string | null; state: PartState }) {
+export function ComponentInspector({ ctx, entry, componentId, partId, state: asked }: { ctx: EditorContext; entry: PackEntry; componentId: string; partId: string | null; state: PartState }) {
   const { store } = ctx;
-  const component = entry.pack.components.find((c) => c.role === role);
+  const component = entry.pack.components.find((c) => c.id === componentId);
   if (!component) return null;
   const state: PartState = statesOf(component).includes(asked) ? asked : 'rest';
   const ro = !entry.editable || store.readOnly.value;
   const systemId = entry.ref?.id ?? '';
-  const r = role as ComponentRole;
-  const label = (code: string): EditLabel => ({ code, params: { kind: 'system', id: systemId, name: entry.name, role } });
+  const r = component.id;
+  const role = component.role;
+  const label = (code: string): EditLabel => ({ code, params: { kind: 'system', id: systemId, name: entry.name, role, componentId: r } });
   const apply = (result: EditResult, code: string, gesture?: string) => store.apply(result, gesture, label(code));
   const project = () => store.project.peek();
   const rows = flatParts(component.root);
@@ -97,8 +97,8 @@ export function ComponentInspector({ ctx, entry, role, partId, state: asked }: {
   const move = (id: string, parentId: string, index: number) => apply(movePart(project(), systemId, r, id, parentId, index), 'movePart');
 
   return (
-    <div class="sim-system-inspector sim-component-inspector" data-component={role}>
-      <h2 class="sim-inspector-title">{t.sy.roles[role] ?? role}</h2>
+    <div class="sim-system-inspector sim-component-inspector" data-component={role} data-component-id={r}>
+      <h2 class="sim-inspector-title">{componentLabel(entry.pack, component)}</h2>
       <p class="sim-system-facts">
         <button type="button" class="sim-link" onClick={() => store.select({ kind: 'system', id: entry.key })}>
           {t.sy.toPack(entry.name)}
@@ -335,7 +335,7 @@ function PartsTree({
 /** Which style values a part of each kind has, by group. */
 const GROUPS: { name: 'layout' | 'text' | 'size' | 'paint'; kinds: Part['kind'][]; keys: Key[] }[] = [
   { name: 'layout', kinds: ['box'], keys: ['direction', 'gap', 'padding', 'align', 'justify'] },
-  { name: 'text', kinds: ['text'], keys: ['font', 'fontSize', 'fontWeight', 'textAlign'] },
+  { name: 'text', kinds: ['text'], keys: ['font', 'fontSize', 'fontWeight', 'letterSpacing', 'numerals', 'textAlign'] },
   { name: 'size', kinds: KINDS, keys: ['width', 'height', 'grow', 'position', 'top', 'right', 'bottom', 'left'] },
   { name: 'paint', kinds: KINDS, keys: ['background', 'color', 'radius', 'borderWidth', 'borderColor', 'opacity'] },
 ];
@@ -345,8 +345,11 @@ const CHOICES: Partial<Record<Key, readonly string[]>> = {
   justify: ['start', 'center', 'end', 'between'],
   textAlign: ['start', 'center', 'end'],
   position: ['flow', 'absolute'],
+  numerals: ['proportional', 'tabular'],
 };
-const LENGTHS: ReadonlySet<Key> = new Set(['gap', 'padding', 'top', 'right', 'bottom', 'left', 'radius', 'borderWidth', 'fontSize']);
+const LENGTHS: ReadonlySet<Key> = new Set(['gap', 'padding', 'top', 'right', 'bottom', 'left', 'radius', 'borderWidth', 'fontSize', 'letterSpacing', 'width', 'height']);
+/** Values written as one for every side, or four: top, right, bottom, left. */
+const SIDED: ReadonlySet<Key> = new Set(['padding', 'borderWidth']);
 const PAINTS: ReadonlySet<Key> = new Set(['background', 'color', 'borderColor']);
 const SIDES: ReadonlySet<Key> = new Set(['top', 'right', 'bottom', 'left']);
 const OWN = '__own';
@@ -455,23 +458,16 @@ function StyleField({ pack, k, value, changed, ro, state, set }: { pack: SystemP
     const roles = Object.keys(pack.tokens.typography);
     return wrap(<Select label={label} value={shown(value)} options={[['', empty], ...roles.map((r) => [`typography.${r}`, t.sy.typeRoles[r] ?? r] as const)]} onChange={(x) => set(k, x === '' ? undefined : { token: x })} />);
   }
-  if (k === 'padding' && Array.isArray(value)) {
-    // Four sides: written as four numbers, or one value for all.
-    return wrap(
-      <TextInput
-        label={label}
-        mono
-        value={value.map(shown).join(' ')}
-        invalidHint={t.sy.badLength}
-        commit={(text, g) => {
-          const parts = text.trim().split(/\s+/);
-          if (parts.length !== 1 && parts.length !== 4) return false;
-          const nums = parts.map((p) => (/^shape\./.test(p) ? { token: p } : Number(p)));
-          if (nums.some((n) => typeof n === 'number' && !Number.isFinite(n))) return false;
-          return set(k, (nums.length === 1 ? nums[0] : nums) as never, g);
-        }}
-      />,
-    );
+  // Four sides: written as four numbers or shape roles, or one value for all.
+  const sided = (text: string, g?: string): boolean => {
+    const parts = text.trim().split(/\s+/);
+    if (parts.length !== 1 && parts.length !== 4) return false;
+    const nums = parts.map((p) => (/^shape\.[A-Za-z0-9_-]+$/.test(p) ? { token: p } : Number(p)));
+    if (nums.some((n) => typeof n === 'number' && !Number.isFinite(n))) return false;
+    return set(k, (nums.length === 1 ? nums[0] : nums) as never, g);
+  };
+  if (SIDED.has(k) && Array.isArray(value)) {
+    return wrap(<TextInput label={label} mono value={value.map(shown).join(' ')} invalidHint={t.sy.badLength} commit={sided} />);
   }
   const numeric = !PAINTS.has(k);
   const tokens = PAINTS.has(k) ? Object.keys(pack.tokens.color).map((r) => [`color.${r}`, t.se.colorRoles[r] ?? r] as const) : LENGTHS.has(k) ? Object.keys(pack.tokens.shape).map((r) => [`shape.${r}`, t.sy.shapeRoles[r] ?? r] as const) : [];
@@ -495,10 +491,11 @@ function StyleField({ pack, k, value, changed, ro, state, set }: { pack: SystemP
           label={t.sy.ownOf(name)}
           mono
           value={literal ? String(value) : ''}
-          invalidHint={numeric ? t.sy.badNumber : t.sy.unsafe}
+          invalidHint={SIDED.has(k) ? t.sy.badLength : numeric ? t.sy.badNumber : t.sy.unsafe}
           commit={(text, g) => {
             const s = text.trim();
             if (s === '') return false;
+            if (SIDED.has(k)) return sided(s, g);
             if (!numeric) return set(k, s as never, g);
             const n = Number(s);
             return Number.isFinite(n) && set(k, n as never, g);

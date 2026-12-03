@@ -78,8 +78,8 @@ function dataInspector(ctx: EditorContext, selection: NonNullable<Selection>) {
       const entry = entryOf(ctx.store.project.value, selection.id);
       if (!entry) return null;
       // A component of the pack (board V), in the state the panel shows.
-      if (selection.role) {
-        return <ComponentInspector key={`${entry.key}:${selection.role}`} ctx={ctx} entry={entry} role={selection.role} partId={selection.partId ?? null} state={selection.state ?? 'rest'} />;
+      if (selection.component) {
+        return <ComponentInspector key={`${entry.key}:${selection.component}`} ctx={ctx} entry={entry} componentId={selection.component} partId={selection.partId ?? null} state={selection.state ?? 'rest'} />;
       }
       return <SystemInspector key={entry.key} ctx={ctx} entry={entry} />;
     }

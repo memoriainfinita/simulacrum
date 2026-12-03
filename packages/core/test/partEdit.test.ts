@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../fixtures/v1/llamada-de-marta.json' with { type: 'json' };
 import { loadProject } from '../src/format/load.ts';
+import { projectChain } from '../src/format/versions.ts';
 import type { Project } from '../src/model/schema.ts';
 import type { SystemPack } from '../src/model/system.ts';
-import { addComponent, addPart, movePart, partPath, removePart, setComponentFields, setPartContent, setPartStyle } from '../src/edit/part.ts';
+import { addComponent, addPart, freeComponentId, movePart, partPath, removePart, setComponentFields, setPartContent, setPartStyle } from '../src/edit/part.ts';
 import { applyPatches } from '../src/edit/tx.ts';
 import type { EditResult } from '../src/edit/history.ts';
 import { structuredCloneJson } from './helpers.ts';
@@ -26,6 +27,7 @@ const own: SystemPack = {
   },
   components: [
     {
+      id: 'notification',
       role: 'notification',
       deviceTypes: ['phone'],
       root: {
@@ -114,8 +116,49 @@ describe('part edits', () => {
     const p = project();
     const r = setComponentFields(p, sid(p), 'notification', { enter: { from: 'top', durationUs: 200_000 }, deviceTypes: ['phone', 'tablet'] });
     expect(r.status === 'ok' && r.change.project.systems[0]!.pack!.components[0]).toMatchObject({ enter: { from: 'top' }, deviceTypes: ['phone', 'tablet'] });
-    const add = addComponent(p, sid(p), { role: 'dialog', deviceTypes: ['phone'], root: { id: 'root', kind: 'box' } });
+    const add = addComponent(p, sid(p), { id: 'dialog', role: 'dialog', deviceTypes: ['phone'], root: { id: 'root', kind: 'box' } });
     expect(add.status === 'ok' && add.change.project.systems[0]!.pack!.components.map((c) => c.role)).toEqual(['notification', 'dialog']);
-    expect(addComponent(p, sid(p), { role: 'notification', deviceTypes: ['phone'], root: { id: 'r', kind: 'box' } }).status).toBe('refused');
+    expect(addComponent(p, sid(p), { id: 'notification-2', role: 'notification', deviceTypes: ['phone'], root: { id: 'r', kind: 'box' } }).status).toBe('refused');
+    expect(addComponent(p, sid(p), { id: 'notification', role: 'notification', deviceTypes: ['pc'], root: { id: 'r', kind: 'box' } }).status).toBe('refused');
+  });
+
+  it('a role may have one component per device type, each edited by its id', () => {
+    const p = project();
+    expect(freeComponentId(p.systems[0]!.pack!, 'notification')).toBe('notification-2');
+    const add = addComponent(p, sid(p), { id: 'notification-2', role: 'notification', deviceTypes: ['pc'], root: { id: 'root', kind: 'box' } });
+    expect(add.status).toBe('ok');
+    const q = (add as { change: { project: Project } }).change.project;
+    const r = setPartStyle(q, sid(q), 'notification-2', 'root', 'rest', 'background', '#123456');
+    const comps = (r as { change: { project: Project } }).change.project.systems[0]!.pack!.components;
+    expect(comps[1]!.root.style).toEqual({ background: '#123456' });
+    expect(comps[0]!.root.style).toEqual(p.systems[0]!.pack!.components[0]!.root.style);
+    // Both for the phone would leave the phone two notifications.
+    expect(setComponentFields(q, sid(q), 'notification-2', { deviceTypes: ['pc', 'phone'] }).status).toBe('refused');
+  });
+
+  it('new style values: one-sided borders, letter spacing, tabular figures, sizes from a shape role', () => {
+    const p = project();
+    const steps: [Parameters<typeof setPartStyle>[5], Parameters<typeof setPartStyle>[6]][] = [
+      ['borderWidth', [0, 0, 1, 0]],
+      ['letterSpacing', 1.5],
+      ['numerals', 'tabular'],
+      ['width', { token: 'shape.card' }],
+    ];
+    let q = p;
+    for (const [key, value] of steps) {
+      const r = setPartStyle(q, sid(q), 'notification', 'title', 'rest', key, value);
+      expect(r.status, key).toBe('ok');
+      q = (r as { change: { project: Project } }).change.project;
+    }
+    expect(q.systems[0]!.pack!.components[0]!.root.children![0]!.style).toMatchObject({ borderWidth: [0, 0, 1, 0], letterSpacing: 1.5, numerals: 'tabular', width: { token: 'shape.card' } });
+  });
+
+  it('a component written without an id gets one from its role when the project is read', () => {
+    const p = project();
+    const doc = JSON.parse(JSON.stringify(p));
+    delete doc.systems[0].pack.components[0].id;
+    doc.systems[0].pack.components.push({ role: 'notification', deviceTypes: ['pc'], root: { id: 'r', kind: 'box' } });
+    const r = loadProject(doc, projectChain);
+    expect(r.status === 'ok' && r.value.systems[0]!.pack!.components.map((c) => c.id)).toEqual(['notification', 'notification-2']);
   });
 });

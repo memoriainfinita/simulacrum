@@ -46,12 +46,14 @@ export type ComponentRole = v.InferOutput<typeof ComponentRoleSchema>;
 export const TokenRefSchema = v.strictObject({ token: v.pipe(v.string(), v.regex(/^(color|shape|typography)\.[A-Za-z0-9_-]+$/)) });
 const Len = v.union([v.number(), TokenRefSchema]);
 const Paint = v.union([v.string(), TokenRefSchema]);
-const Size = v.union([v.number(), v.picklist(['fill', 'hug'])]);
+const Size = v.union([v.number(), v.picklist(['fill', 'hug']), TokenRefSchema]);
+/** One value for the four sides, or four in CSS order: top, right, bottom, left. */
+const Sides = v.union([Len, v.tuple([Len, Len, Len, Len])]);
 
 export const PartStyleSchema = v.strictObject({
   direction: v.exactOptional(v.picklist(['row', 'column'])),
   gap: v.exactOptional(Len),
-  padding: v.exactOptional(v.union([Len, v.tuple([Len, Len, Len, Len])])),
+  padding: v.exactOptional(Sides),
   align: v.exactOptional(v.picklist(['start', 'center', 'end', 'stretch'])),
   justify: v.exactOptional(v.picklist(['start', 'center', 'end', 'between'])),
   width: v.exactOptional(Size),
@@ -66,12 +68,16 @@ export const PartStyleSchema = v.strictObject({
   background: v.exactOptional(Paint),
   color: v.exactOptional(Paint),
   radius: v.exactOptional(Len),
-  borderWidth: v.exactOptional(Len),
+  /** A border on the sides whose width is not 0. */
+  borderWidth: v.exactOptional(Sides),
   borderColor: v.exactOptional(Paint),
   /** A typography role, CSS font shorthand ("600 15px Inter"). */
   font: v.exactOptional(TokenRefSchema),
   fontSize: v.exactOptional(Len),
   fontWeight: v.exactOptional(v.number()),
+  letterSpacing: v.exactOptional(Len),
+  /** `tabular`: every digit as wide as the others, for clocks and counters. */
+  numerals: v.exactOptional(v.picklist(['proportional', 'tabular'])),
   textAlign: v.exactOptional(v.picklist(['start', 'center', 'end'])),
   opacity: v.exactOptional(v.number()),
 });
@@ -108,6 +114,8 @@ export const PartSchema: v.GenericSchema<Part> = v.strictObject({
 }) as v.GenericSchema<Part>;
 
 export const ComponentSchema = v.strictObject({
+  /** Names the component in edits and in the selection; a pack may have two of one role, for different device types. */
+  id: IdSchema,
   role: ComponentRoleSchema,
   deviceTypes: v.array(DeviceTypeSchema),
   root: PartSchema,
@@ -116,13 +124,34 @@ export const ComponentSchema = v.strictObject({
 });
 export type Component = v.InferOutput<typeof ComponentSchema>;
 
-export const SystemPackSchema = v.strictObject({
+/** The first clash among components: an id used twice, or two of one role for the same device type. */
+export function componentClash(components: readonly { id: string; role: string; deviceTypes: readonly string[] }[]): string | null {
+  const ids = new Set<string>();
+  const drawn = new Set<string>();
+  for (const c of components) {
+    if (ids.has(c.id)) return `component id ${c.id} used twice`;
+    ids.add(c.id);
+    for (const type of c.deviceTypes) {
+      const key = `${c.role}/${type}`;
+      if (drawn.has(key)) return `two ${c.role} components for ${type}`;
+      drawn.add(key);
+    }
+  }
+  return null;
+}
+
+export const SystemPackSchema = v.pipe(v.strictObject({
   formatVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
   id: IdSchema,
   name: v.string(),
   author: v.string(),
   license: v.string(),
   deviceTypes: v.array(DeviceTypeSchema),
+  /**
+   * Modo libre (board I): whether the elements of the screens may set colours
+   * and typography of their own besides the pack's roles. On when absent.
+   */
+  free: v.exactOptional(v.boolean()),
   scripts: v.array(ScriptSchema),
   fonts: v.array(
     v.strictObject({
@@ -160,8 +189,35 @@ export const SystemPackSchema = v.strictObject({
     motion: v.strictObject({ transition: TransitionSchema }),
   }),
   components: v.array(ComponentSchema),
-});
+}), v.rawCheck(({ dataset, addIssue }) => {
+  if (!dataset.typed) return;
+  const clash = componentClash(dataset.value.components);
+  if (clash) addIssue({ message: clash, path: [{ type: 'object', origin: 'value', input: dataset.value, key: 'components', value: dataset.value.components }] });
+}));
 export type SystemPack = v.InferOutput<typeof SystemPackSchema>;
+
+/**
+ * A pack written before components had an id (during block 13, formats 5 and
+ * 2 unreleased) gets one from its role, in order: `notification`,
+ * `notification-2`. Anything that is not such a pack is returned as it is.
+ */
+export function withComponentIds(doc: unknown): unknown {
+  if (typeof doc !== 'object' || doc === null || !Array.isArray((doc as { components?: unknown }).components)) return doc;
+  const components = (doc as { components: unknown[] }).components;
+  if (components.every((c) => typeof c !== 'object' || c === null || 'id' in c)) return doc;
+  const taken = new Set(components.flatMap((c) => (typeof c === 'object' && c !== null && 'id' in c ? [String((c as { id: unknown }).id)] : [])));
+  return {
+    ...doc,
+    components: components.map((c) => {
+      if (typeof c !== 'object' || c === null || 'id' in c) return c;
+      const role = String((c as { role?: unknown }).role ?? 'component');
+      let id = role;
+      for (let n = 2; taken.has(id); n++) id = `${role}-${n}`;
+      taken.add(id);
+      return { id, ...c };
+    }),
+  };
+}
 
 /** Files the pack carries (its fonts and the images of its components), relative to its folder; not the app's. */
 export function packFiles(pack: SystemPack): string[] {

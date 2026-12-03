@@ -27,6 +27,8 @@ export interface PackFields {
   transition?: Transition;
   /** Theme of `color`. */
   theme?: 'light' | 'dark';
+  /** Modo libre: elements may set colours and typography of their own. */
+  free?: boolean;
 }
 
 type Located = { index: number; pack: SystemPack; name: string } | EditResult;

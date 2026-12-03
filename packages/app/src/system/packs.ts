@@ -172,6 +172,12 @@ export function withFallbacks(pack: SystemPack): SystemPack {
   return out;
 }
 
+/** A reference to the built-in pack that stands in for a type of device, to send in its place. */
+export function fallbackRef(type: DeviceType): SystemRef | null {
+  const pack = fallbackPack(type);
+  return pack ? { id: pack.id, name: pack.name, path: FALLBACK[type] } : null;
+}
+
 /** The pack a device of the project draws with; a pack that is gone is the built-in one of the device's type. */
 export function packOf(project: Pick<Project, 'systems'>, systemId: string, type?: DeviceType): SystemPack | null {
   const ref = project.systems.find((s) => s.id === systemId);

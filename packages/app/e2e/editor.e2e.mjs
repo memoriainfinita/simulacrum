@@ -477,6 +477,36 @@ async function run(name) {
     assert.equal(await store(() => globalThis.simEditor.store.selection.value.partId), undefined, 'the part undone leaves the selection');
     step('componente: a part picked on the drawing, added, moved out of its box by keys and into one by dragging, removed, undone');
 
+    // The format grown at the end of block 13: a border on one side, written as four values.
+    await insp.locator('[data-part-row="card"]').click();
+    const border = insp.locator('[data-style="borderWidth"]');
+    await border.locator('select').selectOption('__own');
+    await border.getByRole('textbox', { name: 'Grosor del borde, valor' }).fill('0 0 1 0');
+    await page.waitForFunction(() => JSON.stringify(globalThis.simEditor.store.project.value.systems.at(-1).pack.components.find((c) => c.role === 'notification').root.style.borderWidth) === '[0,0,1,0]');
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction(() => globalThis.simEditor.store.project.value.systems.at(-1).pack.components.find((c) => c.role === 'notification').root.style.borderWidth === undefined);
+    step('componente: a border on the bottom side only, undone');
+    // A second notification, for the PC the pack now covers: two of one role, each for its types.
+    await sys.getByRole('button', { name: /^Móvil oscuro \(copia\)/ }).click();
+    const packInsp = page.locator('.sim-system-inspector');
+    const typeStep = await store(() => globalThis.simEditor.store.history.value.done.length);
+    await packInsp.getByRole('button', { name: 'PC', exact: true }).click();
+    await sys.getByRole('combobox', { name: 'Añadir componente' }).selectOption('notification');
+    const notifications = await store(() => globalThis.simEditor.store.project.value.systems.at(-1).pack.components.filter((c) => c.role === 'notification').map((c) => ({ id: c.id, types: c.deviceTypes })));
+    assert.deepEqual(notifications, [{ id: 'notification', types: ['phone', 'tablet'] }, { id: 'notification-2', types: ['pc'] }]);
+    assert.equal(await sys.locator('.sim-system-list').nth(1).getByRole('button', { name: /^Notificación/ }).count(), 2, 'both listed');
+    assert.equal(await page.locator('.sim-component-inspector h2').innerText(), 'Notificación · PC', 'told apart by its types');
+    for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction((n) => globalThis.simEditor.store.history.value.done.length === n, typeStep);
+    step('componente: a notification for the PC beside the phone one, undone');
+    // Modo libre off: the elements of the screens take the pack's colour and typography roles only.
+    await sys.getByRole('button', { name: /^Móvil oscuro \(copia\)/ }).click();
+    await packInsp.getByRole('checkbox', { name: 'Modo libre' }).uncheck();
+    await page.waitForFunction(() => globalThis.simEditor.store.project.value.systems.at(-1).pack.free === false);
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction(() => globalThis.simEditor.store.project.value.systems.at(-1).pack.free === undefined);
+    step('modo libre: switched off in one step, undone');
+
     // The new built-in packs, listed until the project uses them.
     assert.match(await sys.getByRole('button', { name: /^Escritorio oscuro/ }).innerText(), /Incluido · PC · Monitor/);
     assert.match(await sys.getByRole('button', { name: /^Móvil claro/ }).innerText(), /Incluido · Móvil · Tableta/);

@@ -135,6 +135,7 @@
  },
  "components": [
   {
+   "id": "window",
    "role": "window",
    "deviceTypes": [
     "pc",
@@ -328,6 +329,7 @@
    }
   },
   {
+   "id": "taskbar",
    "role": "taskbar",
    "deviceTypes": [
     "pc",
@@ -502,6 +504,7 @@
    }
   },
   {
+   "id": "menu",
    "role": "menu",
    "deviceTypes": [
     "pc",
@@ -646,6 +649,7 @@
    }
   },
   {
+   "id": "desktop",
    "role": "desktop",
    "deviceTypes": [
     "pc",
@@ -803,6 +807,7 @@
    }
   },
   {
+   "id": "dialog",
    "role": "dialog",
    "deviceTypes": [
     "pc",
@@ -923,6 +928,7 @@
    }
   },
   {
+   "id": "notification",
    "role": "notification",
    "deviceTypes": [
     "pc",
@@ -1057,6 +1063,7 @@
    }
   },
   {
+   "id": "appIcon",
    "role": "appIcon",
    "deviceTypes": [
     "pc",
@@ -1138,6 +1145,7 @@
    }
   },
   {
+   "id": "lockScreen",
    "role": "lockScreen",
    "deviceTypes": [
     "pc",
@@ -1192,6 +1200,7 @@
    }
   },
   {
+   "id": "cursor",
    "role": "cursor",
    "deviceTypes": [
     "pc",

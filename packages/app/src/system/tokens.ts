@@ -43,13 +43,22 @@ function paint(pack: SystemPack, x: Paint | undefined): string | undefined {
 
 const FLEX = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between' } as const;
 
-function size(x: PartStyle['width'], axis: 'width' | 'height', out: CSSProperties): void {
+function size(pack: SystemPack, x: PartStyle['width'], axis: 'width' | 'height', out: CSSProperties): void {
   if (x === undefined) return;
-  if (typeof x === 'number') {
-    out[axis] = `${x}px`;
+  if (typeof x === 'number' || isRef(x)) {
+    const v = len(pack, x);
+    if (v === undefined) return;
+    out[axis] = v;
     out.flexShrink = 0;
   } else if (x === 'fill') out[axis] = '100%';
   else out[axis] = 'fit-content';
+}
+
+/** One value, or four in CSS order; a side that does not resolve is 0. */
+function sides(pack: SystemPack, x: Len | [Len, Len, Len, Len] | undefined): string | undefined {
+  if (x === undefined) return undefined;
+  if (!Array.isArray(x)) return len(pack, x);
+  return x.map((s) => len(pack, s) ?? '0').join(' ');
 }
 
 /** CSS for one part; `box` parts are flex containers, column by default. */
@@ -68,15 +77,12 @@ export function partCss(pack: SystemPack, kind: 'box' | 'text' | 'icon' | 'image
   }
   const gap = len(pack, style.gap);
   if (gap) out.gap = gap;
-  if (style.padding !== undefined) {
-    const p = Array.isArray(style.padding) ? style.padding : [style.padding, style.padding, style.padding, style.padding];
-    const parts = p.map((x) => len(pack, x) ?? '0');
-    out.padding = parts.join(' ');
-  }
+  const padding = sides(pack, style.padding);
+  if (padding) out.padding = padding;
   if (style.align) out.alignItems = FLEX[style.align];
   if (style.justify) out.justifyContent = FLEX[style.justify];
-  size(style.width, 'width', out);
-  size(style.height, 'height', out);
+  size(pack, style.width, 'width', out);
+  size(pack, style.height, 'height', out);
   if (style.grow !== undefined) {
     out.flexGrow = style.grow;
     out.flexBasis = 0;
@@ -97,7 +103,7 @@ export function partCss(pack: SystemPack, kind: 'box' | 'text' | 'icon' | 'image
     out.borderRadius = radius;
     out.overflow = 'hidden';
   }
-  const bw = len(pack, style.borderWidth);
+  const bw = sides(pack, style.borderWidth);
   if (bw) {
     out.borderStyle = 'solid';
     out.borderWidth = bw;
@@ -110,6 +116,9 @@ export function partCss(pack: SystemPack, kind: 'box' | 'text' | 'icon' | 'image
   const fs = len(pack, style.fontSize);
   if (fs) out.fontSize = fs;
   if (style.fontWeight !== undefined) out.fontWeight = style.fontWeight;
+  const ls = len(pack, style.letterSpacing);
+  if (ls) out.letterSpacing = ls;
+  if (style.numerals) out.fontVariantNumeric = style.numerals === 'tabular' ? 'tabular-nums' : 'proportional-nums';
   if (style.textAlign) out.textAlign = style.textAlign;
   if (style.opacity !== undefined) out.opacity = Math.max(0, Math.min(1, style.opacity));
   return out;

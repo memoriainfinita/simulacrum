@@ -115,7 +115,9 @@
    "lockDate": "small-caps 500 11px Inter, system-ui, 'Segoe UI', Roboto, sans-serif"
   },
   "shape": {
-   "radius": "0"
+   "radius": "0",
+   "tick": "6",
+   "tracking": "1.2"
   },
   "motion": {
    "transition": {
@@ -126,6 +128,7 @@
  },
  "components": [
   {
+   "id": "statusBar",
    "role": "statusBar",
    "deviceTypes": [
     "phone",
@@ -145,6 +148,15 @@
       0,
       16
      ],
+     "borderWidth": [
+      0,
+      0,
+      1,
+      0
+     ],
+     "borderColor": {
+      "token": "color.line"
+     },
      "color": {
       "token": "color.text"
      },
@@ -158,6 +170,9 @@
       "kind": "text",
       "text": {
        "slot": "time"
+      },
+      "style": {
+       "numerals": "tabular"
       }
      },
      {
@@ -176,6 +191,9 @@
       "style": {
        "font": {
         "token": "typography.label"
+       },
+       "letterSpacing": {
+        "token": "shape.tracking"
        },
        "color": {
         "token": "color.muted"
@@ -208,25 +226,12 @@
        "width": 22,
        "height": 14
       }
-     },
-     {
-      "id": "rule",
-      "kind": "box",
-      "style": {
-       "position": "absolute",
-       "background": {
-        "token": "color.line"
-       },
-       "bottom": 0,
-       "left": 0,
-       "right": 0,
-       "height": 1
-      }
      }
     ]
    }
   },
   {
+   "id": "navigation",
    "role": "navigation",
    "deviceTypes": [
     "phone",
@@ -256,12 +261,11 @@
    }
   },
   {
+   "id": "notification",
    "role": "notification",
    "deviceTypes": [
     "phone",
-    "tablet",
-    "pc",
-    "monitor"
+    "tablet"
    ],
    "enter": {
     "from": "top",
@@ -348,6 +352,9 @@
          "font": {
           "token": "typography.label"
          },
+         "letterSpacing": {
+          "token": "shape.tracking"
+         },
          "color": {
           "token": "color.muted"
          },
@@ -388,8 +395,12 @@
       "kind": "box",
       "style": {
        "position": "absolute",
-       "width": 6,
-       "height": 6,
+       "width": {
+        "token": "shape.tick"
+       },
+       "height": {
+        "token": "shape.tick"
+       },
        "top": -1,
        "left": -1,
        "background": {
@@ -402,8 +413,12 @@
       "kind": "box",
       "style": {
        "position": "absolute",
-       "width": 6,
-       "height": 6,
+       "width": {
+        "token": "shape.tick"
+       },
+       "height": {
+        "token": "shape.tick"
+       },
        "bottom": -1,
        "right": -1,
        "background": {
@@ -415,6 +430,188 @@
    }
   },
   {
+   "id": "notification-pc",
+   "role": "notification",
+   "deviceTypes": [
+    "pc",
+    "monitor"
+   ],
+   "enter": {
+    "from": "right",
+    "durationUs": 120000
+   },
+   "root": {
+    "id": "card",
+    "kind": "box",
+    "style": {
+     "direction": "column",
+     "gap": 4,
+     "width": "fill",
+     "padding": 12,
+     "background": {
+      "token": "color.surface"
+     },
+     "borderWidth": 1,
+     "borderColor": {
+      "token": "color.line"
+     },
+     "color": {
+      "token": "color.text"
+     }
+    },
+    "states": {
+     "hover": {
+      "background": {
+       "token": "color.pressed"
+      }
+     },
+     "pressed": {
+      "background": {
+       "token": "color.pressed"
+      }
+     },
+     "dismissed": {
+      "opacity": 0
+     }
+    },
+    "children": [
+     {
+      "id": "head",
+      "kind": "box",
+      "style": {
+       "direction": "row",
+       "align": "center",
+       "gap": 10
+      },
+      "children": [
+       {
+        "id": "icon",
+        "kind": "box",
+        "style": {
+         "width": 28,
+         "height": 28,
+         "align": "center",
+         "justify": "center",
+         "borderWidth": 1,
+         "borderColor": {
+          "token": "color.accent"
+         }
+        },
+        "children": [
+         {
+          "id": "icon-img",
+          "kind": "image",
+          "image": {
+           "slot": "icon"
+          },
+          "style": {
+           "width": "fill",
+           "height": "fill"
+          }
+         }
+        ]
+       },
+       {
+        "id": "app",
+        "kind": "text",
+        "text": {
+         "slot": "app"
+        },
+        "style": {
+         "font": {
+          "token": "typography.label"
+         },
+         "letterSpacing": {
+          "token": "shape.tracking"
+         },
+         "color": {
+          "token": "color.muted"
+         },
+         "grow": 1
+        }
+       },
+       {
+        "id": "close",
+        "kind": "icon",
+        "icon": "close",
+        "style": {
+         "width": 10,
+         "height": 10,
+         "color": {
+          "token": "color.muted"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "title",
+      "kind": "text",
+      "text": {
+       "slot": "title"
+      },
+      "style": {
+       "font": {
+        "token": "typography.title"
+       }
+      }
+     },
+     {
+      "id": "text",
+      "kind": "text",
+      "text": {
+       "slot": "text"
+      },
+      "style": {
+       "font": {
+        "token": "typography.note"
+       },
+       "color": {
+        "token": "color.body"
+       }
+      }
+     },
+     {
+      "id": "tick-a",
+      "kind": "box",
+      "style": {
+       "position": "absolute",
+       "width": {
+        "token": "shape.tick"
+       },
+       "height": {
+        "token": "shape.tick"
+       },
+       "top": -1,
+       "left": -1,
+       "background": {
+        "token": "color.accent"
+       }
+      }
+     },
+     {
+      "id": "tick-b",
+      "kind": "box",
+      "style": {
+       "position": "absolute",
+       "width": {
+        "token": "shape.tick"
+       },
+       "height": {
+        "token": "shape.tick"
+       },
+       "bottom": -1,
+       "right": -1,
+       "background": {
+        "token": "color.accent"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "keyboard",
    "role": "keyboard",
    "deviceTypes": [
     "phone",
@@ -434,6 +631,15 @@
      ],
      "background": {
       "token": "color.keyboard"
+     },
+     "borderWidth": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "borderColor": {
+      "token": "color.line"
      }
     },
     "children": [
@@ -481,25 +687,12 @@
         }
        }
       ]
-     },
-     {
-      "id": "rule",
-      "kind": "box",
-      "style": {
-       "position": "absolute",
-       "background": {
-        "token": "color.line"
-       },
-       "top": 0,
-       "left": 0,
-       "right": 0,
-       "height": 1
-      }
      }
     ]
    }
   },
   {
+   "id": "call",
    "role": "call",
    "deviceTypes": [
     "phone",
@@ -538,6 +731,9 @@
       "style": {
        "font": {
         "token": "typography.label"
+       },
+       "letterSpacing": {
+        "token": "shape.tracking"
        },
        "color": {
         "token": "color.muted"
@@ -599,8 +795,12 @@
         "kind": "box",
         "style": {
          "position": "absolute",
-         "width": 6,
-         "height": 6,
+         "width": {
+          "token": "shape.tick"
+         },
+         "height": {
+          "token": "shape.tick"
+         },
          "top": -1,
          "left": -1,
          "background": {
@@ -613,8 +813,12 @@
         "kind": "box",
         "style": {
          "position": "absolute",
-         "width": 6,
-         "height": 6,
+         "width": {
+          "token": "shape.tick"
+         },
+         "height": {
+          "token": "shape.tick"
+         },
          "bottom": -1,
          "right": -1,
          "background": {
@@ -628,6 +832,7 @@
    }
   },
   {
+   "id": "lockScreen",
    "role": "lockScreen",
    "deviceTypes": [
     "phone",
@@ -671,7 +876,8 @@
         "style": {
          "font": {
           "token": "typography.lockClock"
-         }
+         },
+         "numerals": "tabular"
         }
        },
        {
@@ -679,8 +885,12 @@
         "kind": "box",
         "style": {
          "position": "absolute",
-         "width": 6,
-         "height": 6,
+         "width": {
+          "token": "shape.tick"
+         },
+         "height": {
+          "token": "shape.tick"
+         },
          "top": -8,
          "left": -8,
          "background": {
@@ -700,6 +910,9 @@
        "font": {
         "token": "typography.lockDate"
        },
+       "letterSpacing": {
+        "token": "shape.tracking"
+       },
        "color": {
         "token": "color.muted"
        }
@@ -710,8 +923,13 @@
       "kind": "box",
       "style": {
        "width": "fill",
-       "height": 1,
-       "background": {
+       "borderWidth": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "borderColor": {
         "token": "color.line"
        }
       }
@@ -720,6 +938,7 @@
    }
   },
   {
+   "id": "dialog",
    "role": "dialog",
    "deviceTypes": [
     "phone",
@@ -842,8 +1061,12 @@
       "kind": "box",
       "style": {
        "position": "absolute",
-       "width": 6,
-       "height": 6,
+       "width": {
+        "token": "shape.tick"
+       },
+       "height": {
+        "token": "shape.tick"
+       },
        "top": -1,
        "left": -1,
        "background": {
@@ -855,6 +1078,7 @@
    }
   },
   {
+   "id": "appIcon",
    "role": "appIcon",
    "deviceTypes": [
     "phone",
@@ -932,6 +1156,7 @@
    }
   },
   {
+   "id": "window",
    "role": "window",
    "deviceTypes": [
     "pc",
@@ -968,7 +1193,16 @@
         0,
         0,
         10
-       ]
+       ],
+       "borderWidth": [
+        0,
+        0,
+        1,
+        0
+       ],
+       "borderColor": {
+        "token": "color.line"
+       }
       },
       "children": [
        {
@@ -991,7 +1225,16 @@
          "width": 28,
          "height": "fill",
          "align": "center",
-         "justify": "center"
+         "justify": "center",
+         "borderWidth": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "borderColor": {
+          "token": "color.line"
+         }
         },
         "states": {
          "hover": {
@@ -1011,20 +1254,6 @@
             "token": "color.text"
            }
           }
-         },
-         {
-          "id": "min-rule",
-          "kind": "box",
-          "style": {
-           "position": "absolute",
-           "background": {
-            "token": "color.line"
-           },
-           "left": 0,
-           "top": 0,
-           "bottom": 0,
-           "width": 1
-          }
          }
         ]
        },
@@ -1035,7 +1264,16 @@
          "width": 28,
          "height": "fill",
          "align": "center",
-         "justify": "center"
+         "justify": "center",
+         "borderWidth": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "borderColor": {
+          "token": "color.line"
+         }
         },
         "states": {
          "hover": {
@@ -1056,20 +1294,6 @@
             "token": "color.text"
            }
           }
-         },
-         {
-          "id": "max-rule",
-          "kind": "box",
-          "style": {
-           "position": "absolute",
-           "background": {
-            "token": "color.line"
-           },
-           "left": 0,
-           "top": 0,
-           "bottom": 0,
-           "width": 1
-          }
          }
         ]
        },
@@ -1080,7 +1304,16 @@
          "width": 28,
          "height": "fill",
          "align": "center",
-         "justify": "center"
+         "justify": "center",
+         "borderWidth": [
+          0,
+          0,
+          0,
+          1
+         ],
+         "borderColor": {
+          "token": "color.line"
+         }
         },
         "states": {
          "hover": {
@@ -1101,36 +1334,8 @@
            "width": 12,
            "height": 12
           }
-         },
-         {
-          "id": "close-rule",
-          "kind": "box",
-          "style": {
-           "position": "absolute",
-           "background": {
-            "token": "color.line"
-           },
-           "left": 0,
-           "top": 0,
-           "bottom": 0,
-           "width": 1
-          }
          }
         ]
-       },
-       {
-        "id": "titlebar-rule",
-        "kind": "box",
-        "style": {
-         "position": "absolute",
-         "background": {
-          "token": "color.line"
-         },
-         "bottom": 0,
-         "left": 0,
-         "right": 0,
-         "height": 1
-        }
        }
       ]
      },
@@ -1166,8 +1371,12 @@
       "kind": "box",
       "style": {
        "position": "absolute",
-       "width": 6,
-       "height": 6,
+       "width": {
+        "token": "shape.tick"
+       },
+       "height": {
+        "token": "shape.tick"
+       },
        "bottom": -1,
        "right": -1,
        "background": {
@@ -1179,6 +1388,7 @@
    }
   },
   {
+   "id": "taskbar",
    "role": "taskbar",
    "deviceTypes": [
     "pc",
@@ -1195,6 +1405,15 @@
      "background": {
       "token": "color.keyboard"
      },
+     "borderWidth": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "borderColor": {
+      "token": "color.line"
+     },
      "color": {
       "token": "color.text"
      }
@@ -1206,7 +1425,16 @@
       "style": {
        "width": 34,
        "align": "center",
-       "justify": "center"
+       "justify": "center",
+       "borderWidth": [
+        0,
+        1,
+        0,
+        0
+       ],
+       "borderColor": {
+        "token": "color.line"
+       }
       },
       "states": {
        "hover": {
@@ -1232,32 +1460,8 @@
           "token": "color.accent"
          }
         }
-       },
-       {
-        "id": "start-rule",
-        "kind": "box",
-        "style": {
-         "position": "absolute",
-         "background": {
-          "token": "color.line"
-         },
-         "left": 0,
-         "top": 0,
-         "bottom": 0,
-         "width": 1
-        }
        }
       ]
-     },
-     {
-      "id": "start-sep",
-      "kind": "box",
-      "style": {
-       "width": 1,
-       "background": {
-        "token": "color.line"
-       }
-      }
      },
      {
       "id": "app",
@@ -1273,6 +1477,15 @@
        ],
        "background": {
         "token": "color.surface"
+       },
+       "borderWidth": [
+        0,
+        0,
+        2,
+        0
+       ],
+       "borderColor": {
+        "token": "color.accent"
        }
       },
       "children": [
@@ -1285,20 +1498,6 @@
         "style": {
          "font": {
           "token": "typography.small"
-         }
-        }
-       },
-       {
-        "id": "app-bar",
-        "kind": "box",
-        "style": {
-         "position": "absolute",
-         "left": 0,
-         "right": 0,
-         "bottom": 0,
-         "height": 2,
-         "background": {
-          "token": "color.accent"
          }
         }
        }
@@ -1323,7 +1522,16 @@
         12,
         0,
         12
-       ]
+       ],
+       "borderWidth": [
+        0,
+        0,
+        0,
+        1
+       ],
+       "borderColor": {
+        "token": "color.line"
+       }
       },
       "children": [
        {
@@ -1353,43 +1561,17 @@
         "style": {
          "font": {
           "token": "typography.status"
-         }
-        }
-       },
-       {
-        "id": "tray-rule",
-        "kind": "box",
-        "style": {
-         "position": "absolute",
-         "background": {
-          "token": "color.line"
          },
-         "left": 0,
-         "top": 0,
-         "bottom": 0,
-         "width": 1
+         "numerals": "tabular"
         }
        }
       ]
-     },
-     {
-      "id": "rule",
-      "kind": "box",
-      "style": {
-       "position": "absolute",
-       "background": {
-        "token": "color.line"
-       },
-       "top": 0,
-       "left": 0,
-       "right": 0,
-       "height": 1
-      }
      }
     ]
    }
   },
   {
+   "id": "menu",
    "role": "menu",
    "deviceTypes": [
     "pc",
@@ -1429,6 +1611,9 @@
        "font": {
         "token": "typography.label"
        },
+       "letterSpacing": {
+        "token": "shape.tracking"
+       },
        "color": {
         "token": "color.muted"
        },
@@ -1452,17 +1637,30 @@
         10,
         0,
         10
-       ]
+       ],
+       "borderWidth": [
+        0,
+        0,
+        0,
+        2
+       ],
+       "borderColor": "transparent"
       },
       "states": {
        "hover": {
         "background": {
          "token": "color.pressed"
+        },
+        "borderColor": {
+         "token": "color.accent"
         }
        },
        "pressed": {
         "background": {
          "token": "color.pressed"
+        },
+        "borderColor": {
+         "token": "color.accent"
         }
        }
       },
@@ -1478,29 +1676,6 @@
           "token": "typography.menu"
          }
         }
-       },
-       {
-        "id": "item-1-bar",
-        "kind": "box",
-        "style": {
-         "position": "absolute",
-         "left": 0,
-         "top": 0,
-         "bottom": 0,
-         "width": 2,
-         "background": {
-          "token": "color.accent"
-         },
-         "opacity": 0
-        },
-        "states": {
-         "hover": {
-          "opacity": 1
-         },
-         "pressed": {
-          "opacity": 1
-         }
-        }
        }
       ]
      },
@@ -1508,9 +1683,14 @@
       "id": "sep",
       "kind": "box",
       "style": {
-       "height": 1,
        "width": "fill",
-       "background": {
+       "borderWidth": [
+        1,
+        0,
+        0,
+        0
+       ],
+       "borderColor": {
         "token": "color.line"
        }
       }
@@ -1527,17 +1707,30 @@
         10,
         0,
         10
-       ]
+       ],
+       "borderWidth": [
+        0,
+        0,
+        0,
+        2
+       ],
+       "borderColor": "transparent"
       },
       "states": {
        "hover": {
         "background": {
          "token": "color.pressed"
+        },
+        "borderColor": {
+         "token": "color.accent"
         }
        },
        "pressed": {
         "background": {
          "token": "color.pressed"
+        },
+        "borderColor": {
+         "token": "color.accent"
         }
        }
       },
@@ -1556,29 +1749,6 @@
           "token": "color.danger"
          }
         }
-       },
-       {
-        "id": "item-2-bar",
-        "kind": "box",
-        "style": {
-         "position": "absolute",
-         "left": 0,
-         "top": 0,
-         "bottom": 0,
-         "width": 2,
-         "background": {
-          "token": "color.accent"
-         },
-         "opacity": 0
-        },
-        "states": {
-         "hover": {
-          "opacity": 1
-         },
-         "pressed": {
-          "opacity": 1
-         }
-        }
        }
       ]
      }
@@ -1586,6 +1756,7 @@
    }
   },
   {
+   "id": "desktop",
    "role": "desktop",
    "deviceTypes": [
     "pc",
@@ -1717,8 +1888,12 @@
           "kind": "box",
           "style": {
            "position": "absolute",
-           "width": 6,
-           "height": 6,
+           "width": {
+            "token": "shape.tick"
+           },
+           "height": {
+            "token": "shape.tick"
+           },
            "bottom": -1,
            "right": -1,
            "background": {
@@ -1747,6 +1922,7 @@
    }
   },
   {
+   "id": "cursor",
    "role": "cursor",
    "deviceTypes": [
     "pc",

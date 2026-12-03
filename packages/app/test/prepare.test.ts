@@ -23,9 +23,9 @@ describe('Preparar', () => {
 
   it('checks what each kind of device needs (N, N2, AI)', () => {
     const ids = (type: Parameters<typeof checksFor>[0]) => checksFor(type).map((c) => (c.weight === 'required' ? c.id : `${c.id}:${c.weight}`));
-    expect(ids('phone')).toEqual(['installed', 'fullscreen', 'wakeLock', 'fit', 'orientation', 'sound', 'storage', 'calibration:later', 'offline']);
-    expect(ids('pc')).toEqual(['fullscreen', 'inputLock', 'noSleep:system', 'fit', 'sound', 'storage', 'calibration:later', 'offline', 'installed:optional']);
-    expect(ids('monitor')).toEqual(['fullscreen', 'noSleep:system', 'cursor', 'sound:optional', 'installed:optional']);
+    expect(ids('phone')).toEqual(['installed', 'fullscreen', 'wakeLock', 'fit', 'orientation', 'sound', 'storage', 'calibration:optional', 'offline']);
+    expect(ids('pc')).toEqual(['fullscreen', 'inputLock', 'noSleep:system', 'fit', 'sound', 'storage', 'calibration:optional', 'offline', 'installed:optional']);
+    expect(ids('monitor')).toEqual(['fullscreen', 'noSleep:system', 'cursor', 'sound:optional', 'calibration:optional', 'installed:optional']);
   });
 
   it('asks by hand what the browser cannot see (AS), the battery too without its API', () => {

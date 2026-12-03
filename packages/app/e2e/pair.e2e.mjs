@@ -183,7 +183,12 @@ async function assign() {
     assert.deepEqual(await a.locator('.sim-check-row').evaluateAll((l) => l.map((x) => x.dataset.check)), ['installed', 'fullscreen', 'wakeLock', 'fit', 'orientation', 'sound', 'storage', 'calibration', 'offline']);
     await a.locator('[data-check="sound"]').getByRole('button', { name: 'Probar' }).click();
     await a.locator('[data-check="sound"][data-state="ok"]').waitFor();
-    assert.equal(await a.locator('[data-check="calibration"] button').isDisabled(), true, 'calibration comes later');
+    // Calibration (AK) is optional here and opens from its row.
+    assert.equal(await a.locator('[data-check="calibration"][data-state="todo"] .sim-pill').textContent(), 'opcional');
+    await a.locator('[data-check="calibration"]').getByRole('button', { name: 'Calibrar' }).click();
+    await a.locator('.sim-calibration[data-calibration-step="1"]').waitFor();
+    await a.locator('.sim-calibration').getByRole('button', { name: 'Cerrar' }).click();
+    await a.locator('.sim-calibration').waitFor({ state: 'detached' });
     assert.equal(await a.locator('.sim-prep-head p').innerText(), 'Móvil de Ana · paso 2 de 4');
     await a.getByRole('button', { name: 'Siguiente' }).click();
     await a.getByRole('heading', { name: 'Antes de rodar' }).waitFor();

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import encodeQR from 'qr';
 import decodeQR from 'qr/decode.js';
 import { decodeDescription, encodeDescription, joinUrl } from '../src/net/pairingCode.ts';
-import { defaultDeviceName } from '../src/net/identity.ts';
+import { defaultDeviceName, windowSuffix } from '../src/net/identity.ts';
+import { outputWindowUrl } from '../src/net/localPair.ts';
 
 // An offer as Chrome writes it, with one mDNS host candidate (586 bytes in the 2026-11-04 test).
 const SDP = [
@@ -78,5 +79,28 @@ describe('device name', () => {
   it('names the browser and the system until the user gives a name', () => {
     expect(defaultDeviceName('Mozilla/5.0 (Linux; Android 14; 23078PND5G) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36')).toBe('Chrome · Android');
     expect(defaultDeviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0')).toBe('Firefox · Windows');
+  });
+});
+
+describe('output windows (AI)', () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+
+  it('a window opened by the central joins as actor, locally, with an id of its own and the offer after #', () => {
+    const u = new URL(outputWindowUrl('https://example.org/app/?join#OFFER', 'a1b2c3'));
+    expect(u.searchParams.get('as')).toBe('actor');
+    expect(u.searchParams.has('local')).toBe(true);
+    expect(u.searchParams.get('win')).toBe('a1b2c3');
+    expect(u.hash).toBe('#OFFER');
+  });
+
+  it('the window keeps its part of the id across reloads; an ordinary window has none', () => {
+    const store = memory();
+    expect(windowSuffix('?join&win=a1b2c3', store)).toBe('a1b2c3');
+    expect(windowSuffix('?join', store)).toBe('a1b2c3');
+    expect(windowSuffix('?join', memory())).toBeNull();
+    expect(windowSuffix('?join&win=../x', memory())).toBeNull();
   });
 });

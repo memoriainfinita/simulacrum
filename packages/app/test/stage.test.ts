@@ -4,6 +4,8 @@ import { elementCss } from '../src/actor/styles.ts';
 import { builtinPack } from '../src/system/packs.ts';
 import { layoutFor } from '../src/system/keyboard.tsx';
 import { fit } from '../src/actor/geometry.ts';
+import { initialShoot, temperatureTint } from '../src/actor/shoot.tsx';
+import { defaultTracking } from '@simulacrum/core';
 
 
 const pack = () => {
@@ -32,6 +34,23 @@ describe('stage helpers', () => {
     const css = elementCss({ ...pack(), free: false }, style) as Record<string, string>;
     expect(css).toEqual({ background: '#4a5a8f', borderRadius: '4px', padding: '8px' });
     expect(Object.keys(elementCss(pack(), style))).toContain('fontSize');
+  });
+
+  it('colour temperature: neutral at 6500 K, warmer takes blue away, colder takes red away', () => {
+    expect(temperatureTint(6500)).toEqual([255, 255, 255]);
+    const [r, , b] = temperatureTint(3200);
+    expect(r).toBe(255);
+    expect(b).toBeLessThan(150);
+    const [r2, , b2] = temperatureTint(7500);
+    expect(b2).toBe(255);
+    expect(r2).toBeLessThan(255);
+    expect(temperatureTint(99999)).toEqual(temperatureTint(7500));
+  });
+
+  it('the shooting layers start from the device: tracking as saved, the calibration or a neutral image', () => {
+    expect(initialShoot({})).toEqual({ tracking: false, colorTemperatureK: 6500, brightness: 1 });
+    const calibration = { screen: { type: 'phone' as const, width: 1080, height: 2400, refreshHz: 60 }, frames: { dropped: 0, total: 300 }, colorTemperatureK: 5600, brightness: 0.8 };
+    expect(initialShoot({ tracking: { ...defaultTracking(), enabled: true }, calibration })).toEqual({ tracking: true, colorTemperatureK: 5600, brightness: 0.8 });
   });
 
   it('the keyboard layout follows the fiction language, English by default', () => {

@@ -23,6 +23,8 @@ type Place = { with: string[]; direction?: 'left' | 'right' | 'above' | 'below' 
  */
 const FIRST_PLACE: Partial<Record<PanelId, Place>> = {
   takes: { with: ['operator', 'inspector'], direction: 'below' },
+  // Next to the Inspector or the operator, as another tab: it edits the device on show.
+  tracking: { with: ['inspector', 'operator'] },
 };
 
 // The UMD build is a CommonJS module; the bundler hands it over as the namespace or as its default export.

@@ -15,6 +15,8 @@ import { fit } from './geometry.ts';
 import type { ActorHost, Frame, Transition } from './host.ts';
 import { useMediaUrl } from './media.ts';
 import { role } from './styles.ts';
+import { ShootLayers } from './shoot.tsx';
+import encodeQR from 'qr';
 import { themedPack } from '../system/tokens.ts';
 import { fontVar, missingScripts, packFileUrl, usePackFonts } from '../system/fonts.ts';
 
@@ -103,6 +105,7 @@ export function Stage(props: StageProps) {
       >
         {frame && <DeviceScreen {...props} pack={pack} frame={frame} />}
       </div>
+      {frame && <ShootLayers ctx={host.ctx} files={props.files} state={host.shoot.value} slate={frame.view.slate || host.slateNow.value} />}
     </div>
   );
 }
@@ -203,6 +206,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
   if (view.preRoll) {
     return view.slate ? <Slate host={host} frame={frame} d={d} /> : <IdleScreen host={host} frame={frame} pack={pack} files={files} />;
   }
+  if (host.slateNow.value) return <Slate host={host} frame={frame} d={d} />;
 
   return (
     <>
@@ -330,32 +334,44 @@ function Slate({ host, frame, d }: { host: ActorHost; frame: Frame; d: DrawConte
   const { ctx } = host;
   const slate = ctx.scene.slate;
   const take = ctx.scene.takes.find((t) => t.id === frame.state.takeId);
-  const code = [take?.name ?? frame.state.takeId ?? '—', `R${frame.state.run}`, ctx.device.name].join(' · ');
-  const size = Math.max(1, slate.size);
-  const card = (children: ComponentChildren, style: CSSProperties) => (
-    <div data-slate style={{ position: 'absolute', background: '#fff', color: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', font: `700 ${Math.round(28 * size)}px system-ui, sans-serif`, gap: '0.3em', ...style }}>
-      {children}
-    </div>
-  );
+  const text = [take?.name ?? frame.state.takeId ?? '—', `R${frame.state.run}`, ctx.device.name].join(' · ');
+  const qr = slateQr(slateCode(ctx.scene.id, frame.state.takeId, frame.state.run, ctx.device.id));
+  const { width: W, height: H } = ctx.device.profile;
+  const short = Math.min(W, H);
   if (slate.layout === 'corner') {
-    // The flow's first screen, still, around the code.
+    // The flow's first screen, still, around the code; the code never under 15 % of the short side.
+    const side = Math.round(Math.max(0.15, slate.size) * short);
     const first = ctx.screens.get(frame.view.screenId);
     return (
       <>
         {first && <ScreenView screen={first} d={d} />}
-        {card(<span>{code}</span>, { right: '12px', bottom: '12px', padding: '0.4em 0.6em', borderRadius: '8px', font: `700 ${Math.round(16 * size)}px system-ui, sans-serif` })}
+        <div data-slate="corner" role="img" aria-label={text} style={{ position: 'absolute', right: '12px', bottom: '12px', width: `${side}px`, height: `${side}px`, background: '#fff' }} dangerouslySetInnerHTML={{ __html: qr }} />
       </>
     );
   }
-  return card(
-    [
-      <span key="c">{code}</span>,
-      <span key="s" style={{ fontWeight: 400, fontSize: '0.6em' }}>
-        {ctx.scene.name}
-      </span>,
-    ],
-    { inset: 0 },
+  const side = Math.round(short * 0.6);
+  return (
+    <div data-slate="full" style={{ position: 'absolute', inset: 0, background: '#fff', color: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: `${Math.round(short * 0.04)}px` }}>
+      <div role="img" aria-label={text} style={{ width: `${side}px`, height: `${side}px` }} dangerouslySetInnerHTML={{ __html: qr }} />
+      <span style={{ font: `700 ${Math.round(short * 0.07)}px ui-monospace, monospace` }}>{text}</span>
+      <span style={{ font: `400 ${Math.round(short * 0.04)}px system-ui, sans-serif` }}>{ctx.scene.name}</span>
+    </div>
   );
+}
+
+/**
+ * What the slate's code says, for post to line the recording up with the
+ * input log and the clean video: scene, take, run and device. Its last frame
+ * is 00:00 of the scene clock.
+ */
+export function slateCode(sceneId: string, takeId: string | null, run: number, deviceId: string): string {
+  const q = new URLSearchParams({ s: sceneId, t: takeId ?? '', r: String(run), d: deviceId });
+  return `simulacrum:slate?${q.toString()}`;
+}
+
+/** The QR as SVG filling its box, black on white with a one-module border. */
+function slateQr(code: string): string {
+  return encodeQR(code, 'svg', { ecc: 'medium', border: 1 }).replace('<svg ', '<svg width="100%" height="100%" shape-rendering="crispEdges" ');
 }
 
 /**

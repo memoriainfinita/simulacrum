@@ -4,7 +4,7 @@
 // layout belongs to the user, not to the scene. The dock itself is kept in
 // dockview's own serialized form; this module only builds, checks and cleans it.
 
-export const PANELS = ['stage', 'map', 'screen', 'inspector', 'timeline', 'system', 'operator', 'takes', 'media', 'variables'] as const;
+export const PANELS = ['stage', 'map', 'screen', 'inspector', 'timeline', 'system', 'operator', 'takes', 'media', 'variables', 'tracking'] as const;
 export type PanelId = (typeof PANELS)[number];
 export const isPanel = (v: unknown): v is PanelId => typeof v === 'string' && (PANELS as readonly string[]).includes(v);
 
@@ -70,7 +70,7 @@ const FACTORY: Record<BuiltInId, Tree> = {
   // Building the flow: the map gets the room, the devices in a corner.
   edit: split(1, split(0.74, tabs(0.7, 'map', 'screen', 'system'), tabs(0.3, 'timeline', 'media', 'variables')), split(0.26, tabs(0.6, 'inspector'), tabs(0.4, 'stage'))),
   // Shooting: the devices and the clock, the operator's controls and the takes.
-  operator: split(1, split(0.7, tabs(0.65, 'stage'), tabs(0.35, 'timeline')), split(0.3, tabs(0.6, 'operator'), tabs(0.4, 'takes'))),
+  operator: split(1, split(0.7, tabs(0.65, 'stage'), tabs(0.35, 'timeline')), split(0.3, tabs(0.6, 'operator', 'tracking'), tabs(0.4, 'takes'))),
 };
 
 const W = 1200;

@@ -317,6 +317,8 @@ Modo tracking:
 - Imagen, ajuste (cubrir, contener, estirar, mosaico), escala, margen, brillo y fondo
 - Perfil por dispositivo, aplicable a varios dispositivos
 - La misma imagen se adapta a móvil vertical, tableta y televisión
+- [dicho] En modo tracking el flujo sigue debajo y los toques llegan; el operador lo enciende y apaga en directo y el proyecto guarda el punto de partida (2026-12-03)
+- [verificado] Se oculta mientras dura la claqueta, que tiene que llegar a la cámara (2026-12-03)
 
 Proyecto y envío:
 
@@ -454,6 +456,9 @@ Esquema del tablero Y del lienzo, en cinco capas; cada capa usa la de debajo. Ac
 - Ajuste de temperatura de color
 - Modo tracking: puede ser una imagen, responsive y configurable por el supervisor de efectos visuales
 - [dicho] Calibración del dispositivo: se diseña (2026-11-05); diseño en el tablero AK, aceptado el 2026-11-25 (patrón de parpadeo, fps reales, corrección de la imagen, perfil por dispositivo)
+- [dicho] Una sola escala de temperatura, 2700–7500 K, con 6500 K como neutra; la temperatura del operador es una orden en directo sobre la del perfil (2026-12-03)
+- [dicho] Una calibración hecha sin central se guarda en el aparato y se envía al volver a emparejar (2026-12-03)
+- [verificado] Las capas de rodaje (tracking, temperatura, brillo de calibración) van aparte del brillo de la ficción, para que el vídeo limpio las quite (2026-12-03)
 
 ## Captura y exportación
 

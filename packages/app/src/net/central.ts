@@ -4,6 +4,7 @@
 // once, so the QR on screen always works for the next one. Each linked device
 // gets the roster of the scene (board AX): its devices and who holds each;
 // an actor asks for one with `assign`, and every device gets the new roster.
+import { listenLocalAnswers } from './localPair.ts';
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import { requestAssign, type Assignments, type Project, type Scene, type Wire } from '@simulacrum/core';
 import { browserClock } from '../ports/clock.ts';
@@ -195,7 +196,7 @@ export function rosterSource(project: Project, scene: Scene): RosterSource {
   return {
     projectId: project.id,
     scene: { id: scene.id, name: scene.name },
-    devices: devices.map((d) => ({ id: d.id, name: d.name, type: d.type, profile: { width: d.profile.width, height: d.profile.height, orientation: d.profile.orientation } })),
+    devices: devices.map((d) => ({ id: d.id, name: d.name, type: d.type, profile: { width: d.profile.width, height: d.profile.height, orientation: d.profile.orientation }, ...(d.calibration ? { calibration: d.calibration } : {}) })),
   };
 }
 
@@ -203,6 +204,10 @@ let central: CentralNet | null = null;
 
 /** One per page: the editor is the central while it is open. */
 export function centralNet(): CentralNet {
-  central ??= new CentralNet(new URL('./', location.href).href);
+  if (!central) {
+    central = new CentralNet(new URL('./', location.href).href);
+    // Output windows of this browser answer without a QR (board AI).
+    listenLocalAnswers(central);
+  }
   return central;
 }

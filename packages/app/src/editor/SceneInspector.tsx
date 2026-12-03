@@ -6,7 +6,9 @@
 // taking it out of the scene or deleting it.
 import { useRef, useState } from 'preact/hooks';
 import {
+  applyCalibration,
   eventOnDevice,
+  profileFits,
   moveToTrash,
   removeFromScene,
   resizeDevice,
@@ -176,7 +178,89 @@ export function SceneInspector({ ctx }: { ctx: EditorContext }) {
           })}
         </ul>
       </section>
+      <SlateFields ctx={ctx} />
     </form>
+  );
+}
+
+const SLATE_DURATIONS = [250_000, 500_000, 1_000_000] as const;
+
+/** The scene's slate (board AP): on or off, length, where, the corner size and the devices that draw it. */
+function SlateFields({ ctx }: { ctx: EditorContext }) {
+  const { store } = ctx;
+  const project = store.project.value;
+  const scene = store.scene.value;
+  const slate = scene.slate;
+  const ref = { kind: 'scene' as const, sceneId: scene.id };
+  const set = (next: Partial<typeof slate>) => store.apply(update(store.project.peek(), ref, { slate: { ...store.scene.peek().slate, ...next } }), undefined, { code: 'slate', params: { name: scene.name } });
+  const devices = scene.participants.flatMap((p) => project.devices.filter((d) => d.id === p.deviceId));
+  return (
+    <section class="sim-rules" aria-label={t.sc.slate.heading} data-slate-fields>
+      <h3>{t.sc.slate.heading}</h3>
+      <label class="sim-check" title={t.sc.slate.enabledTip}>
+        <input type="checkbox" checked={slate.enabled} onChange={(e) => set({ enabled: e.currentTarget.checked })} />
+        {t.sc.slate.enabled}
+      </label>
+      <fieldset class="sim-field sim-seg" disabled={!slate.enabled}>
+        <legend>{t.sc.slate.duration}</legend>
+        {SLATE_DURATIONS.map((us) => (
+          <label key={us} class="sim-check">
+            <input type="radio" name="sim-slate-duration" checked={slate.durationUs === us} onChange={() => set({ durationUs: us })} />
+            {t.sc.slate.seconds((us / 1_000_000).toLocaleString(t.locale))}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset class="sim-field sim-seg" disabled={!slate.enabled}>
+        <legend>{t.sc.slate.where}</legend>
+        <label class="sim-check">
+          <input type="radio" name="sim-slate-layout" checked={slate.layout === 'full'} onChange={() => set({ layout: 'full' })} />
+          {t.sc.slate.full}
+        </label>
+        <label class="sim-check">
+          <input type="radio" name="sim-slate-layout" checked={slate.layout === 'corner'} onChange={() => set({ layout: 'corner' })} />
+          {t.sc.slate.corner}
+        </label>
+      </fieldset>
+      {slate.layout === 'corner' && (
+        <label class="sim-field" title={t.sc.slate.sizeTip}>
+          <span>{t.sc.slate.size}</span>
+          <input
+            type="number"
+            min={15}
+            max={100}
+            step={1}
+            disabled={!slate.enabled}
+            value={Math.round(slate.size * 100)}
+            onChange={(e) => {
+              const v = Number(e.currentTarget.value);
+              if (Number.isFinite(v)) set({ size: Math.max(15, Math.min(100, Math.round(v))) / 100 });
+            }}
+          />
+        </label>
+      )}
+      <fieldset class="sim-field" disabled={!slate.enabled}>
+        <legend>{t.sc.slate.devices}</legend>
+        {devices.map((d) => (
+          <label key={d.id} class="sim-check" title={d.type === 'pc' ? t.sc.slate.pcTip : undefined}>
+            <input
+              type="checkbox"
+              checked={slate.deviceIds.includes(d.id)}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                const ids = store.scene.peek().slate.deviceIds.filter((x) => x !== d.id);
+                set({ deviceIds: on ? devices.map((x) => x.id).filter((x) => x === d.id || ids.includes(x)) : ids });
+              }}
+            />
+            {d.name}
+          </label>
+        ))}
+      </fieldset>
+      {slate.enabled && slate.deviceIds.length === 0 && (
+        <p class="sim-warn" role="status">
+          {t.sc.slate.none}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -490,6 +574,7 @@ export function DeviceSettings({ ctx, participant, device }: { ctx: EditorContex
           </fieldset>
         </section>
       )}
+      <CalibrationFields ctx={ctx} device={device} />
 
       <div class="sim-inspector-actions">
         <button type="button" class="sim-button" aria-expanded={confirm === 'remove'} onClick={() => setConfirm(confirm === 'remove' ? null : 'remove')}>
@@ -523,5 +608,78 @@ export function DeviceSettings({ ctx, participant, device }: { ctx: EditorContex
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * The device's calibration profile (boards AK and M5): what it was made on and
+ * what it corrects, "Aplicar a otro dispositivo" with a warning when the
+ * screen differs, and taking it away. The profile itself is measured on the
+ * device, with "Calibrar" in Preparar or in the operator's panel.
+ */
+function CalibrationFields({ ctx, device }: { ctx: EditorContext; device: Device }) {
+  const { store } = ctx;
+  const [target, setTarget] = useState('');
+  const profile = device.calibration;
+  const others = store.project.value.devices.filter((d) => d.id !== device.id);
+  const chosen = others.find((d) => d.id === target);
+  const mismatch = profile && chosen ? !profileFits(profile, chosen) : false;
+  return (
+    <section class="sim-rules" aria-label={t.sc.calibration.heading} data-calibration-fields>
+      <h3>{t.sc.calibration.heading}</h3>
+      {!profile ? (
+        <p class="sim-hint">{t.sc.calibration.none}</p>
+      ) : (
+        <>
+          <dl class="sim-kv">
+            <dt>{t.calib.screen}</dt>
+            <dd>{t.calib.screenValue(t.sc.types[profile.screen.type], profile.screen.width, profile.screen.height)}</dd>
+            <dt>{t.calib.hz}</dt>
+            <dd>{t.calib.hzValue(profile.screen.refreshHz)}</dd>
+            <dt>{t.calib.dropped}</dt>
+            <dd>{t.calib.droppedValue(profile.frames.dropped, profile.frames.total)}</dd>
+            <dt>{t.calib.flicker}</dt>
+            <dd>{profile.flicker ? `${t.calib.results[profile.flicker.result]} · ${t.calib.shutterValue(profile.flicker.shutter)}` : t.calib.notTested}</dd>
+            <dt>{t.calib.temperature}</dt>
+            <dd>{t.calib.kelvin(profile.colorTemperatureK)}</dd>
+            <dt>{t.calib.brightness}</dt>
+            <dd>{t.calib.percent(Math.round(profile.brightness * 100))}</dd>
+          </dl>
+          {others.length > 0 && (
+            <div class="sim-size-row">
+              <label class="sim-field">
+                <span>{t.sc.calibration.applyTo}</span>
+                <select value={target} onChange={(e) => setTarget(e.currentTarget.value)}>
+                  <option value="" />
+                  {others.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                class="sim-button"
+                disabled={!chosen}
+                onClick={() => {
+                  if (chosen && store.apply(applyCalibration(store.project.peek(), profile, [chosen.id]))) setTarget('');
+                }}
+              >
+                {t.sc.calibration.apply}
+              </button>
+            </div>
+          )}
+          {mismatch && chosen && (
+            <p class="sim-warn" role="status">
+              {t.sc.calibration.mismatch(chosen.name)}
+            </p>
+          )}
+          <button type="button" class="sim-button" onClick={() => store.apply(update(store.project.peek(), { kind: 'device', deviceId: device.id }, { calibration: undefined }), undefined, { code: 'calibration', params: { name: device.name } })}>
+            {t.sc.calibration.remove}
+          </button>
+        </>
+      )}
+    </section>
   );
 }

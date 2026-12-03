@@ -12,6 +12,7 @@ import { decodeDescription, type Description } from '../net/pairingCode.ts';
 import { PeerSession, type Role } from '../net/peer.ts';
 import { QrCode, QrScanner } from '../net/qr.tsx';
 import { answerOffer, LinkFailed, type LinkError, type PendingAnswer } from '../net/rtc.ts';
+import { sendLocalAnswer } from '../net/localPair.ts';
 import { usePhone } from '../system/usePhone.ts';
 import { JoinedActor } from '../net/joinedActor.ts';
 import { ActorPrepare } from './Prepare.tsx';
@@ -94,7 +95,7 @@ export function OfferField({ onOffer, autofocus }: { onOffer: (offer: Descriptio
   );
 }
 
-export function JoinPage({ initialCode, initialRole, muted = false, becomeCentral }: { initialCode: string | null; initialRole: JoinRole | null; muted?: boolean; becomeCentral?: BecomeCentral }) {
+export function JoinPage({ initialCode, initialRole, muted = false, local = false, becomeCentral }: { initialCode: string | null; initialRole: JoinRole | null; muted?: boolean; local?: boolean; becomeCentral?: BecomeCentral }) {
   const phone = usePhone();
   const [step, setStep] = useState<Step>({ step: 'enter', role: initialRole });
   const [copied, setCopied] = useState(false);
@@ -107,6 +108,8 @@ export function JoinPage({ initialCode, initialRole, muted = false, becomeCentra
     try {
       const pending = await answerOffer(offer);
       setStep({ step: 'answer', pending, role });
+      // An output window opened by the central (board AI): the answer goes straight back to it.
+      if (local && initialCode) sendLocalAnswer(initialCode, pending.code);
       const link = await pending.link;
       const session = new PeerSession(link, role, browserClock);
       // Before anything can arrive: the central sends the roster as soon as it hears the hello.

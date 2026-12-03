@@ -192,7 +192,7 @@ async function run(name) {
     await page.getByRole('button', { name: 'Paneles' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: 'Operador' }).check();
-    assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['operator'], ['takes']]);
+    assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['operator', 'tracking'], ['takes']]);
     await dialog.getByRole('button', { name: 'Guardar disposición actual…' }).click();
     await dialog.getByLabel('Nombre de la disposición').fill('Rodaje');
     await dialog.getByRole('button', { name: 'Guardar' }).click();
@@ -201,7 +201,7 @@ async function run(name) {
     await dialog.getByRole('button', { name: 'Restablecer' }).click();
     assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['map', 'screen', 'system'], ['inspector']]);
     await dialog.getByRole('radio', { name: 'Rodaje' }).check();
-    assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['operator'], ['takes']]);
+    assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['operator', 'tracking'], ['takes']]);
     await dialog.getByRole('button', { name: 'Borrar Rodaje' }).click();
     assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['map', 'screen', 'system'], ['inspector']]);
     await page.keyboard.press('Escape');

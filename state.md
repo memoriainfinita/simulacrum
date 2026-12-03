@@ -1,13 +1,13 @@
 ---
 created: 2026-11-04
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 ---
 
 # simulacrum — state
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 14, Rodaje (K, AK, AP, AS, AI, M5), sin empezar: diseño por presentar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
+Siguiente paso: bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC; falta la prueba en el Xiaomi (`pair.phone.mjs` ampliado, sin correr) y presentar las decisiones de `docs/captura-2026-12-03.md`. Pregunta abierta a mykl: qué equipo hay para las pruebas físicas (segundo monitor por HDMI, cámara). Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
 
 ## Project
 
@@ -156,6 +156,14 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Pruebas de la parte 5: Vitest 215 en el núcleo y 150 en la app; `pair.e2e send` comprueba que el móvil recibe la de emojis recortada y no pide entera ninguna de las pesadas; `pair.e2e remote takeover-clean`, `scenes.e2e` y `actor.e2e` en Chrome siguen pasando; `editor.e2e` exporta la copia, la importa reemplazándola, deshace, la borra y deshace
   - Probado en el Xiaomi el 2026-12-03. `editor.phone.mjs` ampliado pasa entera: Sistema desde Más, Consola angular, su teclado a panel completo, una parte en la hoja y Volver. Ajustes de la prueba: Más ya no cabe en 675 px y desplaza, así que se trae cada elemento a la vista antes de tocarlo; la tarjeta de Inicio tiene 6 opciones desde Reproducir (bloque 12). `pair.phone.mjs` ampliado pasa entera por la wifi: llega un recorte (`subsets/…ttf`, el de emojis), el móvil dibuja con una fuente `sim-` y no pide entera ninguna de las pesadas; el resto como en el bloque 12 (enlace en 293 ms, reloj a 5-7 ms tras el arranque, toma de control a los 17,6 s). Después se borraron del Chrome del móvil las bases, OPFS, localStorage y las pestañas de prueba
   - Fin de bloque (aprobado por mykl el 2026-12-03): formato ampliado sin subir versión (`borderWidth` por lado, `letterSpacing`, `numerals`, ancho y alto con rol de forma); cada componente con `id` (`withComponentIds` al leer, `componentClash` en el esquema: un rol por tipo de dispositivo), panel, selección (`component`) y ediciones de `core/edit/part.ts` por id; "Añadir componente" para los tipos a los que les falta el rol. Modo libre: `free` en el paquete (ausente es encendido), casilla en el Inspector del paquete; apagado, el Inspector del elemento ofrece solo roles de color y tipografía y marca los valores propios con Quitar, y el escenario no los dibuja (`elementCss`; decidido por mykl el 2026-12-03). `actorSlice` manda el incluido del tipo (`fallbackRef`) cuando el paquete está en la papelera, con sus recortes. Consola angular rehecha con dos notificaciones. Pruebas: Vitest 218 en el núcleo y 152 en la app; `editor.e2e` en Chrome y Firefox (borde de un lado, segunda notificación para PC, modo libre), `pair.e2e send`, `scenes` y `actor` en Chrome, build. En el Xiaomi el 2026-12-03, `editor.phone.mjs` pasa entera tras traer a la vista los elementos de la lista de Sistema (Consola angular tiene ahora una notificación más); después se borraron del Chrome del móvil las bases, OPFS, localStorage y las pestañas de prueba
+- Rodaje (bloque 14, diseño aprobado por mykl el 2026-12-03; detalle y decisiones por presentar en `docs/captura-2026-12-03.md`):
+  - Núcleo: `tracking` y `calibration` por dispositivo, `KELVIN` (2700–7500 K, neutra 6500), claqueta de 15 % a 100 %, `core/src/edit/shoot.ts` (`applyTracking`, `applyCalibration`, `profileFits`, `matchingProfile`, `parseCalibration`); red con `shoot`, `slateNow`, `calibrate` y `calibration`, y `checks` y `shoot` en el estado del aparato. Formato 5 sin salir: la migración recorre el documento
+  - Actor: capas de rodaje bajo `[data-shoot]` (`actor/shoot.tsx`: tracking, temperatura en multiplicación, brillo de calibración), aparte del brillo de la ficción; la claqueta con QR (`simulacrum:slate?s=&t=&r=&d=`), a pantalla completa o en esquina; el tracking se oculta mientras dura
+  - Editor: claqueta en el Inspector de la escena, calibración en el del dispositivo (aplicar a otro, con aviso si la pantalla no coincide), panel Tracking (en pestaña junto a Operador en la disposición Operador); el operador manda en directo temperatura (mientras se arrastra) y tracking, "Mostrar claqueta" y "Calibrar" (solo con aparato conectado), y la fila muestra las comprobaciones del rodaje
+  - Calibración en el aparato (`join/Calibration.tsx`, `join/calibration.ts`): fotogramas reales, parpadeo, corrección y perfil; desde Preparar o pedida por el operador, también en simulación. Sin central se guarda en el aparato (`net/calibrationStore.ts`) y se envía al emparejar
+  - Ventanas de salida (AI): "Abrir ventana de salida" en Emparejar (`net/localPair.ts`); la ventana contesta por BroadcastChannel sin QR y lleva id propio (`?win`, en sessionStorage)
+  - Arreglo que salió al probar: el ensayo reconstruye las vistas previas tras una edición y perdía las órdenes en directo del operador; ahora pasan al host nuevo dentro de la misma escena
+  - Pruebas: Vitest 222 en el núcleo y 161 en la app; `e2e/shoot.e2e.mjs` nuevo en Chrome y Firefox; la batería entera pasa en los dos. `pair.e2e operator` falló una vez con la batería entera (la variable puesta desde el panel no llegó al móvil en 3 s) y pasó en tres repeticiones sueltas
 
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
@@ -188,7 +196,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 
 ## TODO
 
-- [ ] Capa de color de la calibración (temperatura de color y corrección): va con la calibración (decidido el 2026-11-26)
+- [ ] `pair.e2e operator`: vigilar el fallo intermitente de la variable puesta desde el panel (una vez de cuatro, el 2026-12-03)
 - [ ] "Móvil oscuro" y "Móvil claro" aún no tienen diálogo ni icono de app (los de PC llegaron con "Escritorio oscuro" el 2026-12-03); el cursor de Escritorio oscuro está en el paquete pero el runtime no lo dibuja
 - [ ] En una pestaña de Chrome (sin instalar) sigue pasando: el primer Atrás sale de la pantalla completa y el aviso de Chrome abajo se come toques unos segundos. La preparación debe pedir instalar la app en los dispositivos Android
 - [ ] La PWA instalada en el Xiaomi apunta a `localhost:5181` (solo funciona con el cable y `adb reverse`); desinstalarla cuando ya no sirva. Desde el 2026-11-26 sin service worker: lo quita `e2e/editor.phone.mjs`, y la app lo vuelve a registrar al abrirla. Su icono abre la app sin `?mute`: con el cable puesto suena el tono del ejemplo
@@ -212,7 +220,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Dock: probar con lector de pantalla (NVDA) los anuncios y los menús
 - [ ] Atajos K y G de la línea de tiempo: añadirlos a `system/shortcuts.ts` cuando existan (decidido por mykl el 2026-12-01)
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
-- [ ] Probar si un corte breve de wifi se recupera solo ("Recuperar conexión", 30 s) y la conexión sin QR entre ventanas del mismo navegador
+- [ ] Probar si un corte breve de wifi se recupera solo ("Recuperar conexión", 30 s). La conexión sin QR entre ventanas del mismo navegador está hecha y probada con Playwright (bloque 14)
 - [ ] Probar la exportación de una toma larga (extrapolado: 2 min en ProRes, unos 23 min y 750 MB); si falla, limitar ProRes por duración
 - [ ] Probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)

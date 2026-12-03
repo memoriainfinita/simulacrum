@@ -45,3 +45,4 @@ export * from './edit/device.ts';
 export * from './edit/takes.ts';
 export * from './edit/pack.ts';
 export * from './edit/part.ts';
+export * from './edit/shoot.ts';

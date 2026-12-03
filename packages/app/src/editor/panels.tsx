@@ -21,6 +21,7 @@ import { MapPanel } from './MapPanel.tsx';
 import { ScreenPanel } from './ScreenPanel.tsx';
 import { TimelinePanel } from './TimelinePanel.tsx';
 import { TakesPanel } from './TakesPanel.tsx';
+import { TrackingPanel } from './TrackingPanel.tsx';
 import type { EditorStore } from './store.ts';
 import type { Deliveries } from '../net/delivery.ts';
 import type { LiveStage } from '../net/liveStage.ts';
@@ -113,6 +114,7 @@ function PanelBody({ id, ctx }: { id: PanelId; ctx: EditorContext }) {
   if (id === 'takes') return <TakesPanel ctx={ctx} />;
   if (id === 'operator') return <OperatorPanel ctx={ctx} />;
   if (id === 'system') return <SystemPanel ctx={ctx} />;
+  if (id === 'tracking') return <TrackingPanel ctx={ctx} />;
   return (
     <div class="sim-placeholder" aria-label={panelName(id)}>
       {panelName(id)}

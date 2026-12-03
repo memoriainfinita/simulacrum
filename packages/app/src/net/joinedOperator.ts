@@ -300,6 +300,9 @@ export class JoinedOperator {
             charging: r.charging,
             latencyMs: r.latencyMs,
             notices: notices[r.deviceId] ?? [],
+            checks: r.checks ?? null,
+            shoot: r.shoot ?? null,
+            real: r.presence !== 'offline',
           };
         });
       }),
@@ -314,6 +317,9 @@ export class JoinedOperator {
       setSimulation: (deviceId, on) => send({ type: 'simulation', deviceId, on }),
       restartTake: (deviceId) => send({ type: 'restartTake', deviceId }),
       fire: (deviceId, commandId) => send({ type: 'command', deviceId, commandId }),
+      setShoot: (deviceId, patch) => send({ type: 'shoot', deviceId, ...patch }),
+      showSlate: (deviceId) => send({ type: 'slateNow', deviceId }),
+      calibrate: (deviceId) => send({ type: 'calibrate', deviceId }),
       // The central writes it as its own operator's: these fields are only the request.
       setVariable: (variableId: string, value: Value) =>
         send({ type: 'variableOp', op: { variableId, deviceId: 'operator', atUs: this.centralNow(), seq: ++this.seq, run: state.peek()?.run ?? 0, kind: 'set', value } }),

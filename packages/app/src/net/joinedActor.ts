@@ -3,7 +3,8 @@
 // asks to be and the one it is (board AX), and what Preparar marked by hand
 // (board AS), which travels to the operator later in the block.
 import { computed, effect, signal } from '@preact/signals';
-import { deviceChoices, whoAmI, type DeviceChoice, type Wire } from '@simulacrum/core';
+import { deviceChoices, whoAmI, type Calibration, type DeviceChoice, type Wire } from '@simulacrum/core';
+import { keepProfile, markSent, unsentProfile } from './calibrationStore.ts';
 import type { Roster } from './central.ts';
 import { decodeChunk, FileReceiver } from './fileStream.ts';
 import { ReceivedProject } from './received.ts';
@@ -28,6 +29,10 @@ export class JoinedActor {
   readonly replaced = signal(false);
   /** "Antes de rodar", marked by hand. */
   readonly marked = signal<ReadonlySet<string>>(new Set());
+  /** How many of them are marked, set by Preparar, for the operator's panel (AS). */
+  readonly checks = signal<{ done: number; of: number } | null>(null);
+  /** The operator's "Calibrar" (AK). */
+  readonly calibrateAsked = signal(0);
   readonly self = instanceId();
   /** The operator starts the clock. */
   readonly solo = false;
@@ -110,7 +115,21 @@ export class JoinedActor {
       } else if (m.type === 'updateApp') this.updateAsked.value = true;
       else if (m.type === 'simulation') {
         if (m.deviceId === this.deviceId.peek()) this.asked.value = { on: m.on, n: (this.asked.peek()?.n ?? 0) + 1 };
+      } else if (m.type === 'calibrate') {
+        if (m.deviceId === this.deviceId.peek()) this.calibrateAsked.value++;
       }
+    });
+    // A new count of the checks reaches the panel while preparing; in the simulation it goes with the device's status.
+    const offChecks = effect(() => {
+      void this.checks.value;
+      if (this.reported) this.report(this.reported);
+    });
+    // A profile measured while no central had it goes as soon as one does, for this project and device.
+    const offProfile = effect(() => {
+      const s = this.central.current.value;
+      const projectId = this.roster.value?.projectId;
+      const deviceId = this.deviceId.value;
+      if (s && projectId && deviceId) this.sendUnsent(projectId, deviceId);
     });
     // The files channel of whichever session is the central now.
     const offFiles = effect(() => {
@@ -120,6 +139,8 @@ export class JoinedActor {
       return () => s.link.files.removeEventListener('message', this.onChunk);
     });
     this.stop = () => {
+      offChecks();
+      offProfile();
       offMessages();
       offFiles();
       offAgain();
@@ -197,7 +218,23 @@ export class JoinedActor {
   report(state: 'preparing' | 'ready' | null): void {
     this.reported = state;
     const deviceId = this.deviceId.peek();
-    if (deviceId && state) this.central.send({ type: 'status', deviceId, state, screenId: null, battery: null, charging: null });
+    const checks = this.checks.peek();
+    if (deviceId && state) this.central.send({ type: 'status', deviceId, state, screenId: null, battery: null, charging: null, ...(checks ? { checks } : {}) });
+  }
+
+  saveCalibration(profile: Calibration): void {
+    const projectId = this.roster.peek()?.projectId;
+    const deviceId = this.deviceId.peek();
+    if (!projectId || !deviceId) return;
+    keepProfile(projectId, deviceId, profile, false);
+    this.sendUnsent(projectId, deviceId);
+  }
+
+  private sendUnsent(projectId: string, deviceId: string): void {
+    const profile = unsentProfile(projectId, deviceId);
+    if (!profile || !this.central.current.peek()) return;
+    this.central.send({ type: 'calibration', deviceId, profile });
+    markSent(projectId, deviceId);
   }
 
   ask(deviceId: string): void {

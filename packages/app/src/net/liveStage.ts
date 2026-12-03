@@ -7,7 +7,8 @@
 // from the state it reports. Its log arrives here and is kept with the mark
 // "Dispositivo". The operator's panel reads and drives all this.
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
-import { applyReplica, type DeviceState, type Notice, type Value, type Wire } from '@simulacrum/core';
+import { applyReplica, update, type DeviceState, type Notice, type Value, type Wire } from '@simulacrum/core';
+import type { ShootState } from '../actor/shoot.tsx';
 import { ActorHost } from '../actor/host.ts';
 import type { Rehearsal, TakePoint } from '../editor/rehearsal.ts';
 import type { EditorStore } from '../editor/store.ts';
@@ -128,6 +129,23 @@ export class LiveStage {
     else this.rehearsal.hosts.peek().get(deviceId)?.input({ type: 'restartTake' });
   }
 
+  /** Tracking and image correction, live (K, AK): the real device, or the preview of one that is not there. */
+  setShoot(deviceId: string, patch: Partial<ShootState>): void {
+    if (this.live.peek().has(deviceId)) this.deliveries.sessionOf(deviceId)?.send({ type: 'shoot', deviceId, ...patch });
+    else this.rehearsal.hosts.peek().get(deviceId)?.setShoot(patch);
+  }
+
+  /** "Mostrar claqueta" (AP). */
+  showSlate(deviceId: string): void {
+    if (this.live.peek().has(deviceId)) this.deliveries.sessionOf(deviceId)?.send({ type: 'slateNow', deviceId });
+    else this.rehearsal.hosts.peek().get(deviceId)?.showSlate();
+  }
+
+  /** "Calibrar" (AK): on the real device, in Preparar or in the simulation. */
+  calibrate(deviceId: string): void {
+    this.deliveries.sessionOf(deviceId)?.send({ type: 'calibrate', deviceId });
+  }
+
   /** "Lanzar": an order of the scene, on one device. */
   fire(deviceId: string, commandId: string): void {
     if (this.live.peek().has(deviceId)) this.deliveries.sessionOf(deviceId)?.send({ type: 'command', deviceId, commandId });
@@ -228,6 +246,14 @@ export class LiveStage {
           this.recordedTimer = setTimeout(() => this.rehearsal.recorded.value++, 300);
         });
         return;
+      case 'calibration': {
+        // The profile a device measured (AK), kept in the project as an edit that can be undone.
+        if (m.deviceId !== deviceId || this.store.readOnly.peek()) return;
+        const device = this.store.project.peek().devices.find((d) => d.id === deviceId);
+        if (!device) return;
+        this.store.apply(update(this.store.project.peek(), { kind: 'device', deviceId }, { calibration: m.profile }), undefined, { code: 'calibration', params: { name: device.name } });
+        return;
+      }
       case 'notice':
         if (m.deviceId !== deviceId) return;
         this.patch(deviceId, { notices: [...(this.devices.peek()[deviceId]?.notices ?? []).slice(-(NOTICES_KEPT - 1)), { code: m.code, params: m.params } as Notice] });

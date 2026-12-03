@@ -263,21 +263,56 @@ export type Media = v.InferOutput<typeof MediaSchema>;
 
 export const SafeAreaSchema = v.strictObject({ top: v.number(), right: v.number(), bottom: v.number(), left: v.number() });
 
+const unit = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
+
+/**
+ * Tracking mode (board K): an image of markers over the scene, for the screen
+ * to be replaced in post. The flow keeps running under it.
+ */
 export const TrackingSchema = v.strictObject({
+  /** Shown when the device enters the simulation; the operator turns it on and off live. */
+  enabled: v.boolean(),
+  /** Without one, the generated cross markers. */
   imageMediaId: v.exactOptional(IdSchema),
   fit: v.picklist(['cover', 'contain', 'stretch', 'tile']),
-  scale: v.number(),
-  margin: v.number(),
-  brightness: v.number(),
-  background: v.string(),
+  /** Size of the image or of the markers: 1 is 100 %. */
+  scale: v.pipe(v.number(), v.minValue(0.1), v.maxValue(4)),
+  /** Inset from the edges, as a share of the short side. */
+  margin: v.pipe(v.number(), v.minValue(0), v.maxValue(0.25)),
+  brightness: unit,
+  background: v.pipe(v.string(), v.regex(/^#[0-9a-fA-F]{6}$/)),
 });
+export type Tracking = v.InferOutput<typeof TrackingSchema>;
 
+/** Colour temperature of the image correction, in kelvin; 6500 K leaves it as it is. */
+export const KELVIN = { min: 2700, max: 7500, neutral: 6500 } as const;
+
+/**
+ * Calibration profile (board AK): measured on the device with a camera in
+ * front, saved in the project. It corrects the image simulacrum draws, not the
+ * device's own brightness or colour, which are set by hand.
+ */
 export const CalibrationSchema = v.strictObject({
+  /** The screen it was made on; "Aplicar a otro dispositivo" warns when another differs. */
   screen: v.strictObject({ type: DeviceTypeSchema, width: v.number(), height: v.number(), refreshHz: v.number() }),
-  colorTemperatureK: v.exactOptional(v.number()),
-  /** Image correction parameters; defined with the calibration runtime. */
-  correction: v.record(v.string(), v.number()),
+  /** Step 1: frames measured over a few seconds. */
+  frames: v.strictObject({ dropped: v.pipe(v.number(), v.integer(), v.minValue(0)), total: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+  /** Step 2: what the camera saw with the moving pattern. */
+  flicker: v.exactOptional(
+    v.strictObject({
+      pattern: v.picklist(['bars', 'stripes', 'patches']),
+      /** Shutter of the camera, as the denominator of 1/x s. */
+      shutter: v.pipe(v.number(), v.minValue(1)),
+      /** The rate set on the device by hand; null: automatic. */
+      refreshHz: v.nullable(v.number()),
+      result: v.picklist(['none', 'light', 'strong']),
+    }),
+  ),
+  /** Step 3: correction of the image. */
+  colorTemperatureK: v.pipe(v.number(), v.minValue(KELVIN.min), v.maxValue(KELVIN.max)),
+  brightness: unit,
 });
+export type Calibration = v.InferOutput<typeof CalibrationSchema>;
 
 export const DeviceSchema = v.strictObject({
   id: IdSchema,
@@ -403,7 +438,8 @@ export const SlateSchema = v.strictObject({
   enabled: v.boolean(),
   durationUs: v.picklist([250_000, 500_000, 1_000_000]),
   layout: v.picklist(['full', 'corner']),
-  size: v.number(),
+  /** Corner layout: side of the code as a share of the screen's short side, never under 15 %. */
+  size: v.pipe(v.number(), v.minValue(0.15), v.maxValue(1)),
   deviceIds: v.array(IdSchema),
 });
 

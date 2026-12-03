@@ -8,7 +8,8 @@
 // (part 5) can feed it over the network the same way.
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { Notice, Value, VariableDef } from '@simulacrum/core';
+import { KELVIN, type Notice, type Value, type VariableDef } from '@simulacrum/core';
+import type { ShootState } from '../actor/shoot.tsx';
 import { t } from '../i18n.ts';
 import { latencyMs } from '../net/liveStage.ts';
 import type { EditorContext } from './panels.tsx';
@@ -31,6 +32,12 @@ export interface OperatorRow {
   charging: boolean | null;
   latencyMs: number | null;
   notices: readonly Notice[];
+  /** "Antes de rodar" marked on the device (AS); null when it does not say. */
+  checks: { done: number; of: number } | null;
+  /** Tracking and image correction as the device shows them (K, AK); null when not known. */
+  shoot: ShootState | null;
+  /** A real device on the network, which can open its calibration. */
+  real: boolean;
 }
 
 export interface OperatorSource {
@@ -47,6 +54,12 @@ export interface OperatorSource {
   setSimulation(deviceId: string, on: boolean): void;
   restartTake(deviceId: string): void;
   fire(deviceId: string, commandId: string): void;
+  /** Live, on one device (K, AK): tracking on or off, the image correction. */
+  setShoot(deviceId: string, patch: Partial<ShootState>): void;
+  /** "Mostrar claqueta" (AP): once, for its length, the clock untouched. */
+  showSlate(deviceId: string): void;
+  /** "Calibrar" (AK): the device opens its calibration. Only a real device. */
+  calibrate(deviceId: string): void;
   setVariable(variableId: string, value: Value): void;
   /** "Enviar ahora": a message a device dropped for arriving late, sent to it again now (board AW). */
   resend(deviceId: string, messageId: string): void;
@@ -91,6 +104,9 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
           charging: status?.charging ?? null,
           latencyMs: latencyMs(session),
           notices: devices[p.deviceId]?.notices ?? [],
+          checks: status?.checks ?? null,
+          shoot: presence === 'simulation' ? (status?.shoot ?? null) : (rehearsal.hosts.value.get(p.deviceId)?.shoot.value ?? null),
+          real: session !== null && session !== undefined,
         };
       });
     }),
@@ -109,6 +125,9 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
     setSimulation: (id, on) => live.setSimulation(id, on),
     restartTake: (id) => live.restartTake(id),
     fire: (id, commandId) => live.fire(id, commandId),
+    setShoot: (id, patch) => live.setShoot(id, patch),
+    showSlate: (id) => live.showSlate(id),
+    calibrate: (id) => live.calibrate(id),
     setVariable: (id, value) => live.setVariable(id, value),
     resend: (id, messageId) => live.resend(id, messageId),
     // Paired here once and gone now: it can come back as itself.
@@ -187,7 +206,10 @@ export function Operator({ source }: { source: OperatorSource }) {
               <span class="sim-op-dot" data-state={DOT[r.presence]} aria-hidden="true" />
               <span class="sim-op-name">
                 {r.name}
-                <small data-presence={r.presence}>{t.operatorPanel.presence(r.presence, r.screen)}</small>
+                <small data-presence={r.presence}>
+                  {t.operatorPanel.presence(r.presence, r.screen)}
+                  {r.checks && r.checks.of > 0 && <span data-checks>{` · ${t.operatorPanel.checks(r.checks.done, r.checks.of)}`}</span>}
+                </small>
               </span>
               <span class="sim-op-figures">
                 <span title={t.operatorPanel.batteryTitle} data-battery>
@@ -232,8 +254,11 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
             {t.operatorPanel.rePair}
           </button>
         )}
-        <button type="button" class="sim-button" disabled title={t.operatorPanel.later}>
+        <button type="button" class="sim-button" disabled={!row.real} title={row.real ? t.operatorPanel.calibrateTip : t.operatorPanel.calibrateNeedsReal} onClick={() => source.calibrate(row.id)}>
           {t.operatorPanel.calibrate}
+        </button>
+        <button type="button" class="sim-button" disabled={linked && !live} title={t.operatorPanel.showSlateTip} onClick={() => source.showSlate(row.id)}>
+          {t.operatorPanel.showSlate}
         </button>
       </div>
       {commands.length > 0 && (
@@ -252,13 +277,23 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
         </>
       )}
       <h4>{t.operatorPanel.image}</h4>
-      <div class="sim-op-image">
-        <label title={t.operatorPanel.later}>
+      <div class="sim-op-image" title={row.shoot ? undefined : t.operatorPanel.imageUnknown}>
+        <label>
           <span>{t.operatorPanel.temperature}</span>
-          <input type="range" disabled min={2700} max={7500} value={5600} />
+          <input
+            type="range"
+            disabled={!row.shoot}
+            min={KELVIN.min}
+            max={KELVIN.max}
+            step={100}
+            value={row.shoot?.colorTemperatureK ?? KELVIN.neutral}
+            aria-valuetext={`${row.shoot?.colorTemperatureK ?? KELVIN.neutral} K`}
+            onInput={(e) => source.setShoot(row.id, { colorTemperatureK: Number(e.currentTarget.value) })}
+          />
+          <output data-kelvin>{`${row.shoot?.colorTemperatureK ?? KELVIN.neutral} K`}</output>
         </label>
-        <label title={t.operatorPanel.later}>
-          <input type="checkbox" disabled />
+        <label title={t.operatorPanel.trackingTip}>
+          <input type="checkbox" disabled={!row.shoot} checked={row.shoot?.tracking ?? false} onChange={(e) => source.setShoot(row.id, { tracking: e.currentTarget.checked })} />
           <span>{t.operatorPanel.tracking}</span>
         </label>
       </div>

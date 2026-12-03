@@ -15,9 +15,42 @@ function randomId(): string {
   return 'i-' + [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+const WIN_KEY = 'simulacrum-window';
+
 let memo: string | null = null;
 
-/** The same id for this browser across reloads; one per session if storage is refused. */
+/**
+ * The window's own part of the id, for an output window opened by the
+ * central (board AI): the browser's id is shared by all its windows. Read from
+ * `?win=` and kept for this window's reloads; none for an ordinary window.
+ */
+export function windowSuffix(search: string = location.search, store: Pick<Storage, 'getItem' | 'setItem'> | null = sessionStorageOrNull()): string | null {
+  const win = new URLSearchParams(search).get('win');
+  const valid = (x: string | null) => (x && /^[0-9a-f]{2,16}$/.test(x) ? x : null);
+  if (valid(win)) {
+    try {
+      store?.setItem(WIN_KEY, win!);
+    } catch {
+      // Not kept: a reload of this window joins as another.
+    }
+    return win;
+  }
+  try {
+    return valid(store?.getItem(WIN_KEY) ?? null);
+  } catch {
+    return null;
+  }
+}
+
+function sessionStorageOrNull(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The same id for this browser across reloads, plus the window's part in an output window; one per session if storage is refused. */
 export function instanceId(): string {
   if (memo) return memo;
   try {
@@ -29,6 +62,8 @@ export function instanceId(): string {
   } catch {
     memo = randomId();
   }
+  const win = windowSuffix();
+  if (win) memo = `${memo}-w${win}`;
   return memo;
 }
 

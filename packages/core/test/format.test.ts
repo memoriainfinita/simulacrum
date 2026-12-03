@@ -192,3 +192,16 @@ describe('version 2', () => {
     expect(out.trash[0]!.item.elements[0]!.readWhen).toBe('never');
   });
 });
+
+describe('version 5', () => {
+  it('the slate size becomes a share of the short side; tracking and calibration of an older shape are dropped', () => {
+    const doc4 = {
+      formatVersion: 4,
+      scenes: [{ participants: [], slate: { enabled: true, durationUs: 500_000, layout: 'corner', size: 2, deviceIds: [] } }],
+      devices: [{ id: 'd', profile: {}, simulation: {}, tracking: { fit: 'cover' }, calibration: { correction: {} } }],
+    };
+    const out = v4to5.project(doc4 as never) as unknown as typeof doc4;
+    expect(out.scenes[0]!.slate.size).toBe(0.25);
+    expect(out.devices[0]).toEqual({ id: 'd', profile: {}, simulation: {} });
+  });
+});

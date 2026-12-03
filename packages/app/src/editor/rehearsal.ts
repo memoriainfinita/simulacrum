@@ -437,6 +437,11 @@ export class Rehearsal {
       for (const [, h] of created) void h.stop();
       return false;
     }
+    // The operator's live orders (temperature, tracking) outlast a rebuild after an edit, in the same scene.
+    for (const [deviceId, h] of created) {
+      const before = old.get(deviceId);
+      if (before && before.state.sceneId === h.state.sceneId) h.setShoot(before.shoot.peek());
+    }
     batch(() => {
       this.hosts.value = new Map(created);
       this.attempt.value = attempt;

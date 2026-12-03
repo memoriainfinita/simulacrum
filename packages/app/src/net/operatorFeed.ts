@@ -50,7 +50,16 @@ export class OperatorFeed {
         takeId: point.takeId,
         run: point.run,
         clock: { running: clock.running, baseUs: clock.baseUs, anchorUs: clock.anchorUs },
-        rows: src.rows.value.map((r) => ({ deviceId: r.id, presence: r.presence, screenId: r.screenId, battery: r.battery, charging: r.charging, latencyMs: r.latencyMs })),
+        rows: src.rows.value.map((r) => ({
+          deviceId: r.id,
+          presence: r.presence,
+          screenId: r.screenId,
+          battery: r.battery,
+          charging: r.charging,
+          latencyMs: r.latencyMs,
+          ...(r.checks ? { checks: r.checks } : {}),
+          ...(r.shoot ? { shoot: r.shoot } : {}),
+        })),
         values: Object.fromEntries(src.variables.value.map((v) => [v.def.id, v.value])),
         formerCentral: net.formerCentral.value,
       };
@@ -158,6 +167,14 @@ export class OperatorFeed {
         return a.restartTake(m.deviceId);
       case 'command':
         return a.fire(m.deviceId, m.commandId);
+      case 'shoot': {
+        const { type: _, deviceId, ...patch } = m;
+        return a.setShoot(deviceId, patch);
+      }
+      case 'slateNow':
+        return a.showSlate(m.deviceId);
+      case 'calibrate':
+        return a.calibrate(m.deviceId);
       case 'variableOp':
         return a.setVariable(m.op.variableId, m.op.value);
       case 'resend':

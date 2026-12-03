@@ -4,7 +4,7 @@
 // what this one sends, its log, its notices, where it is (status) and its
 // state for the replica go to it. Until the central says where the scene
 // stands (`take`) the device waits and takes no clock command.
-import { effect } from '@preact/signals';
+import { effect, type ReadonlySignal } from '@preact/signals';
 import { rebaseState, replicaUpdate, sceneTimeAt, seek, shiftCentral, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
 import type { ActorHost } from '../actor/host.ts';
 import { noStorage } from '../ports/storage.ts';
@@ -46,6 +46,8 @@ export class DeviceLink {
     private readonly deviceId: string,
     /** The scene records its takes (Tomas): the log goes to the central. */
     record: boolean,
+    /** "Antes de rodar" as marked in Preparar (AS), for the operator's panel. */
+    private readonly checks: ReadonlySignal<{ done: number; of: number } | null> | null = null,
   ) {
     this.transport = {
       send: (m) => {
@@ -103,6 +105,7 @@ export class DeviceLink {
       }),
       effect(() => {
         void host.frame.value;
+        void host.shoot.value;
         this.sendStatus();
       }),
     );
@@ -127,7 +130,18 @@ export class DeviceLink {
 
   private sendStatus(): void {
     const screenId = this.state === 'simulation' ? (this.host?.frame.peek()?.state.screen.id ?? null) : null;
-    const m: Status = { type: 'status', deviceId: this.deviceId, state: this.state, screenId, battery: this.battery ? Math.round(this.battery.level * 100) : null, charging: this.battery?.charging ?? null };
+    const checks = this.checks?.peek() ?? null;
+    const shoot = this.state === 'simulation' ? this.host?.shoot.peek() : undefined;
+    const m: Status = {
+      type: 'status',
+      deviceId: this.deviceId,
+      state: this.state,
+      screenId,
+      battery: this.battery ? Math.round(this.battery.level * 100) : null,
+      charging: this.battery?.charging ?? null,
+      ...(checks ? { checks } : {}),
+      ...(shoot ? { shoot: { ...shoot } } : {}),
+    };
     const key = JSON.stringify(m);
     if (key === this.lastStatus) return;
     this.lastStatus = key;
@@ -162,6 +176,14 @@ export class DeviceLink {
       if (m.deviceId !== this.deviceId) return;
       this.sent = null;
       this.sendReplica();
+      return;
+    }
+    // The operator's live orders over the scene (K, AK, AP): also before the central says where the scene stands.
+    if (m.type === 'shoot' || m.type === 'slateNow') {
+      if (m.deviceId !== this.deviceId || !this.host) return;
+      if (m.type === 'slateNow') return this.host.showSlate();
+      const { type: _, deviceId: __, ...patch } = m;
+      this.host.setShoot(patch);
       return;
     }
     if (!this.joined || !INPUTS.has(m.type)) return;

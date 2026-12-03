@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ?join[&as=actor|operator][#<offer code>]: the page of a device joining a scene.
+// ?join[&as=actor|operator][&local&win=<id>][#<offer code>]: the page of a device joining a scene;
+// `local` for an output window the central opened in this browser (board AI).
 import { render } from 'preact';
 import { effect } from '@preact/signals';
 import { t } from '../i18n.ts';
@@ -16,6 +17,6 @@ export async function startJoin(root: HTMLElement, becomeCentral: BecomeCentral)
   const q = new URLSearchParams(location.search);
   const as = q.get('as');
   const code = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
-  render(<JoinPage initialCode={code} initialRole={as === 'actor' || as === 'operator' ? as : null} muted={q.has('mute')} becomeCentral={becomeCentral} />, root);
+  render(<JoinPage initialCode={code} initialRole={as === 'actor' || as === 'operator' ? as : null} muted={q.has('mute')} local={q.has('local')} becomeCentral={becomeCentral} />, root);
   await loadSettings();
 }

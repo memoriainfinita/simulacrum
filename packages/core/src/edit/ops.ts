@@ -289,7 +289,7 @@ export function createScene(project: Project, spec: NewScene, ids: IdSource): Ed
     commands: [],
     takes: [],
     recordInputs: true,
-    slate: { enabled: false, durationUs: 500_000, layout: 'full', size: 1, deviceIds: [] },
+    slate: { enabled: false, durationUs: 500_000, layout: 'full', size: 0.25, deviceIds: [] },
   };
   const r = create(project, { kind: 'project' }, 'scene', scene as unknown as Record<string, unknown>);
   if (r.status === 'ok') r.change.label = label('createScene', { kind: 'scene', id: scene.id, name: scene.name });

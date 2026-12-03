@@ -8,6 +8,7 @@ import { t } from '../i18n.ts';
 import { centralNet, type AcceptResult } from '../net/central.ts';
 import type { PeerSession } from '../net/peer.ts';
 import { QrCode, QrScanner, type ScanProblem } from '../net/qr.tsx';
+import { openOutputWindow } from '../net/localPair.ts';
 import { Modal } from './popover.tsx';
 import { copyText } from '../system/clipboard.ts';
 
@@ -44,6 +45,7 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
   const [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   /** Board AW: a central without a camera, or two devices that cannot see each other. */
   const [problem, setProblem] = useState<'noCamera' | 'unreachable' | null>(null);
   useEffect(() => void net.ensureOffer(), []);
@@ -94,6 +96,14 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
                 >
                   {copied ? t.net.copied : t.net.copyCode}
                 </button>
+                <button type="button" class="sim-button" title={t.net.outputWindowTip} data-output-window onClick={() => setBlocked(!openOutputWindow(offer.url))}>
+                  {t.net.outputWindow}
+                </button>
+                {blocked && (
+                  <p role="alert" class="sim-notice">
+                    {t.net.outputWindowBlocked}
+                  </p>
+                )}
               </>
             ) : offer.status === 'making' ? (
               <p class="sim-muted-text">{t.net.making}</p>

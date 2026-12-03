@@ -3,10 +3,17 @@
 // (WebRTC, signalling) is outside the core; these are the envelopes and the
 // validation of what arrives.
 import * as v from 'valibot';
-import { DeviceTypeSchema, IdSchema, MicrosSchema, ValueSchema } from '../model/schema.ts';
+import { CalibrationSchema, DeviceTypeSchema, IdSchema, KELVIN, MicrosSchema, ValueSchema } from '../model/schema.ts';
 import { ClockCommandSchema, EnvelopeSchema, VarOpSchema } from '../log/schema.ts';
 
 const int = v.pipe(v.number(), v.integer(), v.minValue(0));
+const kelvin = v.pipe(v.number(), v.minValue(KELVIN.min), v.maxValue(KELVIN.max));
+const unit = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
+
+/** What the camera sees over a device's scene (K, AK): tracking on or off and the image correction. */
+export const ShootWireSchema = v.strictObject({ tracking: v.boolean(), colorTemperatureK: kelvin, brightness: unit });
+/** "Antes de rodar" (AS): how many of the checks set by hand are marked. */
+const ChecksSchema = v.strictObject({ done: int, of: int });
 
 export const WireSchema = v.variant('type', [
   // pairing and identity
@@ -32,6 +39,8 @@ export const WireSchema = v.variant('type', [
         name: v.string(),
         type: DeviceTypeSchema,
         profile: v.strictObject({ width: v.pipe(v.number(), v.minValue(1)), height: v.pipe(v.number(), v.minValue(1)), orientation: v.picklist(['portrait', 'landscape']) }),
+        /** Its calibration profile, if it has one (AK): Preparar shows it and offers it to a device that replaces this one. */
+        calibration: v.exactOptional(CalibrationSchema),
       }),
     ),
     /** deviceId → instanceId */
@@ -93,6 +102,9 @@ export const WireSchema = v.variant('type', [
     screenId: v.nullable(IdSchema),
     battery: v.nullable(v.pipe(v.number(), v.minValue(0), v.maxValue(100))),
     charging: v.nullable(v.boolean()),
+    checks: v.exactOptional(ChecksSchema),
+    /** In the simulation: tracking and the image correction as the device shows them. */
+    shoot: v.exactOptional(ShootWireSchema),
   }),
   /** From the operator: a device enters (from Listo) or leaves the simulation. */
   v.strictObject({ type: v.literal('simulation'), deviceId: IdSchema, on: v.boolean() }),
@@ -103,6 +115,14 @@ export const WireSchema = v.variant('type', [
   // "Reiniciar toma" on one device: it joins the running scene clock.
   v.strictObject({ type: v.literal('restartTake'), deviceId: IdSchema }),
   v.strictObject({ type: v.literal('command'), deviceId: IdSchema, commandId: IdSchema }),
+  /** From the operator, live (K, AK): tracking on or off, or another image correction, on one device. */
+  v.strictObject({ type: v.literal('shoot'), deviceId: IdSchema, tracking: v.exactOptional(v.boolean()), colorTemperatureK: v.exactOptional(kelvin), brightness: v.exactOptional(unit) }),
+  /** From the operator (AP, "Mostrar ahora"): the slate once, for its length, without starting the clock. */
+  v.strictObject({ type: v.literal('slateNow'), deviceId: IdSchema }),
+  /** From the operator (AK): the device opens its calibration. */
+  v.strictObject({ type: v.literal('calibrate'), deviceId: IdSchema }),
+  /** From a device (AK): the profile it measured, for the central to keep in the project. */
+  v.strictObject({ type: v.literal('calibration'), deviceId: IdSchema, profile: CalibrationSchema }),
   v.strictObject({ type: v.literal('variableOp'), op: VarOpSchema }),
   v.strictObject({ type: v.literal('message'), envelope: EnvelopeSchema }),
   // logs and supervision
@@ -129,6 +149,8 @@ export const WireSchema = v.variant('type', [
         battery: v.nullable(v.pipe(v.number(), v.minValue(0), v.maxValue(100))),
         charging: v.nullable(v.boolean()),
         latencyMs: v.nullable(v.number()),
+        checks: v.exactOptional(ChecksSchema),
+        shoot: v.exactOptional(ShootWireSchema),
       }),
     ),
     /** The shared variables shown to the operator, as a device has them. */

@@ -3546,3 +3546,34 @@ button.sim-place:hover {
     min-height: 44px;
   }
 }
+
+/* Tracking (board K): the image at the device's proportions, never taller than the panel allows. */
+.sim-tracking {
+  padding: 12px;
+}
+.sim-tracking-preview {
+  position: relative;
+  max-height: 280px;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* A profile read as label and value (board AK). */
+.sim-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.sim-kv dt {
+  color: var(--sim-muted);
+}
+.sim-kv dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

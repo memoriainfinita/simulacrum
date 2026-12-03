@@ -24,6 +24,7 @@ import {
 } from '@simulacrum/core';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import { SoundPlayer } from './sounds.ts';
+import { initialShoot, type ShootState } from './shoot.tsx';
 
 export interface Frame {
   state: DeviceState;
@@ -97,7 +98,12 @@ export class ActorHost {
     this.ctx = createContext(options.project, options.sceneId, options.deviceId);
     this.sounds = new SoundPlayer(this.ctx.media, options.files);
     this.frame = signal<Frame | null>(null);
+    // The editor's previews start clean: tracking and the correction are for the camera, turned on from the operator's panel.
+    this.shoot = signal<ShootState>(options.mode === 'preview' || options.replica ? initialShoot({}) : initialShoot(this.ctx.device));
   }
+
+  /** Tracking and image correction over the scene (K, AK): from the project, then the operator's live orders. */
+  readonly shoot;
 
   static async start(options: HostOptions): Promise<ActorHost> {
     const host = new ActorHost(options);
@@ -173,12 +179,29 @@ export class ActorHost {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     if (this.saver) clearInterval(this.saver);
+    clearTimeout(this.slateTimer);
     cancelAnimationFrame(this.raf);
     removeEventListener('pagehide', this.onHide);
     document.removeEventListener('visibilitychange', this.onHide);
     this.sounds.stopAll();
     this.runtime.dispose();
     return this.runtime.flushLog();
+  }
+
+  /** "Mostrar ahora" (AP): the slate shown once, for its length, the clock untouched. */
+  readonly slateNow = signal(false);
+  private slateTimer: ReturnType<typeof setTimeout> | undefined;
+
+  showSlate(): void {
+    if (!this.ctx.showsSlate || this.stopped) return;
+    clearTimeout(this.slateTimer);
+    this.slateNow.value = true;
+    this.slateTimer = setTimeout(() => (this.slateNow.value = false), this.ctx.scene.slate.durationUs / 1000);
+  }
+
+  /** A live order of the operator over the scene (K, AK). */
+  setShoot(patch: Partial<ShootState>): void {
+    this.shoot.value = { ...this.shoot.peek(), ...patch };
   }
 
   /** A notice for this device's panel and for the operator's. */

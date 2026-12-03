@@ -5,7 +5,8 @@
 // network; a device on its own, without operator (board BB, "Un solo aparato"),
 // from the project kept in this browser (LocalActor).
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
-import { deviceChoices, projectForActor, type DeviceChoice, type Project } from '@simulacrum/core';
+import { deviceChoices, projectForActor, type Calibration, type DeviceChoice, type Project } from '@simulacrum/core';
+import { keepProfile } from '../net/calibrationStore.ts';
 import { rosterSource, type Roster } from '../net/central.ts';
 import { instanceId } from '../net/identity.ts';
 import type { RosterDevice } from '../net/joinedActor.ts';
@@ -55,6 +56,16 @@ export interface PreparingActor {
   rejoin?(link: PeerLink): void;
   /** Where the preparation stands, for the operator's panel; null in the simulation, which reports for itself. */
   report?(state: 'preparing' | 'ready' | null): void;
+  /** "Antes de rodar" (AS): how many of its checks are marked, set by Preparar. */
+  readonly checks: Signal<{ done: number; of: number } | null>;
+  /** The operator's "Calibrar" (AK); `n` tells one request from the next. */
+  readonly calibrateAsked: ReadonlySignal<number>;
+  /**
+   * A calibration profile measured here (AK): kept in this browser and sent
+   * to the central to be saved in the project; without one, offered when it
+   * pairs again.
+   */
+  saveCalibration(profile: Calibration): void;
   ask(deviceId: string): void;
   mark(id: string, on: boolean): void;
   project(): SceneSource | null;
@@ -74,6 +85,8 @@ export class LocalActor implements PreparingActor {
   readonly updateAsked = signal(false);
   readonly arrivals = signal(0);
   readonly clockRunning = signal(false);
+  readonly checks = signal<{ done: number; of: number } | null>(null);
+  readonly calibrateAsked = signal(0);
   readonly scenes: ReadonlySignal<readonly { id: string; name: string }[]>;
   readonly roster: ReadonlySignal<Roster | null>;
   readonly choices: ReadonlySignal<Record<string, DeviceChoice>>;
@@ -123,6 +136,12 @@ export class LocalActor implements PreparingActor {
 
   ask(deviceId: string): void {
     this.deviceId.value = deviceId;
+  }
+
+  /** Without a central: kept here, sent when this browser pairs with one. */
+  saveCalibration(profile: Calibration): void {
+    const id = this.deviceId.peek();
+    if (id) keepProfile(this.projectData.id, id, profile, false);
   }
 
   mark(id: string, on: boolean): void {

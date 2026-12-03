@@ -10,6 +10,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Project, SystemPack } from '@simulacrum/core';
 import { ActorApp } from '../actor/ActorApp.tsx';
 import { ActorHost } from '../actor/host.ts';
+import { currentHost } from '../actor/current.ts';
 import { RestView } from '../actor/stage.tsx';
 import { RestMenu } from '../actor/RestMenu.tsx';
 import { t } from '../i18n.ts';
@@ -62,14 +63,14 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
         const rest = await anySlice(received, actor.held.peek());
         if (gone) return;
         if (actor.central && deviceId) {
-          link = new DeviceLink(actor.central, deviceId, false);
+          link = new DeviceLink(actor.central, deviceId, false, actor.checks);
           link.attach(null);
         }
         setShown({ kind: 'rest', slice: rest });
         return;
       }
       // Joined: the clock, the other devices and the log go through the central.
-      if (actor.central) link = new DeviceLink(actor.central, deviceId, scene.recordInputs);
+      if (actor.central) link = new DeviceLink(actor.central, deviceId, scene.recordInputs, actor.checks);
       const h = await ActorHost.start({
         project: slice,
         sceneId: scene.id,
@@ -88,6 +89,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
         return;
       }
       host = h;
+      currentHost.value = h;
       link?.attach(h);
       h.sounds.muted = muted;
       // The central refuses to send and the device keeps its scene while this clock runs.
@@ -100,6 +102,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
     return () => {
       gone = true;
       stopWatch();
+      if (currentHost.peek() === host) currentHost.value = null;
       link?.dispose();
       actor.clockRunning.value = false;
       if (host) void host.save().finally(() => host?.stop());

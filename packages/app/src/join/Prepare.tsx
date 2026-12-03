@@ -4,7 +4,10 @@
 // monitor), what is set by hand before shooting (AS), and ready (N). The
 // central sends the scene later in the block; until then "Entrar en
 // simulación" waits for it.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Calibration } from '@simulacrum/core';
+import { CalibrationView } from './Calibration.tsx';
+import { currentHost } from '../actor/current.ts';
 import { t } from '../i18n.ts';
 import { DeviceServices } from '../actor/deviceServices.ts';
 import { Modal } from '../editor/popover.tsx';
@@ -55,6 +58,15 @@ export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: b
     [device?.id],
   );
   useEffect(() => () => services?.dispose(), [services]);
+  // Calibration (AK): from the check, or the operator's "Calibrar" at any step.
+  const [calibrating, setCalibrating] = useState(false);
+  const [saved, setSaved] = useState<'project' | 'here' | null>(null);
+  const [savedProfile, setSavedProfile] = useState<Calibration | null>(null);
+  const asks = actor.calibrateAsked.value;
+  const firstAsk = useRef(asks);
+  useEffect(() => {
+    if (asks !== firstAsk.current && device) setCalibrating(true);
+  }, [asks]);
 
   if (step === 'choose' || !device || !services)
     return (
@@ -71,10 +83,37 @@ export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: b
     );
   const n = STEPS.indexOf(step) + 1;
   const sub = `${device.name} · ${t.net.stepOf(n, STEPS.length)}`;
-  if (step === 'checks') return <Checks device={device} services={services} muted={muted} sub={sub} onBack={() => setStep('choose')} onNext={() => setStep('before')} />;
-  if (step === 'before') return <Before actor={actor} device={device} sub={sub} onBack={() => setStep('checks')} onNext={() => setStep('ready')} />;
-  if (step === 'simulation') return <Simulation actor={actor} muted={muted} onLeave={() => setStep('ready')} />;
-  return <Ready actor={actor} device={device} onBack={() => setStep('before')} onEnter={() => setStep('simulation')} />;
+  const overlay = calibrating && (
+    <CalibrationView
+      device={{ ...device, calibration: savedProfile ?? device.calibration }}
+      others={(actor.roster.value?.devices ?? []).filter((d) => d.id !== device.id)}
+      saved={saved}
+      onClose={() => {
+        setCalibrating(false);
+        setSaved(null);
+      }}
+      onSave={(profile) => {
+        actor.saveCalibration(profile);
+        setSavedProfile(profile);
+        setSaved(actor.central?.current.peek() ? 'project' : 'here');
+        // Playing now: the new correction shows at once.
+        currentHost.peek()?.setShoot({ colorTemperatureK: profile.colorTemperatureK, brightness: profile.brightness });
+      }}
+    />
+  );
+  const calibrated = savedProfile !== null || device.calibration !== undefined;
+  let body;
+  if (step === 'checks')
+    body = <Checks device={device} services={services} muted={muted} sub={sub} calibrated={calibrated} onCalibrate={() => setCalibrating(true)} onBack={() => setStep('choose')} onNext={() => setStep('before')} />;
+  else if (step === 'before') body = <Before actor={actor} device={device} sub={sub} onBack={() => setStep('checks')} onNext={() => setStep('ready')} />;
+  else if (step === 'simulation') body = <Simulation actor={actor} muted={muted} onLeave={() => setStep('ready')} />;
+  else body = <Ready actor={actor} device={device} onBack={() => setStep('before')} onEnter={() => setStep('simulation')} />;
+  return (
+    <>
+      {body}
+      {overlay}
+    </>
+  );
 }
 
 function Head({ title, sub }: { title: string; sub: string }) {
@@ -237,7 +276,25 @@ function useScreenSize() {
 
 type Persist = 'ok' | 'todo' | 'denied' | 'unavailable';
 
-function Checks({ device, services, muted, sub, onBack, onNext }: { device: RosterDevice; services: DeviceServices; muted: boolean; sub: string; onBack: () => void; onNext: () => void }) {
+function Checks({
+  device,
+  services,
+  muted,
+  sub,
+  calibrated,
+  onCalibrate,
+  onBack,
+  onNext,
+}: {
+  device: RosterDevice;
+  services: DeviceServices;
+  muted: boolean;
+  sub: string;
+  calibrated: boolean;
+  onCalibrate: () => void;
+  onBack: () => void;
+  onNext: () => void;
+}) {
   const st = services.status.value;
   const [sound, setSound] = useState(false);
   const [persist, setPersist] = useState<Persist>('todo');
@@ -281,7 +338,9 @@ function Checks({ device, services, muted, sub, onBack, onNext }: { device: Rost
           hint: persist === 'denied' ? t.net.checkHints.denied : t.net.checkHints.storage,
         };
       case 'calibration':
-        return { spec, state: 'na', action: { label: t.net.checkActions.calibrate, run: () => {}, disabled: true }, hint: t.net.checkHints.calibration };
+        return calibrated
+          ? { spec, state: 'ok', action: { label: t.net.checkActions.calibrate, run: onCalibrate } }
+          : { spec, state: 'todo', pill: t.net.checkPills.optional, action: { label: t.net.checkActions.calibrate, run: onCalibrate }, hint: t.net.checkHints.calibration };
       case 'offline':
         return { spec, state: navigator.serviceWorker?.controller ? 'ok' : 'todo', hint: navigator.serviceWorker?.controller ? undefined : t.net.checkHints.offline };
       case 'inputLock':
@@ -369,8 +428,14 @@ function useBattery(): { level: number; charging: boolean } | null | undefined {
 function Before({ actor, device, sub, onBack, onNext }: { actor: PreparingActor; device: RosterDevice; sub: string; onBack: () => void; onNext: () => void }) {
   const battery = useBattery();
   const marked = actor.marked.value;
-  if (battery === undefined) return <section class="sim-prep" aria-busy="true" />;
-  const items = beforeFor(device.type, isWindows(navigator.userAgent), battery !== null);
+  const list = battery === undefined ? null : beforeFor(device.type, isWindows(navigator.userAgent), battery !== null);
+  const done = list ? list.filter((id) => marked.has(id)).length : 0;
+  // The count reaches the operator's panel (AS).
+  useEffect(() => {
+    if (list) actor.checks.value = { done, of: list.length };
+  }, [done, list?.length]);
+  if (battery === undefined || !list) return <section class="sim-prep" aria-busy="true" />;
+  const items = list;
   const low = battery && !battery.charging && battery.level < LOW_BATTERY;
   return (
     <section class="sim-prep" aria-labelledby="sim-prep-title">

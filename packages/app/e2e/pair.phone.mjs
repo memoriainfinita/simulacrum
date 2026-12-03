@@ -188,6 +188,35 @@ try {
     latency: await phoneRow.locator('[data-latency]').innerText(),
   });
 
+  // Block 14 over the Wi-Fi: live temperature and tracking, the slate on demand, a calibration asked from the central.
+  const range = detail.locator('.sim-op-image input[type=range]');
+  await range.focus();
+  for (let i = 0; i < 5; i++) await central.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => globalThis.simHost.shoot.value.colorTemperatureK === 6000 && document.querySelector('[data-shoot-temperature]') !== null, null, { timeout: 5000 });
+  await detail.locator('[data-kelvin]').filter({ hasText: '6000 K' }).waitFor({ timeout: 5000 });
+  await detail.getByLabel('Modo tracking').check();
+  await page.waitForFunction(() => globalThis.simHost.shoot.value.tracking === true, null, { timeout: 5000 });
+  await detail.getByRole('button', { name: 'Mostrar claqueta' }).click();
+  await page.waitForFunction(() => document.querySelector('[data-slate]') !== null, null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('[data-slate]') === null, null, { timeout: 5000 });
+  step('temperature, tracking and the slate reach the phone', await page.evaluate(() => globalThis.simHost.shoot.value));
+  await detail.getByRole('button', { name: 'Calibrar' }).click();
+  const calib = page.locator('.sim-calibration');
+  await calib.waitFor({ timeout: 5000 });
+  await calib.locator('[data-measure]').click();
+  await calib.locator('[data-frames]').waitFor({ timeout: 15000 });
+  for (let i = 0; i < 3; i++) await calib.getByRole('button', { name: 'Siguiente' }).click();
+  await calib.locator('[data-save-profile]').click();
+  await central.waitForFunction(() => globalThis.simEditor.store.project.value.devices.find((d) => d.id === 'dev-phone').calibration !== undefined, null, { timeout: 8000 });
+  const cal = await central.evaluate(() => globalThis.simEditor.store.project.value.devices.find((d) => d.id === 'dev-phone').calibration);
+  assert.equal(cal.screen.type, 'phone');
+  step('calibration asked from the central, measured on the phone, saved into the project', { screen: cal.screen, frames: cal.frames });
+  await calib.getByRole('button', { name: 'Cerrar' }).click();
+  await detail.getByLabel('Modo tracking').uncheck();
+  await range.focus();
+  for (let i = 0; i < 5; i++) await central.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => globalThis.simHost.shoot.value.colorTemperatureK === 6500 && !globalThis.simHost.shoot.value.tracking, null, { timeout: 5000 });
+
   // Part 5: two operators on the PC; each opens its own link with the phone, through the central.
   const instanceOf = (p) => p.evaluate(() => localStorage.getItem('simulacrum-instance'));
   const linked = (p, global, id) => p.waitForFunction(([g, i]) => globalThis[g].mesh.links.value.get(i)?.estimate.value != null, [global, id], { timeout: 30000 });

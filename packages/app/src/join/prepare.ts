@@ -27,11 +27,11 @@ export type CheckId = 'installed' | 'fullscreen' | 'wakeLock' | 'fit' | 'orienta
 /**
  * A check and how much it weighs: `required` ones are what the simulation
  * needs, `optional` ones help, `system` ones are done outside the browser
- * (it cannot see them), `later` ones come with a later block.
+ * (it cannot see them).
  */
 export interface CheckSpec {
   id: CheckId;
-  weight: 'required' | 'optional' | 'system' | 'later';
+  weight: 'required' | 'optional' | 'system';
 }
 
 const c = (id: CheckId, weight: CheckSpec['weight'] = 'required'): CheckSpec => ({ id, weight });
@@ -41,11 +41,11 @@ export function checksFor(type: DeviceType): CheckSpec[] {
   switch (type) {
     case 'phone':
     case 'tablet':
-      return [c('installed'), c('fullscreen'), c('wakeLock'), c('fit'), c('orientation'), c('sound'), c('storage'), c('calibration', 'later'), c('offline')];
+      return [c('installed'), c('fullscreen'), c('wakeLock'), c('fit'), c('orientation'), c('sound'), c('storage'), c('calibration', 'optional'), c('offline')];
     case 'pc':
-      return [c('fullscreen'), c('inputLock'), c('noSleep', 'system'), c('fit'), c('sound'), c('storage'), c('calibration', 'later'), c('offline'), c('installed', 'optional')];
+      return [c('fullscreen'), c('inputLock'), c('noSleep', 'system'), c('fit'), c('sound'), c('storage'), c('calibration', 'optional'), c('offline'), c('installed', 'optional')];
     case 'monitor':
-      return [c('fullscreen'), c('noSleep', 'system'), c('cursor'), c('sound', 'optional'), c('installed', 'optional')];
+      return [c('fullscreen'), c('noSleep', 'system'), c('cursor'), c('sound', 'optional'), c('calibration', 'optional'), c('installed', 'optional')];
   }
 }
 

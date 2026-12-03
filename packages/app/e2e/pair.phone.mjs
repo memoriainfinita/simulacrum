@@ -143,6 +143,15 @@ try {
   await page.waitForFunction(() => !document.querySelector('.sim-prep-enter')?.disabled, null, { timeout: 10000 });
   await tap(page.getByRole('button', { name: /^(Entrar en simulación|Enter the simulation)$/ }));
   await page.waitForFunction(() => globalThis.simHost?.frame.value != null, null, { timeout: 20000 });
+  // Block 13: the pack fonts reach the phone; the heavy ones only as the cuts it was sent, never whole.
+  assert.ok(files?.some((p) => /^subsets\/[0-9a-f]{16}\.ttf$/.test(p)), 'a cut font sent');
+  await page.waitForFunction(() => [...document.fonts].some((f) => f.family.startsWith('sim-') && f.status === 'loaded'), null, { timeout: 10000 });
+  const fonts = await page.evaluate(() => ({
+    loaded: [...document.fonts].filter((f) => f.family.startsWith('sim-') && f.status === 'loaded').length,
+    whole: performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/fonts\/(noto-sans-(jp|sc|kr)|noto-color-emoji)\//.test(n)),
+  }));
+  assert.deepEqual(fonts.whole, [], 'no whole Chinese, Japanese, Korean or emoji font fetched by the phone');
+  step('pack fonts on the phone, the heavy ones cut', { subsets: files.filter((p) => p.startsWith('subsets/')), loaded: fonts.loaded });
   step('the phone plays its part', await page.evaluate(() => ({ scene: globalThis.simHost.ctx.scene.id, device: globalThis.simHost.ctx.device.id, idle: document.querySelector('[data-idle],[data-slate]')?.getAttribute('data-idle') ?? null, fullscreen: document.fullscreenElement !== null })));
 
   // Part 4: one clock and the Operador panel, over the Wi-Fi.

@@ -97,6 +97,11 @@ try {
     assert.ok(b, 'element on screen');
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   };
+  // Más scrolls on a short phone: bring the item into its view first, as a finger would.
+  const inView = async (locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    return center(locator);
+  };
   const groups = () =>
     page.evaluate(() =>
       globalThis.simEditor.dock.value.api.groups
@@ -476,7 +481,7 @@ try {
   await page.waitForFunction((n) => globalThis.simEditor.store.project.value.scenes.length === n, scenesBefore);
   step('phone scenes: menu as a sheet, a new scene by touch, undone', menuSheet);
   await tap(await center(page.locator('.sim-phone-nav').getByRole('button', { name: /^(Más|More)$/ })));
-  await tap(await center(page.locator('.sim-more .sim-more-trash')));
+  await tap(await inView(page.locator('.sim-more .sim-more-trash')));
   const trashDialog = page.locator('dialog[open]');
   await trashDialog.waitFor();
   await tap(await center(trashDialog.getByRole('button', { name: /^(Cerrar|Close)$/ })));
@@ -494,7 +499,7 @@ try {
     [page.locator('.sim-more').getByRole('menuitem', { name: /^(Paneles|Panels)$/ }), '.sim-panels-menu'],
   ]) {
     await tap(await center(more));
-    await tap(await center(item));
+    await tap(await inView(item));
     const sheetEl = page.locator(sel);
     await sheetEl.waitFor();
     const edges = await sheetEdges(sel);
@@ -542,7 +547,7 @@ try {
   await closeSheet();
   step('phone time: lane chips; a cue opens its rule in the sheet', { cue: Math.round(cueBox.height) });
   await tap(await center(more));
-  await tap(await center(page.locator('.sim-more').getByRole('menuitemradio', { name: /^(Tomas|Takes)$/ })));
+  await tap(await inView(page.locator('.sim-more').getByRole('menuitemradio', { name: /^(Tomas|Takes)$/ })));
   const takesEl = page.locator('.sim-takes');
   await takesEl.waitFor();
   const takeRows = takesEl.locator('.sim-takes-row');
@@ -555,6 +560,27 @@ try {
   assert.equal(await doneSteps(), takeSteps, 'the new take undone');
   await tap(await center(takeRows.first()));
   step('phone takes: from Más, + Toma by touch, undone', { takes: takeCount });
+
+  // Sistema by touch (block 13, board M3): a pack, a component on the whole panel, a part's sheet, and back.
+  await tap(await center(more));
+  await tap(await inView(page.locator('.sim-more').getByRole('menuitemradio', { name: /^(Sistema|System)$/ })));
+  const phoneSys = page.locator('.sim-phone-view [data-panel="system"]');
+  await phoneSys.locator('.sim-system-lists').waitFor();
+  await tap(await center(phoneSys.getByRole('button', { name: /^Consola angular/ })));
+  const packSheet = await page.locator('.sim-sheet .sim-system-inspector').waitFor({ timeout: 2000 }).then(() => true, () => false);
+  if (packSheet) await closeSheet();
+  await tap(await center(phoneSys.getByRole('button', { name: /^(Teclado|Keyboard)/ })));
+  const keyboard = phoneSys.locator('[data-component="keyboard"]');
+  await keyboard.waitFor();
+  assert.equal(await phoneSys.locator('.sim-system-lists').isVisible(), false, 'the component takes the panel');
+  assert.equal(await page.locator('.sim-sheet').count(), 0, 'a component opens no sheet');
+  const kb = await keyboard.boundingBox();
+  await tap({ x: kb.x + 3, y: kb.y + 3 });
+  await page.locator('.sim-sheet .sim-component-inspector [aria-current="true"]').waitFor();
+  await closeSheet();
+  await tap(await center(phoneSys.getByRole('button', { name: /^(Volver|Back)$/ })));
+  await phoneSys.locator('.sim-system-lists').waitFor();
+  step('phone sistema: Consola angular, its keyboard on the whole panel, a part in the sheet, and back', { packSheet, keyboard: [Math.round(kb.width), Math.round(kb.height)] });
 
   // The dock, at a tablet's width on the same phone and the same touch screen.
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 640, deviceScaleFactor: 0, mobile: true });
@@ -649,7 +675,7 @@ try {
   await page.waitForFunction(() => (document.querySelector('section[aria-labelledby="sim-recent"] .sim-card-thumb')?.childElementCount ?? 0) > 0, null, { timeout: 10000 });
   await tap(await center(recent.locator('.sim-card-menu-button')));
   const cardMenu = page.getByRole('menu');
-  assert.equal(await cardMenu.getByRole('menuitem').count(), 5, 'Abrir, Duplicar, Exportar, Cambiar nombre, Eliminar');
+  assert.equal(await cardMenu.getByRole('menuitem').count(), 6, 'Abrir, Reproducir, Duplicar, Exportar, Cambiar nombre, Eliminar');
   await page.keyboard.press('Escape');
   await cardMenu.waitFor({ state: 'detached' });
   step('phone home: one column, a thumbnail, the card menu by touch', { cards: lefts.length });

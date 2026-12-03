@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { packOfRef } from '../src/system/packs.ts';
-import { componentsOf, copyOf, duplicatePack, freeFolder, packEntries, statesOf } from '../src/editor/systemModel.ts';
+import { componentsOf, copyOf, duplicatePack, freeFolder, importPack, packEntries, packWarnings, sameName, statesOf } from '../src/editor/systemModel.ts';
 
 const project = (): Project => {
   const r = loadProject(example);
@@ -69,5 +69,50 @@ describe('Duplicar para editar', () => {
     expect(r.status).toBe('ok');
     expect(stored.has('systems/mio-copia/fonts/mine.ttf')).toBe(true);
     if (r.status === 'ok') expect(r.change.project.systems.at(-1)!.name).toBe('Mío (copia)');
+  });
+});
+
+describe('importing a pack', () => {
+  const own = (p: Project): Project => {
+    const pack: SystemPack = { ...packEntries(p)[0]!.pack, fonts: [{ family: 'Mine', file: 'fonts/mine.ttf', scripts: ['latin'], license: 'OFL-1.1' }] };
+    p.systems[0] = { ...p.systems[0]!, name: 'Mío', path: 'systems/mio', pack };
+    return p;
+  };
+  const store = () => {
+    const stored = new Map<string, Blob>();
+    return { stored, write: async (path: string, data: Blob) => void stored.set(path, data) };
+  };
+
+  it('warns of the roles a declared type lacks, fonts with no licence and languages no font writes', () => {
+    const p = project();
+    const pack: SystemPack = { ...packEntries(p)[0]!.pack, deviceTypes: ['phone', 'pc'], fonts: [{ family: 'Free', file: 'fonts/f.ttf', scripts: ['latin'], license: '' }] };
+    p.scenes[0] = { ...p.scenes[0]!, locale: 'ja' };
+    const w = packWarnings(pack, p);
+    expect(w.missingRoles.map((m) => m.type)).toEqual(['pc']);
+    expect(w.missingRoles[0]!.roles).toContain('window');
+    expect(w.unlicensed).toEqual(['Free']);
+    expect(w.uncovered).toEqual(['ja']);
+  });
+
+  it('as a copy: a new folder, its files, a name of its own and a fresh pack id', async () => {
+    const p = own(project());
+    const files = store();
+    const incoming: SystemPack = { ...p.systems[0]!.pack!, id: 'theirs', name: 'Mío' };
+    expect(sameName(p, ' mío ')?.id).toBe(p.systems[0]!.id);
+    const { result, id } = await importPack(p, incoming, new Map([['fonts/mine.ttf', new Blob(['x'])]]), null, ids, files);
+    expect(result.status).toBe('ok');
+    if (result.status !== 'ok') return;
+    const ref = result.change.project.systems.find((s) => s.id === id)!;
+    expect(ref).toMatchObject({ name: 'Mío (2)', path: 'systems/mio-2' });
+    expect(ref.pack!.id).not.toBe('theirs');
+    expect([...files.stored.keys()]).toEqual(['systems/mio-2/fonts/mine.ttf']);
+  });
+
+  it('in place of the existing one: same system, a new folder, the old files kept', async () => {
+    const p = own(project());
+    const files = store();
+    const { result, id } = await importPack(p, { ...p.systems[0]!.pack!, name: 'Otro', author: 'Arte' }, new Map([['fonts/mine.ttf', new Blob(['y'])]]), p.systems[0]!, ids, files);
+    expect(id).toBe(p.systems[0]!.id);
+    expect(result.status === 'ok' && result.change.project.systems[0]).toMatchObject({ name: 'Mío', path: 'systems/mio-2', pack: { author: 'Arte', name: 'Mío' } });
   });
 });

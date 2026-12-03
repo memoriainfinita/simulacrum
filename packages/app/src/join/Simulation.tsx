@@ -19,15 +19,15 @@ import { browserClock } from '../ports/clock.ts';
 import { browserStorage, noStorage } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
 import { pendingUpdate } from '../sw/pending.ts';
-import { packOfRef } from '../system/packs.ts';
+import { packOf as packOfProject } from '../system/packs.ts';
 import { RePair } from './RePair.tsx';
 
 type Shown = { kind: 'loading' } | { kind: 'rest'; slice: Project | null } | { kind: 'play'; host: ActorHost; slice: Project; received: SceneSource };
 
+/** The pack the device of a slice draws with. */
 export function packOf(slice: Project | null): SystemPack | null {
   const device = slice?.devices[0];
-  const ref = device ? slice.systems.find((s) => s.id === device.profile.systemId) : undefined;
-  return packOfRef(ref);
+  return slice && device ? packOfProject(slice, device.profile.systemId, device.type) : null;
 }
 
 /** Any part this device holds of the project: its device and pack, for the rest screen. */

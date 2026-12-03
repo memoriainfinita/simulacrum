@@ -476,6 +476,43 @@ async function run(name) {
     assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), stepsBefore + 1, 'added, moved, dragged and removed in four steps');
     assert.equal(await store(() => globalThis.simEditor.store.selection.value.partId), undefined, 'the part undone leaves the selection');
     step('componente: a part picked on the drawing, added, moved out of its box by keys and into one by dragging, removed, undone');
+
+    // The new built-in packs, listed until the project uses them.
+    assert.match(await sys.getByRole('button', { name: /^Escritorio oscuro/ }).innerText(), /Incluido · PC · Monitor/);
+    assert.match(await sys.getByRole('button', { name: /^Móvil claro/ }).innerText(), /Incluido · Móvil · Tableta/);
+    // Exportar paquete (board AG): a ZIP that stands alone; imported again over the copy, in a new folder, and undone.
+    const copyRef = await store(() => globalThis.simEditor.store.project.value.systems.at(-1));
+    await sys.getByRole('button', { name: /^Móvil oscuro \(copia\)/ }).click();
+    const [zip] = await Promise.all([page.waitForEvent('download'), page.locator('.sim-system-inspector').getByRole('button', { name: 'Exportar paquete (ZIP)' }).click()]);
+    assert.equal(zip.suggestedFilename(), 'Móvil oscuro (copia).zip');
+    const zipPath = await zip.path();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), sys.getByRole('button', { name: 'Importar' }).click()]);
+    await chooser.setFiles(zipPath);
+    const importDialog = page.getByRole('dialog', { name: 'Importar paquete' });
+    await importDialog.getByText('El proyecto ya tiene un paquete propio llamado Móvil oscuro (copia)').waitFor();
+    assert.equal(await importDialog.getByLabel('Importar como copia').isChecked(), true, 'a copy by default');
+    await importDialog.getByLabel('Reemplazar el existente').check();
+    await importDialog.getByRole('button', { name: 'Importar' }).click();
+    await importDialog.waitFor({ state: 'detached' });
+    const replaced = await store(() => globalThis.simEditor.store.project.value.systems.at(-1));
+    assert.equal(replaced.id, copyRef.id, 'the same system');
+    assert.notEqual(replaced.path, copyRef.path, 'in a folder of its own');
+    assert.ok(replaced.pack.fonts.every((f) => f.file.startsWith('fonts/')), 'the fonts it carries now');
+    assert.ok(await page.evaluate(async (file) => (await globalThis.simEditor.files.read(file)) !== null, `${replaced.path}/${replaced.pack.fonts[0].file}`), 'its files written');
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction((path) => globalThis.simEditor.store.project.value.systems.at(-1).path === path, copyRef.path);
+    step('exportar e importar: a ZIP with the whole fonts, imported over the copy in a new folder, undone');
+
+    // Borrar paquete: to the trash, told; undone.
+    await page.locator('.sim-system-inspector').getByRole('button', { name: 'Borrar paquete' }).click();
+    const confirmDelete = page.getByRole('alertdialog', { name: 'Borrar paquete' });
+    await confirmDelete.getByText('Móvil oscuro (copia) va a la papelera').waitFor();
+    await confirmDelete.getByRole('button', { name: 'Enviar a la papelera' }).click();
+    await page.waitForFunction((id) => !globalThis.simEditor.store.project.value.systems.some((s) => s.id === id) && globalThis.simEditor.store.project.value.trash.some((e) => e.kind === 'system'), copyRef.id);
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await page.waitForFunction((id) => globalThis.simEditor.store.project.value.systems.some((s) => s.id === id), copyRef.id);
+    assert.equal(await store(() => globalThis.simEditor.store.history.value.done.length), stepsBefore + 1);
+    step('borrar paquete: to the trash, undone');
     await page.getByRole('button', { name: 'Deshacer' }).click();
     await page.waitForFunction(() => !globalThis.simEditor.store.project.value.systems.some((s) => s.name === 'Móvil oscuro (copia)'));
     await page.evaluate(() => globalThis.simEditor.store.select(null));

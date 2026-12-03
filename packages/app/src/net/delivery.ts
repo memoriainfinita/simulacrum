@@ -5,9 +5,14 @@
 // lacks, and only those travel. Devices tell what they hold (`held`), so
 // "enviada a 2 de 3" is right after a reload on either side.
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
-import { guardWhileRunning, projectForActor, type Project, type Wire } from '@simulacrum/core';
+import { APP_FILE, guardWhileRunning, projectForActor, type Project, type Wire } from '@simulacrum/core';
 import type { MediaStore } from '../ports/mediaFiles.ts';
+import { projectFiles } from '../ports/projectRules.ts';
 import { hashBlob } from '../ports/sha256.ts';
+import { systemFiles, systemFolder } from '../system/packs.ts';
+import { browserSubsetter } from '../system/subset.ts';
+import { actorSlice, cutFont, type SubsetFile } from './fontSubsets.ts';
+import { APP_VERSION } from './identity.ts';
 import type { CentralNet } from './central.ts';
 import { sendFiles, TransferCancelled, type ChunkChannel } from './fileStream.ts';
 import type { PeerSession } from './peer.ts';
@@ -45,7 +50,17 @@ export function sliceSummary(project: Project, deviceId: string, sceneIds: reado
 /** The devices that take part in a scene. */
 export const sceneDevices = (project: Project, sceneId: string) => project.scenes.find((s) => s.id === sceneId)?.participants.map((p) => p.deviceId) ?? [];
 
-const sceneText = (project: Project, deviceId: string, sceneId: string) => JSON.stringify(projectForActor(project, deviceId, [sceneId]));
+/** A device's part of a scene as sent, and the fonts cut for it. */
+function scenePart(project: Project, deviceId: string, sceneId: string): { text: string; subsets: SubsetFile[] } {
+  const { slice, subsets } = actorSlice(project, deviceId, [sceneId], APP_VERSION);
+  return { text: JSON.stringify(slice), subsets };
+}
+
+/** A font of the app, from where the app is served (the worker keeps it once read). */
+async function appFont(file: string): Promise<Blob | null> {
+  const res = await fetch(new URL(file.slice(APP_FILE.length), document.baseURI));
+  return res.ok ? res.blob() : null;
+}
 
 const textHashes = new Map<string, Promise<string>>();
 function hashText(text: string): Promise<string> {
@@ -280,18 +295,20 @@ export class Deliveries {
     const text = JSON.stringify(project);
     const blob = new Blob([text], { type: 'application/json' });
     const files: PlannedFile[] = [{ path: PROJECT_PATH, hash: await hashText(text), bytes: blob.size, data: async () => blob }];
-    for (const m of project.media) {
-      if (files.some((f) => f.path === m.file)) continue;
-      let hash = m.hash ?? this.hashes.get(m.file);
-      let bytes = m.bytes;
+    // Media and the files of the project's own packs, whole: an operator may edit and send them on.
+    const media = new Map(project.media.map((m) => [m.file, m]));
+    for (const file of projectFiles(project)) {
+      if (files.some((f) => f.path === file)) continue;
+      const m = media.get(file);
+      let hash = m?.hash ?? this.hashes.get(file);
+      let bytes = m?.bytes;
       if (hash === undefined || bytes === undefined) {
-        const f = await this.store.read(m.file).catch(() => null);
+        const f = await this.store.read(file).catch(() => null);
         if (!f) continue;
         hash ??= await hashBlob(f);
         bytes ??= f.size;
       }
-      this.hashes.set(m.file, hash);
-      const file = m.file;
+      this.hashes.set(file, hash);
       files.push({ path: file, hash, bytes, data: () => this.store.read(file) });
     }
     // This version is the network's now: if this browser comes back as operator, it has nothing of its own to keep.
@@ -321,12 +338,23 @@ export class Deliveries {
 
   private async plan(project: Project, deviceId: string, sceneIds: readonly string[]): Promise<PlannedFile[]> {
     const out: PlannedFile[] = [];
+    const fonts = new Map<string, SubsetFile>();
     for (const id of sceneIds) {
-      const text = sceneText(project, deviceId, id);
+      const { text, subsets } = scenePart(project, deviceId, id);
       const blob = new Blob([text], { type: 'application/json' });
       out.push({ path: scenePath(id), hash: await hashText(text), bytes: blob.size, data: async () => blob });
+      for (const s of subsets) fonts.set(s.path, s);
     }
-    for (const m of projectForActor(project, deviceId, sceneIds).media) {
+    for (const s of fonts.values()) {
+      const data = await this.subset(s);
+      // The name is made from the font and its characters: it stands for the content.
+      if (data) out.push({ path: s.path, hash: s.path.slice('subsets/'.length).split('.')[0]!, bytes: data.size, data: async () => data });
+    }
+    const slice = projectForActor(project, deviceId, sceneIds);
+    // The images of the device's own pack go whole; its fonts went cut.
+    const fontFiles = new Set(slice.systems.flatMap((s) => s.pack?.fonts.map((f) => `${systemFolder(s)}/${f.file}`) ?? []));
+    const packImages = slice.systems.flatMap(systemFiles).filter((f) => !fontFiles.has(f));
+    for (const m of [...slice.media, ...packImages.map((file) => ({ file, hash: undefined, bytes: undefined }))]) {
       const file = m.file;
       let hash = m.hash ?? this.hashes.get(file);
       let bytes = m.bytes;
@@ -343,6 +371,20 @@ export class Deliveries {
     return out;
   }
 
+  private readonly cuts = new Map<string, Promise<Blob | null>>();
+
+  /** A font cut for a device, once per name while this central runs. */
+  private subset(file: SubsetFile): Promise<Blob | null> {
+    let hit = this.cuts.get(file.path);
+    if (!hit) {
+      hit = cutFont(file, (font) => (font.startsWith(APP_FILE) ? appFont(font) : this.store.read(font)), browserSubsetter);
+      this.cuts.set(file.path, hit);
+      void hit.then((b) => b === null && this.cuts.delete(file.path));
+      if (this.cuts.size > 64) this.cuts.delete(this.cuts.keys().next().value!);
+    }
+    return hit;
+  }
+
   private async rehash(project: Project) {
     // Media saved without their size (older projects, the example): read from the files once.
     const unsized = project.media.filter((m) => m.bytes === undefined && !this.sizes.peek().has(m.file));
@@ -356,7 +398,7 @@ export class Deliveries {
     }
     const out: Record<string, Record<string, string>> = {};
     for (const scene of project.scenes) {
-      for (const p of scene.participants) (out[p.deviceId] ??= {})[scene.id] = await hashText(sceneText(project, p.deviceId, scene.id));
+      for (const p of scene.participants) (out[p.deviceId] ??= {})[scene.id] = await hashText(scenePart(project, p.deviceId, scene.id).text);
     }
     if (this.project.peek() === project) this.current.value = out;
   }

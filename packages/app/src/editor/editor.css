@@ -3251,6 +3251,30 @@ button.sim-place:hover {
   font-weight: 600;
   border-bottom: 1px solid var(--sim-line);
 }
+.sim-system-headrow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--sim-line);
+}
+.sim-system-headrow > .sim-system-head {
+  flex: 1;
+  border-bottom: 0;
+}
+.sim-system-headrow > .sim-link {
+  margin-right: 8px;
+}
+.sim-pack-warnings {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  background: var(--sim-warn-bg);
+  color: var(--sim-warn-text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sim-pack-warnings:empty {
+  display: none;
+}
 .sim-system-list {
   list-style: none;
   margin: 0 0 8px;

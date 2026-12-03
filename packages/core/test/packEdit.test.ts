@@ -4,8 +4,9 @@ import fixture from '../fixtures/v1/llamada-de-marta.json' with { type: 'json' }
 import { loadProject } from '../src/format/load.ts';
 import type { Project } from '../src/model/schema.ts';
 import { packFiles, PackFileSchema, type SystemPack } from '../src/model/system.ts';
-import { setOtherTheme, setPackFields, setPackToken } from '../src/edit/pack.ts';
+import { replacePack, setOtherTheme, setPackFields, setPackToken } from '../src/edit/pack.ts';
 import { applyPatches } from '../src/edit/tx.ts';
+import { moveToTrash, restore } from '../src/edit/trash.ts';
 import * as v from 'valibot';
 import { structuredCloneJson } from './helpers.ts';
 
@@ -96,6 +97,22 @@ describe('pack edits', () => {
   });
 });
 
+describe('replacing a pack on import', () => {
+  it('takes the new pack in a new folder, keeps the name and devices, and undoes', () => {
+    const p = project();
+    const imported: SystemPack = { ...own, id: 'sys-imported', name: 'Otro nombre', author: 'Arte' };
+    const r = replacePack(p, sysId(p), imported, 'systems/propio-2');
+    expect(r.status).toBe('ok');
+    if (r.status !== 'ok') return;
+    const ref = r.change.project.systems[0]!;
+    expect(ref).toMatchObject({ id: sysId(p), name: p.systems[0]!.name, path: 'systems/propio-2' });
+    expect(ref.pack).toMatchObject({ author: 'Arte', name: p.systems[0]!.name });
+    expect(applyPatches(r.change.project, r.change.inverse)).toEqual(p);
+    expect(replacePack(p, sysId(p), imported, p.systems[0]!.path).status).toBe('refused');
+    expect(replacePack(project(false), sysId(p), imported, 'systems/x')).toMatchObject({ status: 'refused', notice: { code: 'packNotEditable' } });
+  });
+});
+
 describe('files the app carries', () => {
   it('accepts app: paths, never one that steps out', () => {
     expect(v.is(PackFileSchema, 'app:fonts/inter/Inter.ttf')).toBe(true);
@@ -105,5 +122,22 @@ describe('files the app carries', () => {
 
   it('leaves them out of the files the project carries', () => {
     expect(packFiles(own)).toEqual(['fonts/mine.woff2']);
+  });
+});
+
+describe('an own pack in use, to the trash', () => {
+  it('leaves its devices pointing to it; the project still loads, and restoring brings it back', () => {
+    const p = project();
+    const id = sysId(p);
+    expect(p.devices.some((d) => d.profile.systemId === id)).toBe(true);
+    const r = moveToTrash(p, { kind: 'system', systemId: id }, 'trash-1', '2026-12-03T00:00:00.000Z');
+    expect(r.status).toBe('ok');
+    if (r.status !== 'ok') return;
+    const loaded = loadProject(structuredCloneJson(r.change.project));
+    expect(loaded.status).toBe('ok');
+    if (loaded.status !== 'ok') return;
+    expect(loaded.notices.some((n) => n.code === 'brokenReference')).toBe(true);
+    const back = restore(r.change.project, [{ entryId: 'trash-1' }], { next: () => 'x' });
+    expect(back.status === 'ok' && back.change.project.systems.map((s) => s.id)).toContain(id);
   });
 });

@@ -113,7 +113,7 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
   const project = store.project.value;
   const scene = store.scene.value;
   const device = project.devices.find((d) => d.id === participant.deviceId)!;
-  const pack = ctx.packFor(device.profile.systemId);
+  const pack = ctx.packFor(device.profile.systemId, device.type);
   const W = device.profile.width;
   const H = device.profile.height;
   const refs: Refs = { sceneId: scene.id, deviceId: participant.deviceId, screenId: screen.id };

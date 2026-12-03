@@ -34,7 +34,7 @@ export interface EditorStart {
   projectId: string | null;
   sceneId: string | null;
   exampleBase: string;
-  packFor(project: Project, systemId: string): SystemPack | null;
+  packFor(project: Project, systemId: string, type?: Project['devices'][number]['type']): SystemPack | null;
   /** An operator that took control (board AV): this page becomes the central. */
   handoff?: Handoff;
 }
@@ -171,7 +171,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   const ctx: EditorContext = {
     store,
     files,
-    packFor: (systemId) => options.packFor(store.project.peek(), systemId),
+    packFor: (systemId, type) => options.packFor(store.project.peek(), systemId, type),
     // Taking control mid-show, the one who operated keeps the operator's view (not saved: the next visit opens as it did).
     layouts: signal(handoff ? setActive(normalizeLayouts(layouts), 'operator') : normalizeLayouts(layouts)),
     visible: signal<ReadonlySet<PanelId>>(new Set()),

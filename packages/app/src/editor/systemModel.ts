@@ -4,8 +4,9 @@
 // the copy that "Duplicar para editar" makes. A copy of a built-in pack keeps
 // pointing to the app's fonts (`app:`); a copy of the project's own pack
 // carries its files, copied to the new folder.
-import { APP_FILE, create, isAppFile, packFiles, uniqueName, type ComponentRole, type Device, type EditResult, type IdSource, type Part, type Project, type SystemPack } from '@simulacrum/core';
-import { BUILTIN_PATHS, builtinPack, packOfRef, systemFolder } from '../system/packs.ts';
+import { APP_FILE, create, isAppFile, packFiles, replacePack, uniqueName, type ComponentRole, type Device, type EditResult, type IdSource, type Part, type Project, type SystemPack } from '@simulacrum/core';
+import { missingScripts } from '../system/fonts.ts';
+import { BUILTIN_PATHS, builtinPack, expectedRoles, packOfRef, systemFolder } from '../system/packs.ts';
 import type { MediaStore } from '../ports/mediaFiles.ts';
 
 type SystemRef = Project['systems'][number];
@@ -50,6 +51,41 @@ export function packEntries(project: Project): PackEntry[] {
 }
 
 export const entryOf = (project: Project, key: string): PackEntry | null => packEntries(project).find((e) => e.key === key) ?? null;
+
+/** A pack a device can use: one of the project's, or a built-in one it does not refer to yet (`ref` joins the project with it). */
+export interface SystemChoice {
+  id: string;
+  name: string;
+  types: readonly Device['type'][];
+  ref?: SystemRef;
+}
+
+/** The packs a device can draw with, the project's first, each with the types it is made for. */
+export function systemChoices(project: Pick<Project, 'systems'>): SystemChoice[] {
+  const out: SystemChoice[] = [];
+  for (const ref of project.systems) {
+    const pack = ref.pack ?? (() => {
+      const r = builtinPack(ref.path);
+      return r?.status === 'ok' ? r.value : null;
+    })();
+    out.push({ id: ref.id, name: ref.name, types: pack?.deviceTypes ?? [] });
+  }
+  const usedPaths = new Set(project.systems.filter((s) => !s.pack).map(systemFolder));
+  const taken = new Set(project.systems.map((s) => s.id));
+  for (const path of BUILTIN_PATHS) {
+    if (usedPaths.has(path)) continue;
+    const r = builtinPack(path);
+    if (r?.status !== 'ok') continue;
+    const base = `sys-${path.split('/').pop()}`;
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    out.push({ id, name: r.value.name, types: r.value.deviceTypes, ref: { id, name: r.value.name, path } });
+  }
+  return out;
+}
+
+/** The pack a new device of a type starts with: the first made for that type. */
+export const choiceFor = (choices: readonly SystemChoice[], type: Device['type']): SystemChoice | undefined => choices.find((c) => c.types.includes(type)) ?? choices[0];
 
 /** Every component role, in the order of board I. */
 export const ROLE_ORDER: readonly ComponentRole[] = ['statusBar', 'navigation', 'appIcon', 'notification', 'dialog', 'keyboard', 'call', 'lockScreen', 'window', 'taskbar', 'menu', 'desktop', 'cursor'];
@@ -116,4 +152,52 @@ export async function duplicatePack(project: Project, copy: Copy, files: Pick<Me
     if (file) await files.write(to, file);
   }
   return create(project, { kind: 'project' }, 'system', copy.ref);
+}
+
+/** What an imported pack lacks or leaves open (board AG): shown before importing. */
+export interface PackWarnings {
+  /** Per type the pack is made for, the roles it has no component for: the built-in pack of the type draws them. */
+  missingRoles: { type: Device['type']; roles: ComponentRole[] }[];
+  /** Fonts with no licence declared. */
+  unlicensed: string[];
+  /** Languages of the project's scenes and devices that no font of the pack writes. */
+  uncovered: string[];
+}
+
+export function packWarnings(pack: SystemPack, project: Pick<Project, 'scenes'>): PackWarnings {
+  const missingRoles = pack.deviceTypes
+    .map((type) => ({ type, roles: expectedRoles(type).filter((r) => !pack.components.some((c) => c.role === r && c.deviceTypes.includes(type))) }))
+    .filter((x) => x.roles.length > 0);
+  const locales = new Set(project.scenes.flatMap((s) => [s.locale, ...s.participants.map((p) => p.locale).filter((l): l is string => l !== undefined)]));
+  return {
+    missingRoles,
+    unlicensed: pack.fonts.filter((f) => !f.license).map((f) => f.family),
+    uncovered: [...locales].filter((l) => missingScripts(pack, l).length > 0),
+  };
+}
+
+/** An own pack of the project with this name: "Reemplazar el existente" can take its place. */
+export const sameName = (project: Project, name: string): SystemRef | null => project.systems.find((s) => s.pack && s.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
+
+/**
+ * Writes an imported pack's files into a new folder of the project and adds
+ * it as a pack of its own, or puts it in place of `replace` (same id, name
+ * and devices). The pack gets an id of its own, so its fonts are registered
+ * afresh. Resolves with the edit and the system's id.
+ */
+export async function importPack(
+  project: Project,
+  pack: SystemPack,
+  carried: ReadonlyMap<string, Blob>,
+  replace: SystemRef | null,
+  ids: IdSource,
+  files: Pick<MediaStore, 'write'>,
+): Promise<{ result: EditResult; id: string }> {
+  const name = replace ? replace.name : uniqueName(pack.name, project.systems.map((s) => s.name));
+  const path = freeFolder(project, name);
+  for (const [file, data] of carried) await files.write(`${path}/${file}`, data);
+  const own: SystemPack = { ...pack, id: ids.next(), name };
+  if (replace) return { result: replacePack(project, replace.id, own, path), id: replace.id };
+  const id = ids.next();
+  return { result: create(project, { kind: 'project' }, 'system', { id, name, path, pack: own }), id };
 }

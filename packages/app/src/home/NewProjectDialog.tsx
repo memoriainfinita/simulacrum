@@ -14,7 +14,7 @@ import { randomIds } from '../editor/store.ts';
 const SYSTEMS = BUILTIN_PATHS.map((path) => {
   const pack = builtinPack(path);
   const folder = path.split('/').pop()!;
-  return { id: `sys-${folder}`, name: pack?.status === 'ok' ? pack.value.name : folder, path };
+  return { id: `sys-${folder}`, name: pack?.status === 'ok' ? pack.value.name : folder, path, types: pack?.status === 'ok' ? pack.value.deviceTypes : [] };
 });
 
 export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
@@ -29,7 +29,7 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
     setBusy(true);
     try {
       const d = device.build(randomIds.next());
-      const system = SYSTEMS.find((s) => s.id === d.profile.systemId)!;
+      const { types: _, ...system } = SYSTEMS.find((s) => s.id === d.profile.systemId)!;
       const id = await createProject(
         { name: name.trim(), device: d, sceneName: t.home.firstScene, firstScreenName: t.startMark, locale: navigator.language, fiction: freshFiction(), system },
         randomIds,

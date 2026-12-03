@@ -5,6 +5,7 @@
 import { useState } from 'preact/hooks';
 import type { Device } from '@simulacrum/core';
 import { t } from '../i18n.ts';
+import { choiceFor, type SystemChoice } from './systemModel.ts';
 
 /** Resolutions offered per type (spec: PC and monitor 1920 × 1080, 2560 × 1440 and 1366 × 768). Width and height stay free. */
 export const PRESETS: Record<Device['type'], { name: string; w: number; h: number }[]> = {
@@ -67,18 +68,23 @@ export interface DeviceFieldsState {
   /** The frame drawn at the resolution chosen. */
   preview: preact.JSX.Element;
   valid: boolean;
+  /** The pack chosen: a built-in one the project does not refer to yet carries the `ref` to add. */
+  system: SystemChoice | undefined;
   build(id: string): Device;
 }
 
-export function useDeviceFields(systems: readonly { id: string; name: string }[], autofocus = true): DeviceFieldsState {
+export function useDeviceFields(systems: readonly SystemChoice[], autofocus = true): DeviceFieldsState {
   const [type, setType] = useState<Device['type']>('phone');
   const [name, setName] = useState(t.sc.types.phone);
   const [named, setNamed] = useState(false);
   const [size, setSize] = useState({ w: 390, h: 844 });
   const [touch, setTouch] = useState(false);
-  const [systemId, setSystemId] = useState(systems[0]?.id ?? '');
+  const [systemId, setSystemId] = useState(choiceFor(systems, 'phone')?.id ?? '');
+  // Until the author picks a pack, it follows the type: one made for it.
+  const [pickedSystem, setPickedSystem] = useState(false);
   const pickType = (next: Device['type']) => {
     setType(next);
+    if (!pickedSystem) setSystemId(choiceFor(systems, next)?.id ?? '');
     const preset = PRESETS[next][next === 'phone' || next === 'tablet' ? 1 : 0]!;
     setSize({ w: preset.w, h: preset.h });
     if (!named) setName(t.sc.types[next]);
@@ -149,7 +155,13 @@ export function useDeviceFields(systems: readonly { id: string; name: string }[]
       </fieldset>
       <label class="sim-field" title={t.sc.packHint}>
         <span>{t.sc.pack}</span>
-        <select value={systemId} onChange={(e) => setSystemId((e.target as HTMLSelectElement).value)}>
+        <select
+          value={systemId}
+          onChange={(e) => {
+            setSystemId((e.target as HTMLSelectElement).value);
+            setPickedSystem(true);
+          }}
+        >
           {systems.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -173,6 +185,7 @@ export function useDeviceFields(systems: readonly { id: string; name: string }[]
     fields,
     preview,
     valid: name.trim() !== '' && size.w > 0 && size.h > 0 && systemId !== '',
+    system: systems.find((s) => s.id === systemId),
     build: (id) => newDevice(id, name.trim(), type, size.w, size.h, systemId, touch),
   };
 }

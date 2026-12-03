@@ -95,7 +95,7 @@ async function main() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     render(<Exited />, root);
   };
-  render(<ActorApp host={host} pack={packOf(project, device.profile.systemId)} files={files} onExit={() => void exit()} update={update} closeWatcher={q.has('closewatcher')} />, root);
+  render(<ActorApp host={host} pack={packOf(project, device.profile.systemId, device.type)} files={files} onExit={() => void exit()} update={update} closeWatcher={q.has('closewatcher')} />, root);
 }
 
 /** After leaving: the take is over, so a waiting version can be taken in on the way back. */

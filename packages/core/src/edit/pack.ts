@@ -101,3 +101,21 @@ export function setOtherTheme(project: Project, systemId: string, on: boolean): 
   tx.set(['systems', at.index, 'pack', 'tokens', 'otherColor'], on ? { ...at.pack.tokens.color } : undefined);
   return done(tx, { code: 'packData', params: { kind: 'system', id: systemId, name: at.name } });
 }
+
+/**
+ * "Reemplazar el existente" on import (board AG): the system keeps its id,
+ * name and devices, and takes the imported pack, whose files are in a new
+ * folder (a path is never written over: devices and caches know a file by
+ * its path). Undo goes back to the old pack and folder, still there.
+ */
+export function replacePack(project: Project, systemId: string, pack: SystemPack, path: string): EditResult {
+  const at = ownPack(project, systemId);
+  if ('status' in at) return at;
+  const bad = checked(pack, systemId);
+  if (bad) return bad;
+  if (project.systems.some((s) => s.path.replace(/\/+$/, '') === path.replace(/\/+$/, ''))) return { status: 'refused', notice: notice('invalidEdit', { kind: 'system', id: systemId, path: 'path', message: 'folder in use' }) };
+  const tx = new Tx(project);
+  tx.set(['systems', at.index, 'pack'], { ...pack, name: at.name });
+  tx.set(['systems', at.index, 'path'], path);
+  return done(tx, { code: 'replacePack', params: { kind: 'system', id: systemId, name: at.name } });
+}

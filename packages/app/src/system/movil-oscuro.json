@@ -94,6 +94,20 @@
    "key": "#2a3656",
    "keyboard": "#151d30"
   },
+  "otherColor": {
+   "background": "#eef2f9",
+   "surface": "#ffffff",
+   "text": "#1b2740",
+   "accent": "#3f4f86",
+   "danger": "#b23b3b",
+   "success": "#2e7d4f",
+   "muted": "#4a5670",
+   "body": "#2f3b55",
+   "pressed": "#dde4f2",
+   "key": "#ffffff",
+   "keyboard": "#d3dbea"
+  },
+  "theme": "dark",
   "typography": {
    "small": "400 12px Inter, system-ui, 'Segoe UI', Roboto, sans-serif",
    "body": "400 16px Inter, system-ui, 'Segoe UI', Roboto, sans-serif",

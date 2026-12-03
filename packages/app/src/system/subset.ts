@@ -85,7 +85,10 @@ export function browserSubsetter(): Promise<FontSubsetter> {
 const ALWAYS = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ …–—‘’“”«»·•€%�';
 
 /** What the fiction's formats write in this language: digits, the time and every month and weekday. */
+const formats = new Map<string, string>();
 function formatsOf(locale: string): string {
+  const hit = formats.get(locale);
+  if (hit !== undefined) return hit;
   let out = '';
   for (let d = 0; d < 10; d++) out += formatNumber(d, locale) + formatNumber(d * 1111.5, locale);
   for (let m = 0; m < 12; m++) {
@@ -95,6 +98,7 @@ function formatsOf(locale: string): string {
       out += new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'long', timeZone: 'UTC' }).format(ms);
     }
   }
+  formats.set(locale, out);
   return out;
 }
 

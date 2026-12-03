@@ -56,7 +56,7 @@ export interface EditorContext {
   store: EditorStore;
   /** The project's files in this browser (OPFS). */
   files: MediaStore;
-  packFor(systemId: string): SystemPack | null;
+  packFor(systemId: string, type?: Device['type']): SystemPack | null;
   layouts: Signal<Layouts>;
   /** Panels on screen right now: in the dock, the tab shown in its group. */
   visible: Signal<ReadonlySet<PanelId>>;
@@ -198,7 +198,7 @@ function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProp
           {enlarged ? t.shrink : t.enlarge}
         </button>
       </figcaption>
-      <div class="sim-preview-screen">{host && active && <Stage host={host} pack={ctx.packFor(device.profile.systemId)} files={ctx.files} contained />}</div>
+      <div class="sim-preview-screen">{host && active && <Stage host={host} pack={ctx.packFor(device.profile.systemId, device.type)} files={ctx.files} contained />}</div>
     </figure>
   );
 }

@@ -12,6 +12,7 @@ import { KeyboardView } from '../system/keyboard.tsx';
 import { PartView, type PartContext, type Slots } from '../system/part.tsx';
 import { packColor } from '../system/tokens.ts';
 import type { EditorContext } from './panels.tsx';
+import { ImportPackButton } from './PackImport.tsx';
 import { Select } from './RuleInspector.tsx';
 import { componentsOf, packEntries, statesOf, type PackEntry, type TypeFilter } from './systemModel.ts';
 
@@ -49,7 +50,10 @@ export function SystemPanel({ ctx }: { ctx: EditorContext }) {
   return (
     <div class="sim-system" data-open={component ? 'component' : 'lists'}>
       <aside class="sim-system-lists" aria-label={t.panels.system}>
-        <h3 class="sim-system-head">{t.sy.packs}</h3>
+        <div class="sim-system-headrow">
+          <h3 class="sim-system-head">{t.sy.packs}</h3>
+          <ImportPackButton ctx={ctx} />
+        </div>
         <ul class="sim-system-list" aria-label={t.sy.packs}>
           {entries.map((e) => (
             <li key={e.key}>

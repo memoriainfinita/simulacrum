@@ -287,7 +287,7 @@ function MapView({ ctx }: { ctx: EditorContext }) {
   const selectedId = selection?.kind === 'screen' ? selection.screenId : null;
   const device = project.devices.find((d) => d.id === participant?.deviceId);
   const model = useMemo(() => (participant ? mapModel(project, scene, participant, t) : null), [project, scene, participant]);
-  const base = useMemo(() => (device ? stillBase(project, scene.id, device.id, ctx.packFor(device.profile.systemId), ctx.files) : null), [project, scene.id, device?.id]);
+  const base = useMemo(() => (device ? stillBase(project, scene.id, device.id, ctx.packFor(device.profile.systemId, device.type), ctx.files) : null), [project, scene.id, device?.id]);
   const wrap = useRef<HTMLDivElement>(null);
   const burst = useRef<{ id: string; gesture: string; at: number } | null>(null);
   const pending = useRef<string | null>(null);

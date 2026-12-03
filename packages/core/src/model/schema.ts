@@ -329,6 +329,12 @@ export const SystemRefSchema = v.strictObject({
    * `<path>/pack.json`, not inside project.json.
    */
   pack: v.exactOptional(v.lazy(() => SystemPackSchema)),
+  /**
+   * Only in an actor's part, as sent: each font the device may use (named as
+   * it is located, `app:fonts/...` or `systems/<folder>/fonts/...`) → the
+   * file cut to the characters that part draws, among the files it was sent.
+   */
+  subsets: v.exactOptional(v.record(v.string(), v.pipe(v.string(), v.regex(/^subsets\/[0-9a-f]{16}\.(ttf|otf)$/)))),
 });
 
 // ---------------------------------------------------------------- scenes

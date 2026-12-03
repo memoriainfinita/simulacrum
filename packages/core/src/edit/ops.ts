@@ -343,6 +343,8 @@ export interface NewDevice {
   start: 'empty' | { fromDeviceId: string };
   /** Name of the start screen of an empty map (interface text, given by the caller). */
   firstScreenName: string;
+  /** A built-in pack the project does not refer to yet, which the device uses: it joins the project in the same step. */
+  system?: Project['systems'][number];
 }
 
 /**
@@ -362,6 +364,7 @@ export function createDevice(project: Project, spec: NewDevice, ids: IdSource): 
   if (from !== null && !project.devices.some((d) => d.id === from)) return { status: 'refused', notice: notice('notFound', { kind: 'device', id: from }) };
 
   const tx = new Tx(project);
+  if (spec.system && !spec.system.pack && spec.system.id === device.profile.systemId && !project.systems.some((x) => x.id === spec.system!.id)) tx.push(['systems'], spec.system);
   tx.push(['devices'], device);
   project.scenes.forEach((scene, s) => {
     const source = from === null ? undefined : scene.participants.find((p) => p.deviceId === from);

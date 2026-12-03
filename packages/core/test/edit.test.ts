@@ -5,6 +5,7 @@ import { checkIntegrity } from '../src/format/integrity.ts';
 import { cutForPurge, emptyHistory, jumpTo, record, redo, undo, type EditResult, type History } from '../src/edit/history.ts';
 import { uniqueName } from '../src/edit/names.ts';
 import { create, createDevice, createScene, duplicate, move, remove, update } from '../src/edit/ops.ts';
+import { setDeviceSystem } from '../src/edit/device.ts';
 import { mapPositions } from '../src/analysis/map.ts';
 import { filesOf, moveToTrash, planRestore, purge, restore } from '../src/edit/trash.ts';
 import { applyPatches, Tx } from '../src/edit/tx.ts';
@@ -151,6 +152,21 @@ describe('devices and the map', () => {
     const copy = copied.project.scenes[0]!.participants.at(-1)!;
     expect({ ...copy, deviceId: 'dev-phone' }).toEqual(p.scenes[0]!.participants[0]);
     expect(undone(copied)).toEqual(p);
+  });
+
+  it('a built-in pack the project does not use yet joins it with the device that uses it', () => {
+    const p = marta();
+    const desk = { id: 'sys-escritorio-oscuro', name: 'Escritorio oscuro', path: 'systems/escritorio-oscuro' };
+    const base = { ...p.devices[0]!, id: 'dev-pc', type: 'pc' as const, profile: { ...p.devices[0]!.profile, systemId: desk.id } };
+    const made = ok(createDevice(p, { device: base, sceneId: 'scene-1', start: 'empty', firstScreenName: 'P', system: desk }, counter()));
+    expect(made.project.systems.at(-1)).toEqual(desk);
+    expect(undone(made)).toEqual(p);
+    const switched = ok(setDeviceSystem(p, 'dev-phone', desk.id, desk));
+    expect(switched.project.systems.map((s) => s.id)).toContain(desk.id);
+    expect(switched.project.devices[0]!.profile.systemId).toBe(desk.id);
+    expect(undone(switched)).toEqual(p);
+    expect(refused(setDeviceSystem(p, 'dev-phone', 'nope'))).toBe('notFound');
+    expect(refused(setDeviceSystem(p, 'dev-phone', p.devices[0]!.profile.systemId))).toBe('invalidEdit');
   });
 
   it('keeps saved map positions and places the rest beside the screen before', () => {

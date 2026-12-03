@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { builtinPack } from '../src/system/packs.ts';
+import { builtinPack, packOf } from '../src/system/packs.ts';
+import { componentFor } from '../src/system/part.tsx';
 import { mergeStates, partCss, resolveToken, safeCss, themedPack } from '../src/system/tokens.ts';
 
 const pack = () => {
@@ -42,15 +43,55 @@ describe('system pack', () => {
 
 describe('themes', () => {
   it('a pack with one theme stays as it is and says so; another theme swaps the colours', () => {
-    const p = pack();
+    const { otherColor: _, ...tokens } = pack().tokens;
+    const p = { ...pack(), tokens };
     expect(themedPack(p, null)).toEqual({ pack: p, available: true });
     expect(themedPack(p, 'dark')).toEqual({ pack: p, available: true });
     expect(themedPack(p, 'light')).toEqual({ pack: p, available: false });
-    const light = { ...p.tokens.color, background: '#ffffff', text: '#111111' };
-    const both = { ...p, tokens: { ...p.tokens, otherColor: light } };
-    const r = themedPack(both, 'light');
+    const r = themedPack(pack(), 'light');
     expect(r.available).toBe(true);
-    expect(resolveToken(r.pack, 'color.background')).toBe('#ffffff');
+    expect(resolveToken(r.pack, 'color.background')).toBe('#eef2f9');
     expect(r.pack.tokens.theme).toBe('light');
+  });
+});
+
+describe('built-in packs and stand-ins', () => {
+  const built = (path: string) => {
+    const r = builtinPack(path);
+    if (r?.status !== 'ok') throw new Error(`${path}: ${JSON.stringify(r)}`);
+    return r.value;
+  };
+
+  it('Móvil claro is Móvil oscuro in light, with the dark colours as its other theme', () => {
+    const dark = built('systems/movil-oscuro');
+    const light = built('systems/movil-claro');
+    expect(light.tokens.theme).toBe('light');
+    expect(light.tokens.color).toEqual(dark.tokens.otherColor);
+    expect(light.tokens.otherColor).toEqual(dark.tokens.color);
+    expect(light.components).toEqual(dark.components);
+  });
+
+  it('Escritorio oscuro has every role of a computer', () => {
+    const desk = built('systems/escritorio-oscuro');
+    expect(desk.deviceTypes).toEqual(['pc', 'monitor']);
+    expect(desk.components.map((c) => c.role).sort()).toEqual(['appIcon', 'cursor', 'desktop', 'dialog', 'lockScreen', 'menu', 'notification', 'taskbar', 'window']);
+  });
+
+  it('a pack draws a role it lacks with the built-in one of the type, in that pack’s own tokens', () => {
+    const phone = packOf({ systems: [{ id: 's', name: 'Móvil', path: 'systems/movil-oscuro' }] }, 's')!;
+    expect(componentFor(phone, 'statusBar', 'phone')).toBe(phone.components.find((c) => c.role === 'statusBar'));
+    const window = componentFor(phone, 'window', 'pc')!;
+    expect(window).not.toBeNull();
+    expect(componentFor(phone, 'window', 'phone')).toBeNull();
+    const background = window.root.style!.background as { token: string };
+    expect(background.token).toBe('color.fb-builtin-escritorio-oscuro-surface');
+    expect(resolveToken(phone, background.token)).toBe('#1d2433');
+    // The other theme carries the stand-in's colours too.
+    expect(resolveToken(themedPack(phone, 'light').pack, background.token)).toBe('#ffffff');
+  });
+
+  it('a pack that is gone is the built-in one of the device type', () => {
+    expect(packOf({ systems: [] }, 'gone', 'monitor')?.id).toBe('builtin-escritorio-oscuro');
+    expect(packOf({ systems: [] }, 'gone')).toBeNull();
   });
 });

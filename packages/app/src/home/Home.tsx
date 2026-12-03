@@ -21,7 +21,7 @@ import { OfferField } from '../join/JoinPage.tsx';
 export interface HomeOptions {
   example: Project;
   exampleBase: string;
-  packFor(project: Project, systemId: string): SystemPack | null;
+  packFor(project: Project, systemId: string, type?: Project['devices'][number]['type']): SystemPack | null;
 }
 
 const editorUrl = (id: string) => `?editor&project=${encodeURIComponent(id)}`;
@@ -211,7 +211,7 @@ function Thumbnail({ project, packFor, files }: { project: Project | null; packF
         const device = project.devices.find((d) => d.id === p.deviceId);
         const screen = p.screens.find((s) => s.id === p.startScreenId) ?? p.screens[0];
         if (!device || !screen) return null;
-        const base = stillBase(project, scene.id, p.deviceId, packFor(project, device.profile.systemId), files);
+        const base = stillBase(project, scene.id, p.deviceId, packFor(project, device.profile.systemId, device.type), files);
         const h = 112;
         const w = Math.min(160, Math.round((device.profile.width / device.profile.height) * h));
         return (

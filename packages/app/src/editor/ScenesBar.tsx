@@ -8,6 +8,7 @@ import { t } from '../i18n.ts';
 import type { EditorContext } from './panels.tsx';
 import { Modal, usePopover } from './popover.tsx';
 import { useDeviceFields } from './DeviceFields.tsx';
+import { systemChoices } from './systemModel.ts';
 import { SendDialog } from './SendDialog.tsx';
 
 type Dialog = 'new' | 'arrange' | 'addTo' | 'device' | null;
@@ -496,13 +497,14 @@ function AddDeviceDialog({ ctx, onClose }: { ctx: EditorContext; onClose: () => 
   const { store } = ctx;
   const project = store.project.value;
   const scene = store.scene.value;
-  const device = useDeviceFields(project.systems);
+  const device = useDeviceFields(systemChoices(project));
   const [start, setStart] = useState('empty');
   const add = (e: Event) => {
     e.preventDefault();
     if (!device.valid) return;
     const id = store.ids.next();
-    if (store.apply(createDevice(project, { device: device.build(id), sceneId: scene.id, start: start === 'empty' ? 'empty' : { fromDeviceId: start }, firstScreenName: t.startMark }, store.ids))) store.setDevice(id);
+    const system = device.system?.ref;
+    if (store.apply(createDevice(project, { device: device.build(id), sceneId: scene.id, start: start === 'empty' ? 'empty' : { fromDeviceId: start }, firstScreenName: t.startMark, ...(system ? { system } : {}) }, store.ids))) store.setDevice(id);
     onClose();
   };
   return (

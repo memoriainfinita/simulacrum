@@ -53,7 +53,7 @@ function ElementForm({ ctx, participant, screen, el }: { ctx: EditorContext; par
   const project = store.project.value;
   const scene = store.scene.value;
   const device = project.devices.find((d) => d.id === participant.deviceId)!;
-  const pack = ctx.packFor(device.profile.systemId);
+  const pack = ctx.packFor(device.profile.systemId, device.type);
   const ref = { kind: 'element' as const, sceneId: scene.id, deviceId: participant.deviceId, screenId: screen.id, elementId: el.id };
   const names = namesFor(project, scene, participant, t.systemNames, t);
   const rc = ruleContext(store);

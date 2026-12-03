@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 a 4 hechas; sigue la parte 5: importar y exportar, los tres paquetes nuevos, el viaje por la red y borrar paquetes propios.
+Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 a 5 hechas salvo Consola angular, propuesta en el lienzo (tablero BD) a la espera de que mykl la apruebe. Siguen: Consola angular si se aprueba, la prueba en el Xiaomi y las decisiones de fin de bloque (captura, con la pregunta del modo libre).
 
 ## Project
 
@@ -152,6 +152,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Resuelto el 2026-12-02: `data.e2e` comprobaba los archivos de caché (onda, fotograma) justo al verlos dibujados, y se escriben un momento después; ahora los espera. Los clics que no llegaban al empezar en Firefox no se repitieron en cinco pasadas, dos de ellas con otra tanda en paralelo
   - Parte 4, editor de componente (V): `editor/ComponentInspector.tsx` en el Inspector cuando la selección lleva rol (datos del componente con tipos y "Al aparecer", árbol de partes con Alt y flechas, Suprimir y arrastre, propiedades de la parte en el estado elegido con lo cambiado marcado y "Como en reposo", contenido en reposo). La selección `system` gana `partId` y `state`; el panel marca la parte elegida (`data-picked`) y la elige con un clic; "Añadir componente" para los roles que faltan. Ediciones del núcleo en `core/src/edit/part.ts` (`setPartStyle`, `setPartContent`, `addPart`, `removePart`, `movePart`, `setComponentFields`, `addComponent`). `keepSelection` suelta la parte o el componente que un deshacer quita
   - Pruebas de la parte 4: Vitest 212 en el núcleo y 134 en la app; `editor.e2e` en Chrome y Firefox con un estilo en Pulsado y su vuelta a reposo, una parte elegida en el dibujo, añadida, sacada de su caja con el teclado, metida en otra arrastrando, quitada y deshecho todo, y la hoja de la parte en el móvil
+  - Parte 5, paquetes nuevos, importar, exportar, borrar y red: Móvil claro y Escritorio oscuro (`system/*.json`), Móvil oscuro con los colores claros como otro tema. Respaldo de roles en `system/packs.ts` (`withFallbacks`, `packOf` con el tipo de dispositivo): lo que falta se dibuja con el incluido del tipo, también un paquete en la papelera. Los incluidos sin usar se eligen al crear un dispositivo o en sus ajustes (`systemChoices`, `setDeviceSystem`, `createDevice` con `system`). ZIP de paquete en `system/packArchive.ts` (reconoce fuentes e imágenes por sus bytes); "Importar" en el panel (`editor/PackImport.tsx`, como copia o reemplazando con `replacePack` en carpeta nueva), "Exportar paquete (ZIP)" y "Borrar paquete" en el Inspector. Red: `net/fontSubsets.ts` nombra los recortes de cada fuente por sus caracteres en el campo `subsets` del sistema de la parte; `Deliveries.plan` los recorta (wasm precacheado) y manda las imágenes de un paquete propio; el operador recibe los archivos de los paquetes propios enteros (`projectFiles`)
+  - Pruebas de la parte 5: Vitest 215 en el núcleo y 148 en la app; `pair.e2e send` comprueba que el móvil recibe las fuentes recortadas y no pide ninguna entera; `editor.e2e` exporta la copia, la importa reemplazándola, deshace, la borra y deshace
 
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
@@ -185,7 +187,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 ## TODO
 
 - [ ] Capa de color de la calibración (temperatura de color y corrección): va con la calibración (decidido el 2026-11-26)
-- [ ] "Móvil oscuro" aún no tiene diálogo ni icono de app (ni los de PC: ventana, menú, escritorio, barra de tareas)
+- [ ] "Móvil oscuro" y "Móvil claro" aún no tienen diálogo ni icono de app (los de PC llegaron con "Escritorio oscuro" el 2026-12-03); el cursor de Escritorio oscuro está en el paquete pero el runtime no lo dibuja
 - [ ] En una pestaña de Chrome (sin instalar) sigue pasando: el primer Atrás sale de la pantalla completa y el aviso de Chrome abajo se come toques unos segundos. La preparación debe pedir instalar la app en los dispositivos Android
 - [ ] La PWA instalada en el Xiaomi apunta a `localhost:5181` (solo funciona con el cable y `adb reverse`); desinstalarla cuando ya no sirva. Desde el 2026-11-26 sin service worker: lo quita `e2e/editor.phone.mjs`, y la app lo vuelve a registrar al abrirla. Su icono abre la app sin `?mute`: con el cable puesto suena el tono del ejemplo
 - [ ] Probar el modo actor en Firefox de Android y con el dedo de verdad (la prueba del 2026-11-26 fue con toques de adb)

@@ -6,9 +6,12 @@
 // editar". A built-in pack is shown as it is; one of the project's own is
 // edited here, token by token.
 import { useState } from 'preact/hooks';
-import { setOtherTheme, setPackFields, setPackToken, type Device, type EditLabel, type PackFields, type SystemPack, type TokenGroup, type Transition } from '@simulacrum/core';
+import { moveToTrash, setOtherTheme, setPackFields, setPackToken, type Device, type EditLabel, type PackFields, type SystemPack, type TokenGroup, type Transition } from '@simulacrum/core';
 import { t } from '../i18n.ts';
+import { download } from '../ports/files.ts';
 import { missingScripts } from '../system/fonts.ts';
+import { exportPack } from '../system/packArchive.ts';
+import { systemFolder } from '../system/packs.ts';
 import type { EditorContext } from './panels.tsx';
 import { Select, TextInput } from './RuleInspector.tsx';
 import { localeLabel } from './SceneInspector.tsx';
@@ -50,6 +53,20 @@ export function SystemInspector({ ctx, entry }: { ctx: EditorContext; entry: Pac
     }
   };
 
+  const [exportNote, setExportNote] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const exportZip = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const out = await exportPack(pack, entry.ref?.pack ? systemFolder(entry.ref) : null, ctx.files);
+      download(out.blob, `${entry.name.replace(/[\\/:*?"<>|]+/g, '-')}.zip`);
+      setExportNote(out.missing.length > 0 ? t.sy.exportMissing(out.missing.join(', ')) : null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div class="sim-system-inspector" data-pack={entry.key}>
       <h2 class="sim-inspector-title">{entry.name}</h2>
@@ -60,7 +77,37 @@ export function SystemInspector({ ctx, entry }: { ctx: EditorContext; entry: Pac
         <button type="button" class="sim-button" disabled={busy || store.readOnly.value} onClick={() => void duplicate()}>
           {entry.editable ? t.sy.duplicateOwn : t.sy.duplicate}
         </button>
+        <button type="button" class="sim-button" disabled={busy} onClick={() => void exportZip()}>
+          {t.sy.exportPack}
+        </button>
+        {entry.editable && !store.readOnly.value && (
+          <button type="button" class="sim-button" aria-expanded={confirmDelete} onClick={() => setConfirmDelete(!confirmDelete)}>
+            {t.sy.deletePack}
+          </button>
+        )}
       </div>
+      {exportNote && <p class="sim-notice">{exportNote}</p>}
+      {confirmDelete && entry.ref && (
+        <div role="alertdialog" aria-label={t.sy.deletePack} class="sim-confirm">
+          <p>{t.sy.deletePackConfirm(entry.name, entry.uses)}</p>
+          <div class="sim-inspector-actions">
+            <button
+              type="button"
+              class="sim-button sim-danger"
+              ref={(b) => b?.focus()}
+              onClick={() => {
+                setConfirmDelete(false);
+                store.apply(moveToTrash(store.project.peek(), { kind: 'system', systemId: id }, store.ids.next(), new Date().toISOString()));
+              }}
+            >
+              {t.sc.toTrashDo}
+            </button>
+            <button type="button" class="sim-button" onClick={() => setConfirmDelete(false)}>
+              {t.sc.cancel}
+            </button>
+          </div>
+        </div>
+      )}
 
       {ro ? (
         <dl class="sim-system-data">

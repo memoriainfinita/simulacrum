@@ -73,3 +73,23 @@ export function resizeDevice(project: Project, deviceId: string, size: ProfileSi
   }
   return done(tx, { code: 'resizeDevice', params: { kind: 'device', id: deviceId, name: device.name, width: size.width, height: size.height } });
 }
+
+type SystemRef = Project['systems'][number];
+
+/**
+ * The pack a device draws with: one the project refers to, or a built-in one
+ * it does not refer to yet (`ref`, without a pack of its own), which joins the
+ * project in the same step.
+ */
+export function setDeviceSystem(project: Project, deviceId: string, systemId: string, ref?: SystemRef): EditResult {
+  const d = project.devices.findIndex((x) => x.id === deviceId);
+  if (d < 0) return { status: 'refused', notice: notice('notFound', { kind: 'device', id: deviceId }) };
+  const device = project.devices[d]!;
+  const known = project.systems.some((s) => s.id === systemId);
+  if (!known && (!ref || ref.id !== systemId || ref.pack)) return { status: 'refused', notice: notice('notFound', { kind: 'system', id: systemId }) };
+  if (device.profile.systemId === systemId) return { status: 'refused', notice: notice('invalidEdit', { kind: 'device', id: deviceId, path: 'profile.systemId', message: 'unchanged' }) };
+  const tx = new Tx(project);
+  if (!known) tx.push(['systems'], ref);
+  tx.set(['devices', d, 'profile', 'systemId'], systemId);
+  return done(tx, { code: 'deviceSettings', params: { kind: 'device', id: deviceId, name: device.name } });
+}

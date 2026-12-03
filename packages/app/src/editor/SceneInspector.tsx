@@ -13,6 +13,7 @@ import {
   rulesOf,
   setDeviceType,
   setSystemInitial,
+  setDeviceSystem,
   update,
   type Device,
   type Fiction,
@@ -22,6 +23,7 @@ import {
 } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import type { EditorContext } from './panels.tsx';
+import { systemChoices } from './systemModel.ts';
 
 let gestures = 0;
 const now = () => new Date().toISOString();
@@ -213,6 +215,7 @@ export function DeviceSettings({ ctx, participant, device }: { ctx: EditorContex
   const pref = { kind: 'participant' as const, sceneId: scene.id, deviceId: device.id };
   const setOwn = (fields: Record<string, unknown>) => store.apply(update(store.project.peek(), pref, fields), undefined, { code: 'deviceInScene', params: { name: device.name } });
   const [fit, setFit] = useState(true);
+  const choices = systemChoices(project);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [typeAsk, setTypeAsk] = useState<{ type: Device['type']; touchscreen: boolean; lost: number } | null>(null);
   const [confirm, setConfirm] = useState<'remove' | 'delete' | null>(null);
@@ -321,8 +324,15 @@ export function DeviceSettings({ ctx, participant, device }: { ctx: EditorContex
         </label>
         <label class="sim-field" title={t.sc.packHint}>
           <span>{t.sc.pack}</span>
-          <select value={device.profile.systemId} onChange={(e) => setProfile({ systemId: (e.target as HTMLSelectElement).value })}>
-            {project.systems.map((s) => (
+          <select
+            value={device.profile.systemId}
+            onChange={(e) => {
+              const id = (e.target as HTMLSelectElement).value;
+              store.apply(setDeviceSystem(store.project.peek(), device.id, id, choices.find((c) => c.id === id)?.ref), undefined, { code: 'deviceSettings', params: { name: device.name } });
+            }}
+          >
+            {!choices.some((c) => c.id === device.profile.systemId) && <option value={device.profile.systemId}>{t.sc.packGone}</option>}
+            {choices.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>

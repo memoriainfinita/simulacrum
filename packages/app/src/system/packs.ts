@@ -2,6 +2,7 @@
 // System packs the app carries. A project's system that carries no pack of its
 // own is the built-in pack with the same folder.
 import { isAppFile, loadSystemPack, packFiles, type Component, type LoadResult, type Part, type Project, type SystemPack } from '@simulacrum/core';
+import consolaAngular from './consola-angular.json';
 import escritorioOscuro from './escritorio-oscuro.json';
 import movilClaro from './movil-claro.json';
 import movilOscuro from './movil-oscuro.json';
@@ -11,6 +12,7 @@ const BUILTIN: Record<string, unknown> = {
   'systems/movil-oscuro': movilOscuro,
   'systems/movil-claro': movilClaro,
   'systems/escritorio-oscuro': escritorioOscuro,
+  'systems/consola-angular': consolaAngular,
 };
 
 /** Validates a pack document (migrating an older one). */

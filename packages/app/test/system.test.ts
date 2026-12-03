@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { builtinPack, packOf } from '../src/system/packs.ts';
+import { builtinPack, expectedRoles, packOf, withFallbacks } from '../src/system/packs.ts';
 import { componentFor } from '../src/system/part.tsx';
 import { mergeStates, partCss, resolveToken, safeCss, themedPack } from '../src/system/tokens.ts';
 
@@ -75,6 +75,18 @@ describe('built-in packs and stand-ins', () => {
     const desk = built('systems/escritorio-oscuro');
     expect(desk.deviceTypes).toEqual(['pc', 'monitor']);
     expect(desk.components.map((c) => c.role).sort()).toEqual(['appIcon', 'cursor', 'desktop', 'dialog', 'lockScreen', 'menu', 'notification', 'taskbar', 'window']);
+  });
+
+  it('Consola angular draws every role the built-in packs have, for every type, with its own tokens only', () => {
+    const consola = built('systems/consola-angular');
+    expect(consola.deviceTypes).toEqual(['phone', 'tablet', 'pc', 'monitor']);
+    for (const type of ['phone', 'tablet', 'pc', 'monitor'] as const) {
+      for (const role of expectedRoles(type)) expect(componentFor(consola, role, type), `${type} ${role}`).not.toBeNull();
+    }
+    // Nothing borrowed: every token it names is its own.
+    expect(withFallbacks(consola)).toBe(consola);
+    const refs = JSON.stringify(consola.components).match(/"token":"[^"]+"/g)!.map((x) => x.slice(9, -1));
+    for (const ref of new Set(refs)) expect(resolveToken(consola, ref), ref).toBeDefined();
   });
 
   it('a pack draws a role it lacks with the built-in one of the type, in that pack’s own tokens', () => {

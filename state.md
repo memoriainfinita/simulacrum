@@ -7,7 +7,7 @@ last_updated: 2026-12-03
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC; falta la prueba en el Xiaomi (`pair.phone.mjs` ampliado, sin correr). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pregunta abierta a mykl: qué equipo hay para las pruebas físicas (segundo monitor por HDMI, cámara). Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
+Siguiente paso: bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC; falta la prueba en el Xiaomi (`pair.phone.mjs` ampliado, sin correr). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pruebas físicas (segundo monitor por HDMI, cámara) sin equipo por ahora: mykl trabaja en remoto; volver a preguntar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
 
 ## Project
 

@@ -566,10 +566,10 @@ try {
   await tap(await inView(page.locator('.sim-more').getByRole('menuitemradio', { name: /^(Sistema|System)$/ })));
   const phoneSys = page.locator('.sim-phone-view [data-panel="system"]');
   await phoneSys.locator('.sim-system-lists').waitFor();
-  await tap(await center(phoneSys.getByRole('button', { name: /^Consola angular/ })));
+  await tap(await inView(phoneSys.getByRole('button', { name: /^Consola angular/ })));
   const packSheet = await page.locator('.sim-sheet .sim-system-inspector').waitFor({ timeout: 2000 }).then(() => true, () => false);
   if (packSheet) await closeSheet();
-  await tap(await center(phoneSys.getByRole('button', { name: /^(Teclado|Keyboard)/ })));
+  await tap(await inView(phoneSys.getByRole('button', { name: /^(Teclado|Keyboard)/ })));
   const keyboard = phoneSys.locator('[data-component="keyboard"]');
   await keyboard.waitFor();
   assert.equal(await phoneSys.locator('.sim-system-lists').isVisible(), false, 'the component takes the panel');

@@ -21,10 +21,10 @@ Orden de los bloques, confirmado por mykl el 2026-11-26. Las letras son tableros
 10. Tiempo y tomas (J, AE, M2): reloj de ensayo de las vistas previas, línea de tiempo con señales, tomas con estado inicial, intentos registrados desde el editor y reproducidos
 11. Proyecto e inicio (O, L, W, U, M6): Inicio con proyectos recientes, archivo `.simulacrum`, copias de seguridad, solo lectura en otra pestaña, Ajustes, avisos de proyecto
 12. Red y operador (F, D, E, R, N, N2, AX, AV, AW, BB, L): emparejamiento, central y operadores, envío de escenas, Preparar, asignar dispositivo, toma de control, escenas durante el rodaje; probado en el PC y en el Xiaomi (`0522e5c` a `7bd64b8` y el cierre del bloque)
+13. Paquetes de sistema (I, V, AG, AQ, M3): paquete dentro del proyecto, fuentes y escrituras con recorte, panel Sistema, editor de componentes, importar y exportar, Móvil claro, Escritorio oscuro y Consola angular, modo libre; probado en el Xiaomi (`6acd0d5`, `4d0a9e5`)
 
 ## Por hacer
 
-13. Paquetes de sistema (I, V, AG, AQ, M3): editor del paquete y de componentes, importar y exportar, escrituras; paquetes consola angular, móvil claro y escritorio oscuro
 14. Rodaje (K, AK, AP, AS, AI, M5): modo tracking, calibración, claqueta, comprobaciones del rodaje, pantallas de salida
 15. Exportación (T, AR): vídeo limpio y hoja de escena
 

@@ -7,7 +7,7 @@ last_updated: 2026-12-02
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 13, Paquetes de sistema, en marcha: diseño aprobado por mykl el 2026-12-02 (`docs/captura-2026-12-02-b.md`). Partes 1 a 5 hechas, Consola angular incluida (aprobada el 2026-12-03). Probado en el Xiaomi el 2026-12-03. Decisiones de fin de bloque aprobadas por mykl el 2026-12-03 y hechas (modo libre, formato ampliado, componentes con id, recortes para un paquete en la papelera). Probado de nuevo en el Xiaomi. Sigue presentar las propuestas nuevas de la captura para aprobarlas en bloque.
+Siguiente paso: bloque 14, Rodaje (K, AK, AP, AS, AI, M5), sin empezar: diseño por presentar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
 
 ## Project
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
+import { componentClash } from '@simulacrum/core';
 import { builtinPack, expectedRoles, packOf, withFallbacks } from '../src/system/packs.ts';
 import { componentFor } from '../src/system/part.tsx';
 import { mergeStates, partCss, resolveToken, safeCss, themedPack } from '../src/system/tokens.ts';
@@ -109,6 +110,9 @@ describe('built-in packs and stand-ins', () => {
     const window = componentFor(phone, 'window', 'pc')!;
     expect(window).not.toBeNull();
     expect(componentFor(phone, 'window', 'phone')).toBeNull();
+    // The copy is named like its tokens, so the drawn pack never has one id twice.
+    expect(componentFor(phone, 'notification', 'pc')!.id).toBe('fb-builtin-escritorio-oscuro-notification');
+    expect(componentClash(phone.components)).toBeNull();
     const background = window.root.style!.background as { token: string };
     expect(background.token).toBe('color.fb-builtin-escritorio-oscuro-surface');
     expect(resolveToken(phone, background.token)).toBe('#1d2433');

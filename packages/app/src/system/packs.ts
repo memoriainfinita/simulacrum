@@ -151,7 +151,7 @@ export function withFallbacks(pack: SystemPack): SystemPack {
         have.deviceTypes = [...have.deviceTypes, type];
         continue;
       }
-      const copy: Component = { ...c, deviceTypes: [type], root: retoken(c.root, prefix) };
+      const copy: Component = { ...c, id: `${prefix}${c.id}`, deviceTypes: [type], root: retoken(c.root, prefix) };
       added.set(key, copy);
       components.push(copy);
       used.add(fb);

@@ -7,7 +7,7 @@ last_updated: 2026-12-04
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 15, Exportación (T, AR), hecho y probado en Chrome y Firefox del PC; sus decisiones de la implementación esperan la aprobación de mykl (`docs/captura-2026-12-04.md`). Bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC; falta la prueba en el Xiaomi (`pair.phone.mjs` ampliado, sin correr). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pruebas físicas (segundo monitor por HDMI, cámara) sin equipo por ahora: mykl trabaja en remoto; volver a preguntar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
+Siguiente paso: bloque 15, Exportación (T, AR), hecho y probado en Chrome y Firefox del PC (`1da826a`); decisiones de la implementación aprobadas por mykl el 2026-12-04 (`docs/captura-2026-12-04.md`). Bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC; falta la prueba en el Xiaomi (`pair.phone.mjs` ampliado, sin correr). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pruebas físicas (segundo monitor por HDMI, cámara) sin equipo por ahora: mykl trabaja en remoto; volver a preguntar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
 
 ## Project
 
@@ -164,7 +164,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Ventanas de salida (AI): "Abrir ventana de salida" en Emparejar (`net/localPair.ts`); la ventana contesta por BroadcastChannel sin QR y lleva id propio (`?win`, en sessionStorage)
   - Arreglo que salió al probar: el ensayo reconstruye las vistas previas tras una edición y perdía las órdenes en directo del operador; ahora pasan al host nuevo dentro de la misma escena
   - Pruebas: Vitest 222 en el núcleo y 161 en la app; `e2e/shoot.e2e.mjs` nuevo en Chrome y Firefox; la batería entera pasa en los dos. `pair.e2e operator` falló una vez con la batería entera (la variable puesta desde el panel no llegó al móvil en 3 s) y pasó en tres repeticiones sueltas
-- Exportación (bloque 15, diseño aprobado por mykl el 2026-12-04; detalle y decisiones pendientes en `docs/captura-2026-12-04.md`):
+- Exportación (bloque 15, diseño y decisiones de la implementación aprobados por mykl el 2026-12-04; detalle en `docs/captura-2026-12-04.md`):
   - Núcleo: `sceneSheet` (`analysis/sheet.ts`: dispositivos, señales, esperas finales, variables, mensajes, tomas con notas) y `log/exportPlan.ts` (`exportSpan` del 00:00 a la última entrada, `frameCount`, muestras y tramos de audio); `notes` en la toma
   - Hoja de escena (`app/src/export/`): `sheetModel.ts` (tablas en el idioma de la interfaz), `sheetPdf.ts` (pdfkit 0.21, PDF/UA etiquetado, fuentes por escritura), `SheetDialog.tsx` (escena o Todas, A4 o Carta, qué incluir, vista previa, miniaturas con HTML-in-Canvas solo en Chrome)
   - Vídeo limpio: `ExportView.tsx` sobre el editor, `videoExport.ts` (fotograma a fotograma con `Stage` en modo limpio, espera a seeks, imágenes y fuentes; Mediabunny con `StreamTarget` a OPFS; pausa con la pestaña oculta), `audioMix.ts` (OfflineAudioContext a 48 kHz), `prores.ts` (codificador propio de Mediabunny que pasa lotes RGBA a `prores_ks` de ffmpeg.wasm). `build/ffmpeg-plugin.ts` sirve y copia el core a `ffmpeg/`, fuera del precache; el service worker lo guarda al primer uso
@@ -203,6 +203,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 ## TODO
 
 - [ ] `pair.e2e operator`: vigilar el fallo intermitente de la variable puesta desde el panel (una vez de cuatro, el 2026-12-03)
+- [ ] Hoja de escena: probar el PDF con árabe y hebreo reales (orden bidireccional de frases mezcladas) cuando haya una escena en esos idiomas (decidido el 2026-12-04)
 - [ ] `editor.e2e` en Firefox falla a veces al final: Firefox registra como error la descarga cancelada de `fonts/inter/Inter.ttf` (`NS_BINDING_ABORTED`) al cerrar. Pasa también sin los cambios del bloque 15 (una de tres el 2026-12-04); con ellos, dos de cinco, y una vez un timeout. Sin diagnosticar
 - [ ] "Móvil oscuro" y "Móvil claro" aún no tienen diálogo ni icono de app (los de PC llegaron con "Escritorio oscuro" el 2026-12-03); el cursor de Escritorio oscuro está en el paquete pero el runtime no lo dibuja
 - [ ] En una pestaña de Chrome (sin instalar) sigue pasando: el primer Atrás sale de la pantalla completa y el aviso de Chrome abajo se come toques unos segundos. La preparación debe pedir instalar la app en los dispositivos Android

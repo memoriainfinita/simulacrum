@@ -92,7 +92,8 @@
    "body": "#2f3b55",
    "pressed": "#dde4f2",
    "key": "#ffffff",
-   "keyboard": "#d3dbea"
+   "keyboard": "#d3dbea",
+   "action": "#3f4f86"
   },
   "otherColor": {
    "background": "#0f1626",
@@ -105,7 +106,8 @@
    "body": "#c0c7d4",
    "pressed": "#26335a",
    "key": "#2a3656",
-   "keyboard": "#151d30"
+   "keyboard": "#151d30",
+   "action": "#9db0ec"
   },
   "theme": "light",
   "typography": {
@@ -486,7 +488,7 @@
           "token": "shape.radius"
          },
          "color": {
-          "token": "color.accent"
+          "token": "color.action"
          }
         },
         "states": {

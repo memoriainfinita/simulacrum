@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { componentClash, type Part } from '@simulacrum/core';
 import { builtinPack, expectedRoles, packOf, withFallbacks } from '../src/system/packs.ts';
-import { componentFor } from '../src/system/part.tsx';
+import { componentFor, findPart } from '../src/system/part.tsx';
 import { mergeStates, partCss, resolveToken, safeCss, themedPack } from '../src/system/tokens.ts';
 
 const pack = () => {
@@ -28,6 +28,9 @@ describe('system pack', () => {
       }
       const dialog = componentFor(p, 'dialog', 'phone')!;
       expect(dialog.enter).toEqual({ from: 'fade', durationUs: 150000 });
+      // The button's text in its own role, readable on the surface in both themes.
+      expect(findPart(dialog.root, 'ok')!.style!.color).toEqual({ token: 'color.action' });
+      expect(new Set([p.tokens.color['action'], p.tokens.otherColor!['action']])).toEqual(new Set(['#9db0ec', '#3f4f86']));
       expect(partCss(p, 'text', { font: { token: 'typography.heading' } }).font).toMatch(/^600 20px /);
       expect(partCss(p, 'box', { radius: { token: 'shape.appIcon' } }).borderRadius).toBe('14px');
       const refs = JSON.stringify(p.components).match(/"token":"[^"]+"/g)!.map((x) => x.slice(9, -1));

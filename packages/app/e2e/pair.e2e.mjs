@@ -13,6 +13,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import encodeQR from 'qr';
+import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
 
@@ -33,7 +34,7 @@ const step = (label, data) => console.log(`  ${label}${data === undefined ? '' :
 
 function watch(page, errors, who) {
   page.on('pageerror', (e) => errors.push(`${who}: ${e}`));
-  page.on('console', (m) => m.type() === 'error' && errors.push(`${who}: ${m.text()}`));
+  page.on('console', (m) => isError(m) && errors.push(`${who}: ${m.text()}`));
 }
 
 /** The central: the editor with the example, and the pairing dialog open. */

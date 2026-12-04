@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
 
@@ -48,7 +49,7 @@ async function run(name, downloads) {
   const errors = [];
   const watch = (p) => {
     p.on('pageerror', (e) => errors.push(String(e)));
-    p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    p.on('console', (m) => isError(m) && errors.push(m.text()));
   };
   watch(page);
   const step = (label) => console.log(`  ${name}: ${label}`);

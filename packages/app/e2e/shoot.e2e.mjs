@@ -10,6 +10,7 @@ import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
 
@@ -36,7 +37,7 @@ async function run(name) {
   const errors = [];
   const watch = (p, who) => {
     p.on('pageerror', (e) => errors.push(`${who}: ${e}`));
-    p.on('console', (m) => m.type() === 'error' && errors.push(`${who}: ${m.text()}`));
+    p.on('console', (m) => isError(m) && errors.push(`${who}: ${m.text()}`));
   };
   watch(page, 'central');
   const step = (label) => console.log(`  ${name}: ${label}`);

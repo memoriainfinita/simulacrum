@@ -7,6 +7,7 @@ import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
 
@@ -41,7 +42,7 @@ async function run(name) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => isError(m) && errors.push(m.text()));
   page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
   const step = (label) => console.log(`  ${name}: ${label}`);
   try {
@@ -138,7 +139,7 @@ async function runPc(name) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => isError(m) && errors.push(m.text()));
   const step = (label) => console.log(`  ${name} pc: ${label}`);
   try {
     await page.goto(`${BASE}?actor&device=dev-laptop&mute`);

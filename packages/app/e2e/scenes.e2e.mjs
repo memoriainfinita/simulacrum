@@ -8,6 +8,7 @@ import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
 const EDITOR = `${BASE}?editor&mute`;
@@ -37,7 +38,7 @@ async function run(name) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => isError(m) && errors.push(m.text()));
   const step = (label) => console.log(`  ${name}: ${label}`);
   const topbar = page.locator('.sim-topbar');
   const inspector = page.locator('.sim-inspector');

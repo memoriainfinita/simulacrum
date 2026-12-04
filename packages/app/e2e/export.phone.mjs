@@ -10,6 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { isError } from './console.mjs';
 
 const ADB = process.env.ADB || 'adb';
 const PORT = Number(process.env.SIM_PORT ?? 5181);
@@ -58,7 +59,7 @@ try {
   assert.ok(page, 'editor tab found on the phone');
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => isError(m) && errors.push(m.text()));
   await page.waitForFunction(() => globalThis.simEditor?.previews?.size > 0, null, { timeout: 20000 });
   assert.equal(await page.evaluate(() => globalThis.simEditor.store.readOnly.value), false, 'the only editor tab: not read-only');
   const env = await page.evaluate(() => ({ chrome: navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0], width: innerWidth, drawElement: 'drawElementImage' in CanvasRenderingContext2D.prototype }));

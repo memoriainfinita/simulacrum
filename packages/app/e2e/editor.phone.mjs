@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { isError } from './console.mjs';
 
 const ADB = process.env.ADB || 'adb';
 const PORT = Number(process.env.SIM_PORT ?? 5181);
@@ -39,7 +40,7 @@ try {
   assert.ok(page, 'editor tab found on the phone');
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => isError(m) && errors.push(m.text()));
   // A build installed on the phone earlier (the PWA) would answer instead of the dev server.
   const stale = await page.evaluate(async () => {
     const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];

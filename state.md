@@ -7,7 +7,7 @@ last_updated: 2026-12-04
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 15, Exportación (T, AR), hecho y probado en Chrome y Firefox del PC (`1da826a`) y en el Chrome del Xiaomi (hoja con miniaturas y vídeo limpio en H.264); decisiones de la implementación aprobadas por mykl el 2026-12-04, y abierto a Chrome de Android ese día (`docs/captura-2026-12-04.md`). Bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC y en el Xiaomi (`pair.phone.mjs` ampliado pasa entera el 2026-12-04). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pruebas físicas (segundo monitor por HDMI, cámara) sin equipo por ahora: mykl trabaja en remoto; volver a preguntar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
+Siguiente paso: ningún bloque en `docs/plan.md`; decidir con mykl qué sigue, desde el TODO. El 2026-12-04 quedaron hechos los cuatro pendientes que mykl pidió ese día: núcleo de ProRes propio con licencia LGPL, toma larga probada en el PC y en el Xiaomi (con aviso si el navegador no guarda el vídeo y la pantalla encendida mientras exporta), fallos intermitentes (Firefox arreglado; `pair.e2e operator` sigue en vigilancia) y paquetes de sistema (cursor del paquete; diálogo e icono de app en Móvil). Bloques 13, 14 y 15 cerrados y probados en el PC y en el Xiaomi; las pruebas físicas del rodaje (segundo monitor por HDMI, cámara) esperan a que mykl tenga el equipo
 
 ## Project
 

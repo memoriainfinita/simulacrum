@@ -115,8 +115,8 @@ async function pullExport(page, ext, to) {
 const PHONE = Boolean(process.env.SIM_LONG_PHONE);
 // A new tab of its own each run (the editor adds the project to this address).
 const PHONE_URL = `${BASE}?editor&mute&t=${Date.now()}`;
-// The export draws only while the tab is visible, and the app keeps no wake lock while it exports:
-// a null key each minute resets the phone's screen timeout without touching anything on screen.
+// Recording in the editor keeps no wake lock: a null key each minute resets the phone's screen timeout
+// without touching anything on screen. The export keeps the screen on by itself, so the keys stop there.
 const awake = PHONE ? setInterval(() => adb('shell', 'input', 'keyevent', '0'), 60000) : null;
 const options = { channel: 'chrome', args: ['--mute-audio', '--enable-precise-memory-info'] };
 const contextOptions = { locale: 'es-ES', acceptDownloads: true };
@@ -204,6 +204,7 @@ try {
         .catch(() => {});
     }, 2000);
     const report = setInterval(() => step(`${name} ${Math.round((Date.now() - t0) / 1000)} s`, { progress: last, heapMB: mb(peakHeap), storageMB: mb(peakStorage) }), 60000);
+    clearInterval(awake);
     await view.getByRole('button', { name: 'Exportar', exact: true }).click();
     await view.getByText(/Vídeo listo|No se pudo exportar/).first().waitFor({ timeout: 2 * 3600 * 1000 });
     clearInterval(sample);

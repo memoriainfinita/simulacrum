@@ -11,6 +11,7 @@ import { t } from '../i18n.ts';
 import { listLogs, readStoredLog } from '../ports/storage.ts';
 import type { EditorContext } from '../editor/panels.tsx';
 import { AUDIO_FOR, canDrawElements, canEncode, EXTENSION, exportVideo, FrameSource, isNotSaved, TrackedFiles, type AudioChoice, type ExportProgress, type ExportStage, type VideoFormat } from './videoExport.ts';
+import { keepScreenOn } from './keepAwake.ts';
 
 export interface VideoRequest {
   takeId?: string;
@@ -147,6 +148,8 @@ export function ExportView({ ctx, request, onClose }: { ctx: EditorContext; requ
     setFile(null);
     setProgress({ frame: 0, frames: 0, leftS: null, paused: false });
     if (format === 'prores') setLoadingProres(true);
+    // The screen stays on while it runs: a phone's screen going off would pause it.
+    const awake = keepScreenOn();
     try {
       const out = await exportVideo(
         { project, sceneId: scene.id, deviceId: device.id, log, width, height, fps, format, audio: audioNow, files: ctx.files },
@@ -174,6 +177,7 @@ export function ExportView({ ctx, request, onClose }: { ctx: EditorContext; requ
       setPhase(aborted ? 'setup' : 'failed');
     } finally {
       setLoadingProres(false);
+      awake();
     }
   };
 

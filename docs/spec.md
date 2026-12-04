@@ -377,7 +377,7 @@ Operación y estados:
 
 Exportación:
 
-- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus; con ProRes, sin audio o PCM, 2026-12-04), vista previa, progreso, tiempo estimado y descarga; el vídeo no lleva claqueta, modo tracking, temperatura de color ni brillo de calibración, y solo aparecen tomas con registro (2026-11-08); en PC lleva el cursor dibujado (2026-11-25)
+- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus; con ProRes, sin audio o PCM, 2026-12-04), vista previa, progreso, tiempo estimado y descarga; el vídeo no lleva claqueta, modo tracking, temperatura de color ni brillo de calibración, y solo aparecen tomas con registro (2026-11-08); en PC lleva el cursor dibujado (2026-11-25). Si el navegador no deja guardar el vídeo, lo dice y propone una ventana normal: en una ventana privada el espacio es limitado y una toma larga en ProRes no llega al final (aprobado por mykl el 2026-12-04)
 - Solo en Chrome, de escritorio o Android (HTML-in-Canvas; Android desde Chrome 158, abierto por mykl el 2026-12-04)
 - Cada toma tiene notas de guion y continuidad, editables en el panel Tomas, que salen en la hoja de escena (2026-12-04)
 - Las miniaturas de pantallas de la hoja de escena solo en Chrome, de escritorio o Android; en otros navegadores la casilla sale desactivada con su tooltip (2026-12-04)

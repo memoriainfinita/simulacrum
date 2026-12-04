@@ -10,7 +10,7 @@ import { Stage } from '../actor/stage.tsx';
 import { t } from '../i18n.ts';
 import { listLogs, readStoredLog } from '../ports/storage.ts';
 import type { EditorContext } from '../editor/panels.tsx';
-import { AUDIO_FOR, canDrawElements, canEncode, EXTENSION, exportVideo, FrameSource, TrackedFiles, type AudioChoice, type ExportProgress, type ExportStage, type VideoFormat } from './videoExport.ts';
+import { AUDIO_FOR, canDrawElements, canEncode, EXTENSION, exportVideo, FrameSource, isNotSaved, TrackedFiles, type AudioChoice, type ExportProgress, type ExportStage, type VideoFormat } from './videoExport.ts';
 
 export interface VideoRequest {
   takeId?: string;
@@ -60,6 +60,7 @@ export function ExportView({ ctx, request, onClose }: { ctx: EditorContext; requ
   const [audio, setAudio] = useState<AudioChoice>('none');
   const [supported, setSupported] = useState<boolean | null>(null);
   const [phase, setPhase] = useState<'setup' | 'running' | 'done' | 'failed'>('setup');
+  const [notSaved, setNotSaved] = useState(false);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [loadingProres, setLoadingProres] = useState(false);
@@ -165,7 +166,11 @@ export function ExportView({ ctx, request, onClose }: { ctx: EditorContext; requ
       setPhase('done');
     } catch (e) {
       const aborted = e instanceof DOMException && e.name === 'AbortError';
-      if (!aborted) console.error(e);
+      // A video the browser did not keep is told to the user; only a warning in the console.
+      const refused = isNotSaved(e);
+      if (refused) console.warn(e);
+      else if (!aborted) console.error(e);
+      setNotSaved(refused);
       setPhase(aborted ? 'setup' : 'failed');
     } finally {
       setLoadingProres(false);
@@ -273,11 +278,11 @@ export function ExportView({ ctx, request, onClose }: { ctx: EditorContext; requ
               </div>
               <progress max={progress.frames || 1} value={progress.frame} aria-label={v.frame(progress.frame, progress.frames)} />
               <p class="sim-hint sim-mono" role="status">
-                {loadingProres ? v.loadingProres : progress.paused ? v.hidden : phase === 'done' ? v.done : phase === 'failed' ? v.failed : progress.leftS !== null ? v.left(progress.leftS) : ''}
+                {loadingProres ? v.loadingProres : progress.paused ? v.hidden : phase === 'done' ? v.done : phase === 'failed' ? (notSaved ? v.notSaved : v.failed) : progress.leftS !== null ? v.left(progress.leftS) : ''}
               </p>
             </div>
           )}
-          {phase === 'failed' && !progress && <p class="sim-hint sim-bad" role="status">{v.failed}</p>}
+          {phase === 'failed' && !progress && <p class="sim-hint sim-bad" role="status">{notSaved ? v.notSaved : v.failed}</p>}
           <div class="sim-export-actions">
             {busy ? (
               <button type="button" class="sim-button" onClick={() => abort.current?.abort()}>

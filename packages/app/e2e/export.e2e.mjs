@@ -223,6 +223,18 @@ async function video(page, name, step) {
     assert.ok(total >= 24 * 3.5, `the span reaches past the call at 3 s: ${total} frames, ${JSON.stringify(got)}`);
     step(`clean video ${c.device ?? 'laptop'} ${c.format} + ${c.audio}: ${got.width}×${got.height}, ${total} frames, ${got.duration.toFixed(2)} s, ${got.keys} key`);
   }
+  // The browser refuses to keep the file (as a private window does with a long take): the export says so.
+  await page.evaluate(() => {
+    const proto = FileSystemWritableFileStream.prototype;
+    globalThis.simWrite = proto.write;
+    proto.write = () => Promise.reject(new DOMException('A requested file or directory could not be found', 'NotFoundError'));
+  });
+  await page.waitForFunction(() => !document.querySelector('[data-export] .sim-export-actions button.sim-primary')?.disabled, null, { timeout: 10000 });
+  await view.getByRole('button', { name: 'Exportar', exact: true }).click();
+  await view.getByText(/Vídeo listo|No se pudo exportar|no dejó guardar/).first().waitFor({ timeout: 180000 });
+  assert.equal(await view.getByText(/El navegador no dejó guardar el vídeo\. En una ventana privada/).count(), 1, 'the notice, not the bare failure');
+  await page.evaluate(() => (FileSystemWritableFileStream.prototype.write = globalThis.simWrite));
+  step('a file the browser does not keep: the notice of the private window');
   if (process.env.SIM_SHOT) await page.screenshot({ path: process.env.SIM_SHOT });
   // The preview shows the last frame drawn: not blank.
   const lit = await page.evaluate(() => {

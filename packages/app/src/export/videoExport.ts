@@ -193,6 +193,27 @@ async function exportFile(name: string): Promise<{ writable: FileSystemWritableF
   return { writable, read: () => handle.getFile(), remove: () => dir.removeEntry(name).catch(() => {}) };
 }
 
+/**
+ * The browser refused to keep the video in the private storage (a private
+ * window, whose storage is small and short-lived, or no space left).
+ */
+export class VideoNotSavedError extends Error {
+  constructor(cause: unknown) {
+    super('the browser did not keep the video', { cause });
+    this.name = 'VideoNotSavedError';
+  }
+}
+
+const notSaved = (e: unknown): never => {
+  throw e instanceof DOMException && e.name === 'AbortError' ? e : new VideoNotSavedError(e);
+};
+
+/** Whether an export failed because the video could not be saved, however the muxer passed the error on. */
+export function isNotSaved(e: unknown): boolean {
+  for (let x = e, depth = 0; x instanceof Error && depth < 8; x = x.cause, depth++) if (x instanceof VideoNotSavedError) return true;
+  return false;
+}
+
 /** Old exports left in the private storage (a closed tab): removed before a new one. */
 export async function clearExports(): Promise<void> {
   try {
@@ -216,10 +237,10 @@ export async function exportVideo(job: ExportJob, stage: ExportStage, onProgress
   if (job.format === 'prores') registerProres();
 
   await clearExports();
-  const file = await exportFile(`video.${EXTENSION[job.format]}`);
+  const file = await exportFile(`video.${EXTENSION[job.format]}`).catch(notSaved);
   const writable = new WritableStream<StreamTargetChunk>({
-    write: (chunk) => file.writable.write({ type: 'write', position: chunk.position, data: chunk.data }),
-    close: () => file.writable.close(),
+    write: (chunk) => file.writable.write({ type: 'write', position: chunk.position, data: chunk.data }).catch(notSaved),
+    close: () => file.writable.close().catch(notSaved),
     abort: () => file.writable.abort(),
   });
   const format = job.format === 'h264' ? new Mp4OutputFormat({ fastStart: false }) : job.format === 'prores' ? new MovOutputFormat({ fastStart: false }) : new WebMOutputFormat();

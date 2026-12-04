@@ -6,6 +6,7 @@ import { es } from '../src/i18n.ts';
 import { sheetPage, type SheetOptions } from '../src/export/sheetModel.ts';
 import { fontRuns } from '../src/export/sheetPdf.ts';
 import { splitProresFrames } from '../src/export/prores.ts';
+import { isNotSaved, VideoNotSavedError } from '../src/export/videoExport.ts';
 import { clockTime } from '../src/editor/words.ts';
 
 const project = (): Project => {
@@ -107,5 +108,16 @@ describe('ProRes frames', () => {
     expect(() => splitProresFrames(bad)).toThrow();
     expect(() => splitProresFrames(frame(16, 0).subarray(0, 12))).toThrow();
     expect(splitProresFrames(new Uint8Array())).toEqual([]);
+  });
+});
+
+describe('a video the browser does not keep', () => {
+  it('is told apart however deep the muxer wraps it, and nothing else is', () => {
+    const refused = new VideoNotSavedError(new DOMException('gone', 'NotFoundError'));
+    expect(isNotSaved(refused)).toBe(true);
+    expect(isNotSaved(new Error('muxer', { cause: new Error('stream', { cause: refused }) }))).toBe(true);
+    expect(isNotSaved(new Error('ffmpeg exited with 1'))).toBe(false);
+    expect(isNotSaved(new DOMException('gone', 'NotFoundError'))).toBe(false);
+    expect(isNotSaved('text')).toBe(false);
   });
 });

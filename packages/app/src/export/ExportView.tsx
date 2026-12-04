@@ -3,7 +3,7 @@
 // attempts recorded in this browser, the attempt and the device; resolution,
 // frame rate, format and audio; then the frames drawn one by one, with a
 // preview, the progress and the time left, and the file to download. Only in
-// desktop Chrome (HTML-in-Canvas).
+// Chrome, desktop or Android (HTML-in-Canvas).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createContext, exportSpan, flowFingerprint, parseLog, type InputLog, type Scene } from '@simulacrum/core';
 import { Stage } from '../actor/stage.tsx';

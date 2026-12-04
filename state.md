@@ -7,7 +7,7 @@ last_updated: 2026-12-04
 
 Qué es verdad ahora. Lo que ya pasó vive en `state-history.md`.
 
-Siguiente paso: bloque 15, Exportación (T, AR), hecho y probado en Chrome y Firefox del PC (`1da826a`); decisiones de la implementación aprobadas por mykl el 2026-12-04 (`docs/captura-2026-12-04.md`). Bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC; falta la prueba en el Xiaomi (`pair.phone.mjs` ampliado, sin correr). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pruebas físicas (segundo monitor por HDMI, cámara) sin equipo por ahora: mykl trabaja en remoto; volver a preguntar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
+Siguiente paso: bloque 15, Exportación (T, AR), hecho y probado en Chrome y Firefox del PC (`1da826a`) y en el Chrome del Xiaomi (hoja con miniaturas y vídeo limpio en H.264); decisiones de la implementación aprobadas por mykl el 2026-12-04, y abierto a Chrome de Android ese día (`docs/captura-2026-12-04.md`). Bloque 14, Rodaje (K, AK, AP, AS, AI, M5), hecho y probado en el PC y en el Xiaomi (`pair.phone.mjs` ampliado pasa entera el 2026-12-04). Decisiones de la implementación aprobadas por mykl el 2026-12-03 (`docs/captura-2026-12-03.md`). Pruebas físicas (segundo monitor por HDMI, cámara) sin equipo por ahora: mykl trabaja en remoto; volver a preguntar. Bloque 13 cerrado el 2026-12-03 (`docs/captura-2026-12-02-b.md`, todo aprobado por mykl).
 
 ## Project
 
@@ -164,12 +164,13 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
   - Ventanas de salida (AI): "Abrir ventana de salida" en Emparejar (`net/localPair.ts`); la ventana contesta por BroadcastChannel sin QR y lleva id propio (`?win`, en sessionStorage)
   - Arreglo que salió al probar: el ensayo reconstruye las vistas previas tras una edición y perdía las órdenes en directo del operador; ahora pasan al host nuevo dentro de la misma escena
   - Pruebas: Vitest 222 en el núcleo y 161 en la app; `e2e/shoot.e2e.mjs` nuevo en Chrome y Firefox; la batería entera pasa en los dos. `pair.e2e operator` falló una vez con la batería entera (la variable puesta desde el panel no llegó al móvil en 3 s) y pasó en tres repeticiones sueltas
+  - En el Xiaomi el 2026-12-04, `pair.phone.mjs` ampliado pasa entera por la wifi: temperatura en directo (6000 K), tracking y claqueta llegan al móvil; calibración pedida desde el central, medida en el móvil (1083 × 2401, 60,2 Hz, 0 de 301 fotogramas perdidos) y guardada en el proyecto; al guardar, el perfil sustituye en el acto la temperatura puesta en directo; el resto como en el bloque 13. Ajustes de la prueba: etiquetas de la calibración en los dos idiomas (el Chrome del móvil está en inglés) y un diagnóstico si la temperatura no llega. El primer intento no enlazó porque el móvil no tenía wifi
 - Exportación (bloque 15, diseño y decisiones de la implementación aprobados por mykl el 2026-12-04; detalle en `docs/captura-2026-12-04.md`):
   - Núcleo: `sceneSheet` (`analysis/sheet.ts`: dispositivos, señales, esperas finales, variables, mensajes, tomas con notas) y `log/exportPlan.ts` (`exportSpan` del 00:00 a la última entrada, `frameCount`, muestras y tramos de audio); `notes` en la toma
   - Hoja de escena (`app/src/export/`): `sheetModel.ts` (tablas en el idioma de la interfaz), `sheetPdf.ts` (pdfkit 0.21, PDF/UA etiquetado, fuentes por escritura), `SheetDialog.tsx` (escena o Todas, A4 o Carta, qué incluir, vista previa, miniaturas con HTML-in-Canvas solo en Chrome)
   - Vídeo limpio: `ExportView.tsx` sobre el editor, `videoExport.ts` (fotograma a fotograma con `Stage` en modo limpio, espera a seeks, imágenes y fuentes; Mediabunny con `StreamTarget` a OPFS; pausa con la pestaña oculta), `audioMix.ts` (OfflineAudioContext a 48 kHz), `prores.ts` (codificador propio de Mediabunny que pasa lotes RGBA a `prores_ks` de ffmpeg.wasm). `build/ffmpeg-plugin.ts` sirve y copia el core a `ffmpeg/`, fuera del precache; el service worker lo guarda al primer uso
   - Entradas: Proyecto › Hoja de escena y Exportar vídeo limpio; "Vídeo limpio…" en cada intento de Tomas; notas de la toma en Tomas
-  - Pruebas: Vitest 232 en el núcleo y 170 en la app (`test/export.test.ts`); `e2e/export.e2e.mjs` nuevo, en el script `e2e`; la batería entera pasa en Chrome y Firefox (2026-12-04); build con `dist/ffmpeg/` fuera del precache
+  - Pruebas: Vitest 232 en el núcleo y 170 en la app (`test/export.test.ts`); `e2e/export.e2e.mjs` nuevo, en el script `e2e`; `e2e/export.phone.mjs` para el Chrome del móvil (hoja con miniaturas y vídeo limpio, sin toques ni borrados; necesita una sola pestaña del editor en el móvil); la batería entera pasa en Chrome y Firefox (2026-12-04); build con `dist/ffmpeg/` fuera del precache
 
 - Monorepo pnpm en la raíz desde el 2026-11-25. `spikes/` lleva su propio `pnpm-workspace.yaml` para seguir resolviendo su lockfile aparte; sin él, `pnpm install` dentro de `spikes/` instala el workspace raíz
 - Plan de construcción: `docs/plan.md`, orden de los bloques confirmado por mykl el 2026-11-26
@@ -229,7 +230,8 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Atajos K y G de la línea de tiempo: añadirlos a `system/shortcuts.ts` cuando existan (decidido por mykl el 2026-12-01)
 - [ ] Probar el caudal del canal WebRTC con vídeos grandes, el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar si un corte breve de wifi se recupera solo ("Recuperar conexión", 30 s). La conexión sin QR entre ventanas del mismo navegador está hecha y probada con Playwright (bloque 14)
-- [ ] Probar la exportación de una toma larga (extrapolado: 2 min en ProRes, unos 23 min y 750 MB); si falla, limitar ProRes por duración
+- [ ] Probar la exportación de una toma larga (extrapolado: 2 min en ProRes, unos 23 min y 750 MB); si falla, limitar ProRes por duración. También en el Chrome del Xiaomi, con ProRes incluido (31 MB la primera vez)
+- [ ] Xiaomi: el almacenamiento de Chrome para `localhost:5181` guarda intentos grabados en las pruebas del bloque 15 (2026-12-04) y queda abierta una pestaña del editor; borrar solo con el OK de mykl
 - [ ] Probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
 - [ ] Comprobar la API de batería en Chrome de Android

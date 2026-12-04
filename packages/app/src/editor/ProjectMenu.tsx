@@ -35,7 +35,7 @@ export interface ProjectActions {
 
 export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'pair' | 'send' | 'sheet' | 'video' | 'trash' | 'settings';
 
-/** The menu's items in order; some need the project kept in this browser, one needs desktop Chrome. */
+/** The menu's items in order; some need the project kept in this browser, one needs HTML-in-Canvas (Chrome). */
 export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boolean; chrome?: boolean }[] = [
   { id: 'home' },
   { id: 'new', stored: true },

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Hoja de escena (board AR): the scene or all of them, the paper, what goes
 // in, a preview of the pages and the PDF to download. The thumbnails of the
-// screens are drawn with HTML-in-Canvas, so only in desktop Chrome.
+// screens are drawn with HTML-in-Canvas, so only in Chrome (desktop or Android).
 import { render } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import type { Project } from '@simulacrum/core';

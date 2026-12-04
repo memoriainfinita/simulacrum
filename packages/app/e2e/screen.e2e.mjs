@@ -232,6 +232,20 @@ async function run(name) {
     assert.deepEqual(el.frame, { x: 0, y: 0, w: 390, h: 844 });
     step('image and component ask for the medium and the role');
 
+    // Móvil draws the dialog and the app icon: placed, drawn with the pack's parts.
+    for (const [role, label, part] of [['dialog', 'Diálogo', 'ok-text'], ['appIcon', 'Icono de app', 'icon']]) {
+      await panel.locator('[data-palette="system"]').click();
+      await picker.waitFor();
+      const option = picker.getByRole('option', { name: label, exact: true });
+      assert.equal(await option.getAttribute('aria-disabled'), null, `${role} offered`);
+      await option.click();
+      const placed = await selectedId();
+      el = await element(page, 's-lock', placed);
+      assert.deepEqual([el.type, el.role], ['system', role]);
+      await panel.locator(`[data-element="${placed}"][data-role="${role}"] [data-part="${part}"]`).waitFor({ state: 'attached' });
+    }
+    step('phone: a dialog and an app icon placed, drawn by Móvil oscuro');
+
     // Inspector of a text: "+ Marcador" adds a marker, shown by its name.
     await panel.locator('.sim-layers').getByRole('button', { name: 'Texto · {hora}', exact: true }).click();
     assert.equal(await selectedId(), 'e-clock');

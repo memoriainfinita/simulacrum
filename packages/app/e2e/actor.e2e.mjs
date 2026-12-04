@@ -133,6 +133,29 @@ async function run(name) {
   await runPc(name);
 }
 
+/** The shape's point inside the cursor's icon, in 16 units (the runtime's CURSOR_HOT). */
+const HOT = { arrow: [3, 3], hand: [6, 2], textCursor: [8, 8], wait: [8, 8] };
+
+/**
+ * The cursor drawn is the pack's (its icon part with the slot `cursor`), its
+ * shape's hot spot sits on the mouse within a pixel and a half; returns the
+ * shape's drawing, to compare between states.
+ */
+async function packCursor(page, mouse) {
+  const c = await page.evaluate(() => {
+    const box = document.querySelector('[data-cursor-pack]');
+    const svg = box?.querySelector('[data-part] svg');
+    const r = svg?.closest('[data-part]').getBoundingClientRect();
+    return box && svg ? { icon: box.dataset.cursor, svg: svg.outerHTML, left: r.left, top: r.top, width: r.width, height: r.height } : null;
+  });
+  assert.ok(c, "the pack's cursor is drawn, not the runtime's own");
+  const [hx, hy] = HOT[c.icon];
+  const x = c.left + (hx / 16) * c.width;
+  const y = c.top + (hy / 16) * c.height;
+  assert.ok(Math.abs(x - mouse.x) <= 1.5 && Math.abs(y - mouse.y) <= 1.5, `${c.icon} hot spot ${x},${y} on the mouse ${mouse.x},${mouse.y}`);
+  return c.svg;
+}
+
 /** The example's laptop: mouse, hover, drawn cursor, keys held for the hidden gesture. */
 async function runPc(name) {
   const browser = await BROWSERS[name]();
@@ -154,6 +177,7 @@ async function runPc(name) {
     await page.mouse.move(p.x, p.y, { steps: 4 });
     await page.waitForFunction(() => globalThis.simHost.state.hover === 'e-send', null, { timeout: 3000 });
     await page.locator('[data-cursor="hand"]').waitFor();
+    const hand = await packCursor(page, p);
     step('hover over Enviar, drawn cursor is the hand');
 
     const sent = await page.evaluate(() => globalThis.simHost.state.messageSeq);
@@ -164,6 +188,8 @@ async function runPc(name) {
     p = await at(300, 300);
     await page.mouse.move(p.x, p.y);
     await page.locator('[data-cursor="arrow"]').waitFor();
+    const arrow = await packCursor(page, p);
+    assert.notEqual(arrow, hand, "the pack's cursor part changes shape off the button");
     await page.mouse.click(p.x, p.y, { button: 'right' });
     await page.mouse.wheel(0, 120);
     step('arrow cursor off the button, right click and wheel');

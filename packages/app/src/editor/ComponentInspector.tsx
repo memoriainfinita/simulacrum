@@ -34,6 +34,8 @@ import { componentLabel, typesText } from './SystemPanel.tsx';
 const TYPES: Device['type'][] = ['phone', 'tablet', 'pc', 'monitor'];
 const FROM = ['top', 'bottom', 'left', 'right', 'fade'] as const;
 const KINDS: Part['kind'][] = ['box', 'text', 'icon', 'image'];
+/** The icon select's value for `{ slot: 'cursor' }`. */
+const CURSOR_SLOT = 'cursor';
 type Key = keyof PartStyle;
 
 /** A part in the tree: how deep, the box that holds it and where. */
@@ -201,7 +203,7 @@ function ComponentData({ component, ro, set }: { component: Component; ro: boole
 function partLabel(part: Part): string {
   const kind = t.sy.kinds[part.kind];
   if (part.kind === 'text' && part.text !== undefined) return `${kind} · ${typeof part.text === 'string' ? part.text : t.sy.slots[part.text.slot]}`;
-  if (part.kind === 'icon' && part.icon) return `${kind} · ${t.sy.icons[part.icon]}`;
+  if (part.kind === 'icon' && part.icon) return `${kind} · ${t.sy.icons[typeof part.icon === 'object' ? 'cursor' : part.icon]}`;
   if (part.kind === 'image' && part.image) return `${kind} · ${typeof part.image === 'string' ? part.image : t.sy.slots.icon}`;
   if (part.kind === 'box' && part.children?.length) return `${kind} · ${t.sy.inside(part.children.length)}`;
   return kind;
@@ -411,7 +413,10 @@ function PartContent({ part, ro, set }: { part: Part; ro: boolean; set: (fields:
     );
   }
   if (part.kind === 'icon') {
-    return <Select label={t.sy.icon} value={part.icon ?? ''} options={IconSchema.options.map((i) => [i, t.sy.icons[i] ?? i] as const)} onChange={(x) => set({ icon: x as NonNullable<Part['icon']> })} />;
+    // Besides the runtime's icons, the slot `cursor`: the runtime puts the shape for the pointer's state.
+    const value = typeof part.icon === 'object' ? CURSOR_SLOT : (part.icon ?? '');
+    const options = [...IconSchema.options.map((i) => [i, t.sy.icons[i] ?? i] as const), [CURSOR_SLOT, t.sy.icons.cursor ?? CURSOR_SLOT] as const];
+    return <Select label={t.sy.icon} value={value} options={options} onChange={(x) => set({ icon: x === CURSOR_SLOT ? { slot: 'cursor' } : (x as (typeof IconSchema.options)[number]) })} />;
   }
   if (part.kind === 'image') {
     const file = typeof part.image === 'string' ? part.image : null;

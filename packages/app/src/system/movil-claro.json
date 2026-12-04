@@ -118,13 +118,15 @@
    "key": "400 20px Inter, system-ui, 'Segoe UI', Roboto, sans-serif",
    "callName": "600 30px Inter, system-ui, 'Segoe UI', Roboto, sans-serif",
    "lockDate": "400 17px Inter, system-ui, 'Segoe UI', Roboto, sans-serif",
-   "lockClock": "300 84px Inter, system-ui, 'Segoe UI', Roboto, sans-serif"
+   "lockClock": "300 84px Inter, system-ui, 'Segoe UI', Roboto, sans-serif",
+   "heading": "600 20px Inter, system-ui, 'Segoe UI', Roboto, sans-serif"
   },
   "shape": {
    "radius": "12",
    "card": "16",
    "icon": "10",
-   "key": "6"
+   "key": "6",
+   "appIcon": "14"
   },
   "motion": {
    "transition": {
@@ -401,6 +403,202 @@
         }
        }
       ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "dialog",
+   "role": "dialog",
+   "deviceTypes": [
+    "phone",
+    "tablet"
+   ],
+   "enter": {
+    "from": "fade",
+    "durationUs": 150000
+   },
+   "root": {
+    "id": "dialog",
+    "kind": "box",
+    "style": {
+     "direction": "column",
+     "gap": 12,
+     "width": "fill",
+     "padding": 24,
+     "background": {
+      "token": "color.surface"
+     },
+     "radius": {
+      "token": "shape.card"
+     },
+     "color": {
+      "token": "color.text"
+     }
+    },
+    "children": [
+     {
+      "id": "title",
+      "kind": "text",
+      "text": {
+       "slot": "title"
+      },
+      "style": {
+       "font": {
+        "token": "typography.heading"
+       }
+      }
+     },
+     {
+      "id": "text",
+      "kind": "text",
+      "text": {
+       "slot": "text"
+      },
+      "style": {
+       "font": {
+        "token": "typography.body"
+       },
+       "color": {
+        "token": "color.body"
+       }
+      }
+     },
+     {
+      "id": "actions",
+      "kind": "box",
+      "style": {
+       "direction": "row",
+       "justify": "end"
+      },
+      "children": [
+       {
+        "id": "ok",
+        "kind": "box",
+        "style": {
+         "padding": [
+          8,
+          12,
+          8,
+          12
+         ],
+         "radius": {
+          "token": "shape.radius"
+         },
+         "color": {
+          "token": "color.accent"
+         }
+        },
+        "states": {
+         "pressed": {
+          "background": {
+           "token": "color.pressed"
+          }
+         }
+        },
+        "children": [
+         {
+          "id": "ok-text",
+          "kind": "text",
+          "text": {
+           "slot": "app"
+          },
+          "style": {
+           "font": {
+            "token": "typography.title"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "appIcon",
+   "role": "appIcon",
+   "deviceTypes": [
+    "phone",
+    "tablet"
+   ],
+   "root": {
+    "id": "app",
+    "kind": "box",
+    "style": {
+     "direction": "column",
+     "align": "center",
+     "gap": 6,
+     "width": 72,
+     "color": {
+      "token": "color.text"
+     }
+    },
+    "children": [
+     {
+      "id": "icon",
+      "kind": "box",
+      "style": {
+       "width": 56,
+       "height": 56,
+       "radius": {
+        "token": "shape.appIcon"
+       },
+       "background": {
+        "token": "color.accent"
+       }
+      },
+      "children": [
+       {
+        "id": "icon-img",
+        "kind": "image",
+        "image": {
+         "slot": "icon"
+        },
+        "style": {
+         "width": "fill",
+         "height": "fill",
+         "radius": {
+          "token": "shape.appIcon"
+         }
+        }
+       },
+       {
+        "id": "icon-press",
+        "kind": "box",
+        "style": {
+         "position": "absolute",
+         "top": 0,
+         "right": 0,
+         "bottom": 0,
+         "left": 0,
+         "radius": {
+          "token": "shape.appIcon"
+         },
+         "background": "#000000",
+         "opacity": 0
+        },
+        "states": {
+         "pressed": {
+          "opacity": 0.2
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "name",
+      "kind": "text",
+      "text": {
+       "slot": "app"
+      },
+      "style": {
+       "font": {
+        "token": "typography.small"
+       },
+       "textAlign": "center"
+      }
      }
     ]
    }

@@ -1217,7 +1217,9 @@
      {
       "id": "arrow",
       "kind": "icon",
-      "icon": "arrow",
+      "icon": {
+       "slot": "cursor"
+      },
       "style": {
        "width": 20,
        "height": 20,

@@ -2,7 +2,7 @@
 // Draws a component of a system pack: a tree of parts filled with slots.
 import type { ComponentChild, CSSProperties } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import type { Component, Part, SystemPack } from '@simulacrum/core';
+import type { Component, CursorIcon, Part, SystemPack } from '@simulacrum/core';
 import { mergeStates, partCss } from './tokens.ts';
 import { Icon } from './icons.tsx';
 
@@ -21,6 +21,8 @@ export interface Slots {
   /** URL of the notification's icon, already resolved. */
   icon?: string | null;
   key?: string;
+  /** The cursor's shape for the pointer's state (PC). */
+  cursor?: CursorIcon;
 }
 
 export interface PartContext {
@@ -66,12 +68,14 @@ export function PartView({ part, ctx }: { part: Part; ctx: PartContext }): Compo
         </span>
       );
     }
-    case 'icon':
-      return part.icon ? (
+    case 'icon': {
+      const name = typeof part.icon === 'object' ? (ctx.slots.cursor ?? 'arrow') : part.icon;
+      return name ? (
         <span data-part={part.id} style={style} aria-hidden="true">
-          <Icon name={part.icon} level={part.icon in ctx.slots ? (ctx.slots[part.icon as 'battery'] as number) : undefined} />
+          <Icon name={name} level={name in ctx.slots ? (ctx.slots[name as 'battery'] as number) : undefined} />
         </span>
       ) : null;
+    }
     case 'image': {
       const img = part.image;
       if (img === undefined) return null;

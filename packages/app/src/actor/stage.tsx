@@ -5,7 +5,7 @@
 // or idle screen and, on PC, the drawn cursor.
 import type { ComponentChildren, CSSProperties } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { formatFictionDate, formatFictionTime, mediaPositions, notice, sceneTimeAt, type Device, type Screen, type SystemPack, type Transition as FlowTransition } from '@simulacrum/core';
+import { formatFictionDate, formatFictionTime, mediaPositions, notice, sceneTimeAt, type Component, type CursorIcon, type Device, type Part, type Screen, type SystemPack, type Transition as FlowTransition } from '@simulacrum/core';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import { Icon } from '../system/icons.tsx';
 import { KeyboardView } from '../system/keyboard.tsx';
@@ -248,7 +248,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
         <NotificationLayer host={host} frame={frame} pack={pack} files={files} base={partCtx} pressed={notificationPressed ?? false} />
       )}
       <Flash host={host} frame={frame} />
-      {type === 'pc' && view.pointer && <Cursor host={host} frame={frame} />}
+      {type === 'pc' && view.pointer && <Cursor host={host} frame={frame} component={pack ? componentFor(pack, 'cursor', type) : null} partCtx={partCtx} />}
       {view.brightness < 1 && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: '#000', opacity: 1 - Math.max(0, view.brightness), pointerEvents: 'none' }} />}
     </>
   );
@@ -329,14 +329,54 @@ function Flash({ host }: { host: StageSource; frame: Frame }) {
   );
 }
 
-/** PC: the cursor drawn by the runtime, so it is in the frame and in the clean video. */
-function Cursor({ host, frame }: { host: StageSource; frame: Frame }) {
+/** Where each cursor shape points, in its icon's 16 × 16 drawing. */
+const CURSOR_HOT: Record<CursorIcon, { x: number; y: number }> = { arrow: { x: 3, y: 3 }, hand: { x: 6, y: 2 }, textCursor: { x: 8, y: 8 }, wait: { x: 8, y: 8 } };
+/** A thin dark outline, so the cursor reads over any screen: the pack's format has no shadows. */
+const CURSOR_OUTLINE = 'drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000)';
+
+/** The icon part that takes the cursor's shape, if the component has one. */
+function cursorPart(part: Part): Part | null {
+  if (part.kind === 'icon' && typeof part.icon === 'object') return part;
+  for (const c of part.children ?? []) {
+    const found = cursorPart(c);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * PC: the cursor drawn by the runtime, so it is in the frame and in the clean video.
+ * The pack's cursor component when it has one (its icon part with the slot `cursor`
+ * takes the shape for the pointer's state), else the runtime's own.
+ */
+function Cursor({ host, frame, component, partCtx }: { host: StageSource; frame: Frame; component: Component | null; partCtx: PartContext | null }) {
   const p = frame.view.pointer!;
   const hover = frame.view.hover === null ? undefined : host.ctx.elements.get(frame.view.hover)?.element;
-  const icon = hover?.type === 'field' || hover?.type === 'conversation' ? 'textCursor' : hover && hover.rules.length > 0 ? 'hand' : 'arrow';
-  const hot = icon === 'arrow' ? { x: 3, y: 3 } : icon === 'hand' ? { x: 6, y: 2 } : { x: 8, y: 8 };
+  const icon: CursorIcon = hover?.type === 'field' || hover?.type === 'conversation' ? 'textCursor' : hover && hover.rules.length > 0 ? 'hand' : 'arrow';
+  const hot = CURSOR_HOT[icon];
+  const ref = useRef<HTMLDivElement>(null);
+  const slotPart = component ? cursorPart(component.root) : null;
+  // The component's hot spot: the shape's point inside its icon part, wherever the pack puts that part.
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box || !component) return;
+    const iconEl = slotPart ? box.querySelector<HTMLElement>(`[data-part="${slotPart.id}"]`) : null;
+    const outer = box.getBoundingClientRect();
+    const r = iconEl?.getBoundingClientRect() ?? outer;
+    const scale = outer.width > 0 ? box.offsetWidth / outer.width : 1;
+    const x = (r.left - outer.left) * scale + (hot.x / 16) * r.width * scale;
+    const y = (r.top - outer.top) * scale + (hot.y / 16) * r.height * scale;
+    box.style.transform = `translate(${-x}px, ${-y}px)`;
+  });
+  if (component && partCtx) {
+    return (
+      <div ref={ref} data-cursor={icon} data-cursor-pack aria-hidden="true" style={{ position: 'absolute', left: `${p.x}px`, top: `${p.y}px`, filter: CURSOR_OUTLINE, pointerEvents: 'none' }}>
+        <PartView part={component.root} ctx={{ ...partCtx, slots: { ...partCtx.slots, cursor: icon } }} />
+      </div>
+    );
+  }
   return (
-    <div data-cursor={icon} aria-hidden="true" style={{ position: 'absolute', left: `${p.x - hot.x * 1.5}px`, top: `${p.y - hot.y * 1.5}px`, width: '24px', height: '24px', color: '#fff', filter: 'drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000)', pointerEvents: 'none' }}>
+    <div data-cursor={icon} aria-hidden="true" style={{ position: 'absolute', left: `${p.x - hot.x * 1.5}px`, top: `${p.y - hot.y * 1.5}px`, width: '24px', height: '24px', color: '#fff', filter: CURSOR_OUTLINE, pointerEvents: 'none' }}>
       <Icon name={icon} />
     </div>
   );

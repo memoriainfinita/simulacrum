@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { componentClash } from '@simulacrum/core';
+import { componentClash, type Part } from '@simulacrum/core';
 import { builtinPack, expectedRoles, packOf, withFallbacks } from '../src/system/packs.ts';
 import { componentFor } from '../src/system/part.tsx';
 import { mergeStates, partCss, resolveToken, safeCss, themedPack } from '../src/system/tokens.ts';
@@ -14,8 +14,26 @@ const pack = () => {
 describe('system pack', () => {
   it('the built-in Móvil oscuro validates and has the runtime roles', () => {
     const p = pack();
-    expect(p.components.map((c) => c.role).sort()).toEqual(['call', 'keyboard', 'lockScreen', 'navigation', 'notification', 'statusBar']);
+    expect(p.components.map((c) => c.role).sort()).toEqual(['appIcon', 'call', 'dialog', 'keyboard', 'lockScreen', 'navigation', 'notification', 'statusBar']);
     expect(p.tokens.color['muted']).toBe('#a3aab6');
+  });
+
+  it('Móvil draws the dialog and the app icon on phone and tablet, with its own tokens only', () => {
+    for (const path of ['systems/movil-oscuro', 'systems/movil-claro']) {
+      const r = builtinPack(path);
+      if (r?.status !== 'ok') throw new Error(path);
+      const p = r.value;
+      for (const type of ['phone', 'tablet'] as const) {
+        for (const role of ['dialog', 'appIcon'] as const) expect(componentFor(p, role, type), `${path} ${type} ${role}`).not.toBeNull();
+      }
+      const dialog = componentFor(p, 'dialog', 'phone')!;
+      expect(dialog.enter).toEqual({ from: 'fade', durationUs: 150000 });
+      expect(partCss(p, 'text', { font: { token: 'typography.heading' } }).font).toMatch(/^600 20px /);
+      expect(partCss(p, 'box', { radius: { token: 'shape.appIcon' } }).borderRadius).toBe('14px');
+      const refs = JSON.stringify(p.components).match(/"token":"[^"]+"/g)!.map((x) => x.slice(9, -1));
+      for (const ref of new Set(refs)) expect(resolveToken(p, ref), `${path} ${ref}`).toBeDefined();
+      expect(withFallbacks(p).components.filter((c) => c.deviceTypes.includes('phone')).map((c) => c.id)).not.toContain('fb-builtin-escritorio-oscuro-dialog');
+    }
   });
 
   it('refuses CSS that loads or escapes', () => {
@@ -118,6 +136,14 @@ describe('built-in packs and stand-ins', () => {
     expect(resolveToken(phone, background.token)).toBe('#1d2433');
     // The other theme carries the stand-in's colours too.
     expect(resolveToken(themedPack(phone, 'light').pack, background.token)).toBe('#ffffff');
+  });
+
+  it('the desktop packs draw their cursor with the slot cursor', () => {
+    for (const path of ['systems/escritorio-oscuro', 'systems/consola-angular']) {
+      const cursor = componentFor(built(path), 'cursor', 'pc')!;
+      const slotted = (p: Part): boolean => (typeof p.icon === 'object' && p.icon.slot === 'cursor') || (p.children ?? []).some(slotted);
+      expect(slotted(cursor.root), path).toBe(true);
+    }
   });
 
   it('a pack that is gone is the built-in one of the device type', () => {

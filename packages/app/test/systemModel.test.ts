@@ -23,7 +23,7 @@ describe('packs of the Sistema panel', () => {
 
   it('keeps the components to a type and in the order of board I', () => {
     const pack = packEntries(project())[0]!.pack;
-    expect(componentsOf(pack, 'all').map((c) => c.role)).toEqual(['statusBar', 'navigation', 'notification', 'keyboard', 'call', 'lockScreen']);
+    expect(componentsOf(pack, 'all').map((c) => c.role)).toEqual(['statusBar', 'navigation', 'appIcon', 'notification', 'dialog', 'keyboard', 'call', 'lockScreen']);
     expect(componentsOf(pack, 'desktop')).toEqual([]);
   });
 

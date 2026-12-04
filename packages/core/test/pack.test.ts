@@ -53,6 +53,15 @@ describe('own system pack in the project', () => {
     }
   });
 
+  it('an icon part takes the slot cursor and no other', () => {
+    const cursor = (icon: unknown) =>
+      loadSystemPack(pack({ components: [{ id: 'c', role: 'cursor', deviceTypes: ['pc'], root: { id: 'i', kind: 'icon', icon } as never }] })).status;
+    expect(cursor({ slot: 'cursor' })).toBe('ok');
+    expect(cursor('hand')).toBe('ok');
+    expect(cursor({ slot: 'time' })).toBe('invalid');
+    expect(cursor('pointer')).toBe('invalid');
+  });
+
   it('lists the files the pack points to, without the slots', () => {
     expect(packFiles(pack()).sort()).toEqual(['fonts/sans.woff2', 'images/wall.png']);
   });

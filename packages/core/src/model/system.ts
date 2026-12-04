@@ -88,6 +88,9 @@ export const PartStateSchema = v.picklist(['pressed', 'dismissed', 'hover']);
 export const SlotSchema = v.picklist(['time', 'date', 'battery', 'signal', 'wifi', 'carrier', 'app', 'title', 'text', 'icon', 'key']);
 /** Icons drawn by the runtime; the levelled ones take their level from the slot of the same name. */
 export const IconSchema = v.picklist(['battery', 'signal', 'wifi', 'bell', 'back', 'home', 'close', 'arrow', 'hand', 'textCursor', 'wait']);
+/** The cursor's shapes: the runtime puts the one of the pointer's state into an icon part with the slot `cursor`. */
+export const CURSOR_ICONS = ['arrow', 'hand', 'textCursor', 'wait'] as const;
+export type CursorIcon = (typeof CURSOR_ICONS)[number];
 
 export interface Part {
   id: string;
@@ -96,7 +99,8 @@ export interface Part {
   states?: Partial<Record<v.InferOutput<typeof PartStateSchema>, PartStyle>>;
   /** text: literal or a slot. */
   text?: string | { slot: v.InferOutput<typeof SlotSchema> };
-  icon?: v.InferOutput<typeof IconSchema>;
+  /** icon: one of the runtime's, or the slot `cursor` (the cursor's shape for the pointer's state). */
+  icon?: v.InferOutput<typeof IconSchema> | { slot: 'cursor' };
   /** image: file in the pack, or the slot `icon` (a notification's icon). */
   image?: string | { slot: 'icon' };
   children?: Part[];
@@ -108,7 +112,7 @@ export const PartSchema: v.GenericSchema<Part> = v.strictObject({
   style: v.exactOptional(PartStyleSchema),
   states: v.exactOptional(v.partial(v.strictObject({ pressed: PartStyleSchema, dismissed: PartStyleSchema, hover: PartStyleSchema }))),
   text: v.exactOptional(v.union([v.string(), v.strictObject({ slot: SlotSchema })])),
-  icon: v.exactOptional(IconSchema),
+  icon: v.exactOptional(v.union([IconSchema, v.strictObject({ slot: v.literal('cursor') })])),
   image: v.exactOptional(v.union([PackFileSchema, v.strictObject({ slot: v.literal('icon') })])),
   children: v.exactOptional(v.array(v.lazy(() => PartSchema))),
 }) as v.GenericSchema<Part>;

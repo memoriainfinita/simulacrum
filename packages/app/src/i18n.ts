@@ -1236,7 +1236,7 @@ export const es = {
       time: 'Hora', date: 'Fecha', battery: 'Batería', signal: 'Cobertura', wifi: 'Wifi', carrier: 'Operador', app: 'App', title: 'Título', text: 'Texto', icon: 'Icono de la notificación', key: 'Tecla',
     } as Record<string, string>,
     icons: {
-      battery: 'Batería', signal: 'Cobertura', wifi: 'Wifi', bell: 'Campana', back: 'Atrás', home: 'Inicio', close: 'Cerrar', arrow: 'Flecha', hand: 'Mano', textCursor: 'Cursor de texto', wait: 'Espera',
+      battery: 'Batería', signal: 'Cobertura', wifi: 'Wifi', bell: 'Campana', back: 'Atrás', home: 'Inicio', close: 'Cerrar', arrow: 'Flecha', hand: 'Mano', textCursor: 'Cursor de texto', wait: 'Espera', cursor: 'Según el estado del cursor',
     } as Record<string, string>,
     groups: { layout: 'Disposición', text: 'Texto', size: 'Tamaño y posición', paint: 'Color y borde' } as Record<'layout' | 'text' | 'size' | 'paint', string>,
     styleKeys: {
@@ -2635,7 +2635,7 @@ export const en: Texts = {
       time: 'Time', date: 'Date', battery: 'Battery', signal: 'Signal', wifi: 'Wi-Fi', carrier: 'Carrier', app: 'App', title: 'Title', text: 'Text', icon: 'Notification icon', key: 'Key',
     },
     icons: {
-      battery: 'Battery', signal: 'Signal', wifi: 'Wi-Fi', bell: 'Bell', back: 'Back', home: 'Home', close: 'Close', arrow: 'Arrow', hand: 'Hand', textCursor: 'Text cursor', wait: 'Wait',
+      battery: 'Battery', signal: 'Signal', wifi: 'Wi-Fi', bell: 'Bell', back: 'Back', home: 'Home', close: 'Close', arrow: 'Arrow', hand: 'Hand', textCursor: 'Text cursor', wait: 'Wait', cursor: "By the cursor's state",
     },
     groups: { layout: 'Layout', text: 'Text', size: 'Size and position', paint: 'Colour and border' },
     styleKeys: {

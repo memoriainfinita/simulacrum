@@ -13,7 +13,7 @@ export const shellCacheName = (version: string): string => `${CACHE_PREFIX}shell
  */
 export const FONT_CACHE = `${CACHE_PREFIX}fonts`;
 
-/** Files kept once used, by path from the scope: the app's fonts, and the ProRes encoder (ffmpeg.wasm, about 30 MB) under ffmpeg/. */
+/** Files kept once used, by path from the scope: the app's fonts, and the ProRes encoder (FFmpeg in WebAssembly, about 2 MB) and its source under ffmpeg/. */
 export const isFontPath = (path: string): boolean => path.startsWith('fonts/') || path.startsWith('ffmpeg/');
 
 export function cachesToDelete(existing: readonly string[], keep: readonly string[]): string[] {

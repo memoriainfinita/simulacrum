@@ -1,0 +1,36 @@
+FFmpeg 5.1.4 configured with:
+  --target-os=none
+  --arch=x86_32
+  --enable-cross-compile
+  --disable-asm
+  --disable-stripping
+  --disable-programs
+  --disable-doc
+  --disable-debug
+  --disable-runtime-cpudetect
+  --disable-autodetect
+  --disable-pthreads
+  --disable-w32threads
+  --disable-os2threads
+  --disable-network
+  --nm=emnm
+  --ar=emar
+  --ranlib=emranlib
+  --cc=emcc
+  --cxx=em++
+  --objcc=emcc
+  --dep-cc=emcc
+  --extra-cflags=-O3 -msimd128
+  --extra-cxxflags=-O3 -msimd128
+  --disable-everything
+  --enable-protocol=file
+  --enable-demuxer=rawvideo
+  --enable-decoder=rawvideo
+  --enable-encoder=prores_ks
+  --enable-muxer=rawvideo
+  --enable-filter=buffer,buffersink,format,null,scale,setparams
+emcc: emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.40 (5c27e79dd0a9c4e27ef2326841698cdd4f6b5784)
+#define CONFIG_GPL 0
+#define CONFIG_NONFREE 0
+#define CONFIG_VERSION3 0
+#define CONFIG_POSTPROC 0

@@ -554,7 +554,7 @@ Licencias de las dependencias, leídas en `node_modules` el 2026-11-04:
 | @xyflow/react 12.12.1 y sus dependencias (@xyflow/system 0.0.84, classcat 5.0.5, zustand 4.5.7) | MIT |
 | @ffmpeg/ffmpeg 0.12.15, @ffmpeg/util 0.12.2 | MIT |
 | mediabunny 1.65.1 | MPL-2.0 |
-| @ffmpeg/core 0.12.10 | GPL-2.0-or-later |
+| @ffmpeg/core 0.12.10 | GPL-2.0-or-later (sustituido el 2026-12-04 por un núcleo propio, LGPL-2.1-or-later) |
 
 Licencias de las dependencias del núcleo, leídas con `pnpm view` el 2026-11-25:
 
@@ -589,7 +589,9 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - La configuración del núcleo incluye también `--enable-libfreetype`, `--enable-libfribidi` y `--enable-zlib`
 - GPL-3.0 §6 (gnu.org): quien distribuye código objeto debe dar el código fuente correspondiente por una de las vías a a e; la d es ofrecerlo desde el mismo lugar de descarga
 - [dicho] Se cumple por la vía d: el código fuente del núcleo de ffmpeg.wasm se sirve junto al `.wasm` (2026-11-05)
-- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; servir el fuente y confirmar el aviso de licencias]
+- [dicho] Núcleo propio en lugar de `@ffmpeg/core` (aprobado por mykl el 2026-12-04): FFmpeg 5.1.4 solo con lo que usa ProRes (`rawvideo` de entrada y salida, `scale`, `setparams`, `prores_ks`, protocolo de archivo), sin `--enable-gpl` ni bibliotecas externas, con las piezas de enlace de ffmpeg.wasm del commit `71aa99d` (del que salió `@ffmpeg/core` 0.12.10; la etiqueta `v0.12.10` apunta a otro commit) y Emscripten 3.1.40. Queda LGPL-2.1-or-later, de 31 MB a 1,6 MB. Receta, tar de FFmpeg y piezas en `packages/app/build/ffmpeg/`; se compila con Docker (`docker buildx build -o dist .`). Las bibliotecas de la tabla de arriba ya no entran
+- [dicho] La build sirve en `ffmpeg/source/` todo lo necesario para rehacerlo, con un índice en `ffmpeg/SOURCE.txt`; "Licencias de terceros" lleva FFmpeg (LGPL, con dónde está el fuente), las piezas de ffmpeg.wasm (MIT), Emscripten (MIT) y musl (MIT) (2026-12-04)
+- [verificado] Los fotogramas de `prores_ks` llevan las etiquetas de color del propio fotograma, no las opciones `-color_*`: salían sin especificar aunque el MOV dijera BT.709. Ahora se etiquetan con `setparams` y `export.e2e` lee la cabecera (`apl0`, 4:2:2, BT.709) (2026-12-04)
 
 ## Requisitos técnicos verificados
 
@@ -609,7 +611,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: sincronía física con cámara]
 - [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]
 - [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en tableta]
-- [PENDIENTE: leer la licencia de zlib y la versión de la LGPL de libmp3lame; servir el fuente del núcleo de ffmpeg.wasm y confirmar el aviso de licencias]
+- Licencia del núcleo de ffmpeg.wasm: resuelta el 2026-12-04 con un núcleo propio solo LGPL (ver "Dependencias y licencias")
 
 Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaron decididos (`captura-2026-11-08.md`). Sigue abierto:
 

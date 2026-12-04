@@ -1,0 +1,3 @@
+# The corresponding source of the ProRes core, kept byte for byte: no line-ending
+# conversion (build.sh runs in Linux, the vendored files are served as they came).
+* -text

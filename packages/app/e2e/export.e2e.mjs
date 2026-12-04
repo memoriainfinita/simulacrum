@@ -97,11 +97,29 @@ async function decode(buf) {
   const audio = await input.getPrimaryAudioTrack();
   let packets = 0;
   let keys = 0;
+  let first = null;
   for await (const p of new EncodedPacketSink(video).packets()) {
     packets++;
     if (p.type === 'key') keys++;
+    first ??= p.data;
   }
-  return { codec: video.codec, width: video.codedWidth, height: video.codedHeight, duration: await video.computeDuration(), packets, keys, audio: audio?.codec ?? null };
+  return { codec: video.codec, width: video.codedWidth, height: video.codedHeight, duration: await video.computeDuration(), packets, keys, audio: audio?.codec ?? null, prores: video.codec === 'prores' ? proresHeader(first) : null };
+}
+
+/** What the encoder wrote in a ProRes frame's header: who made it, the size, the chroma and the colour tags. */
+function proresHeader(data) {
+  const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const text = (at) => String.fromCharCode(...data.subarray(at, at + 4));
+  return {
+    id: text(4),
+    vendor: text(12),
+    width: v.getUint16(16),
+    height: v.getUint16(18),
+    chroma: data[20] >> 6,
+    primaries: data[22],
+    transfer: data[23],
+    matrix: data[24],
+  };
 }
 
 /** A looping video on the phone's lock screen, so the export seeks it frame by frame. */
@@ -198,6 +216,8 @@ async function video(page, name, step) {
     assert.equal(got.width, 180);
     assert.equal(got.packets, total, 'one packet per frame');
     if (c.allKeys) assert.equal(got.keys, total, 'intra-only');
+    // ProRes 422 HQ from prores_ks, as Apple's, 4:2:2, tagged BT.709 (1) for primaries, transfer and matrix.
+    if (got.prores) assert.deepEqual(got.prores, { id: 'icpf', vendor: 'apl0', width: 180, height: got.height, chroma: 2, primaries: 1, transfer: 1, matrix: 1 });
     assert.ok(Math.abs(got.duration - total / 24) < 0.1, `duration ${got.duration} for ${total} frames`);
     assert.ok(total >= 24 * 3.5, `the span reaches past the call at 3 s: ${total} frames, ${JSON.stringify(got)}`);
     step(`clean video ${c.device ?? 'laptop'} ${c.format} + ${c.audio}: ${got.width}×${got.height}, ${total} frames, ${got.duration.toFixed(2)} s, ${got.keys} key`);

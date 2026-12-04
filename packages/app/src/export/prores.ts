@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ProRes 422 HQ for the clean video (board T): no browser encodes it, so this
-// encoder hands Mediabunny frames encoded by ffmpeg.wasm (prores_ks). Frames go
+// encoder hands Mediabunny frames encoded by our ffmpeg.wasm core (prores_ks, build/ffmpeg/). Frames go
 // to ffmpeg in batches of raw RGBA, at most about 192 MB each; ffmpeg writes
 // the bare ProRes frames one after the other, and each one (its size, then
 // "icpf") becomes one packet of the MOV that Mediabunny writes.
@@ -89,12 +89,12 @@ class ProresEncoder extends CustomVideoEncoder {
     this.batch++;
     await this.ffmpeg.writeFile(input, raw);
     // 422 HQ (profile 3), 10 bits, Apple's vendor tag so editing software takes it as its own.
-    // The screen's sRGB goes to BT.709 limited range, and the frames say so.
+    // The screen's sRGB goes to BT.709 limited range, and the frames say so: prores_ks writes
+    // each frame's own colour tags in its header, so they are set on the frames (setparams).
     const code = await this.ffmpeg.exec([
       '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', input,
-      '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
+      '-vf', 'scale=out_color_matrix=bt709:out_range=tv,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709',
       '-c:v', 'prores_ks', '-profile:v', '3', '-vendor', 'apl0', '-pix_fmt', 'yuv422p10le',
-      '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv',
       '-f', 'rawvideo', output,
     ]);
     await this.ffmpeg.deleteFile(input);

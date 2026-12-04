@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
-import { CARRIED_PACKAGES, packageDir } from './ffmpeg-plugin.ts';
+import { FFMPEG_DIR } from './ffmpeg-plugin.ts';
 
 /** The package folder of a module inside node_modules (pnpm's layout included), or null for the app's own code. */
 export function packageRoot(id: string): string | null {
@@ -33,6 +33,18 @@ export function fontEntries(dir: string): { name: string; version: string; licen
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The ProRes encoder, carried outside the bundle: FFmpeg and what it was built with, and where its source is. */
+export function ffmpegEntries(dir = FFMPEG_DIR): { name: string; version: string; license: string; text: string }[] {
+  const read = (path: string) => readFileSync(join(dir, path), 'utf8').trim();
+  const where = 'Corresponding source: ffmpeg/SOURCE.txt, next to this file.';
+  return [
+    { name: 'FFmpeg', version: '5.1.4', license: 'LGPL-2.1-or-later', text: [where, read('licenses/FFmpeg-LICENSE.md'), read('licenses/FFmpeg-COPYING.LGPLv2.1')].join('\n\n') },
+    { name: 'ffmpeg.wasm bindings', version: '0.12.10', license: 'MIT', text: [where, read('wasm/LICENSE')].join('\n\n') },
+    { name: 'Emscripten runtime', version: '3.1.40', license: 'MIT', text: read('dist/licenses/Emscripten-LICENSE') },
+    { name: 'musl libc (in Emscripten)', version: '', license: 'MIT', text: read('dist/licenses/musl-COPYRIGHT') },
+  ];
+}
+
 export function licenses(): Plugin {
   let publicDir = '';
   return {
@@ -47,8 +59,6 @@ export function licenses(): Plugin {
         const root = packageRoot(id);
         if (root) roots.add(root);
       }
-      // Carried outside the bundle (the ProRes encoder), with its licence all the same.
-      for (const name of CARRIED_PACKAGES) roots.add(packageDir(name).replaceAll('\\', '/'));
       const entries = [...roots]
         .map((root) => {
           const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name: string; version: string; license?: string; author?: string | { name?: string } };
@@ -57,6 +67,8 @@ export function licenses(): Plugin {
           return { name: pkg.name, version: pkg.version, license: pkg.license ?? 'UNKNOWN', text };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
+      // Carried outside the bundle (the ProRes encoder), with its licences all the same.
+      entries.push(...ffmpegEntries());
       entries.push(...fontEntries(join(publicDir, 'fonts')));
       const body = [
         'simulacrum includes the following third-party software.',

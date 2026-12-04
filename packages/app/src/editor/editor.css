@@ -1648,7 +1648,8 @@ button.sim-place:hover {
   background: color-mix(in srgb, var(--sim-accent) 22%, var(--sim-raised));
   border-color: var(--sim-accent);
 }
-.sim-button[aria-disabled='true'] {
+.sim-button[aria-disabled='true'],
+.sim-menu-item[aria-disabled='true'] {
   color: var(--sim-muted);
   cursor: default;
 }
@@ -3576,4 +3577,265 @@ button.sim-place:hover {
   margin: 0;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+/* Clean video (board T): a full view over the editor. */
+.sim-export {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  color: var(--sim-text);
+  background: var(--sim-bg);
+}
+.sim-export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+}
+.sim-export-bar h1 {
+  margin: 0;
+  font-size: calc(15px * var(--sim-text-scale, 1));
+  font-weight: 600;
+}
+.sim-export-scene {
+  color: var(--sim-muted);
+}
+.sim-export-sep {
+  color: var(--sim-faint);
+}
+.sim-export-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) 1fr;
+}
+.sim-export-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--sim-line);
+  background: var(--sim-surface);
+}
+.sim-export-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 16px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.sim-export-preview {
+  max-width: 100%;
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+}
+.sim-export-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sim-export-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(468px, 100%);
+}
+.sim-export-progress-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sim-export-progress progress {
+  width: 100%;
+  accent-color: var(--sim-accent);
+}
+.sim-export-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sim-export-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.sim-export-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--sim-muted);
+}
+.sim-export-seg {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--sim-line);
+  border-radius: 6px;
+  overflow: hidden;
+  width: fit-content;
+  max-width: 100%;
+  /* The lines between options are the gap: they stay right when the row wraps. */
+  gap: 1px;
+  background: var(--sim-line);
+}
+.sim-export-seg label {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+}
+.sim-export-seg input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.sim-export-seg span {
+  flex: 1;
+  padding: 5px 10px;
+  text-align: center;
+  background: var(--sim-surface);
+  font-variant-numeric: tabular-nums;
+}
+.sim-export-seg input:checked + span {
+  background: var(--sim-accent-bg);
+  color: var(--sim-accent-text);
+}
+.sim-export-seg input:focus-visible + span {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: -2px;
+}
+.sim-export-seg input:disabled + span {
+  color: var(--sim-faint);
+}
+.sim-export-seg input:disabled {
+  cursor: default;
+}
+/* Laid out at full size so it can be drawn, but clipped to one pixel. */
+.sim-export-render {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: -1;
+}
+@media (max-width: 767px) {
+  .sim-export-bar > .sim-brand,
+  .sim-export-bar > .sim-export-scene,
+  .sim-export-bar > .sim-export-sep {
+    display: none;
+  }
+  .sim-export-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+  }
+  .sim-export-side {
+    overflow: visible;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--sim-line);
+  }
+  .sim-export-main {
+    overflow: visible;
+  }
+}
+
+/* Scene sheet (board AR). */
+.sim-scenesheet {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) 1fr;
+  gap: 16px;
+  max-height: calc(100vh - 96px);
+}
+.sim-scenesheet-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+.sim-scenesheet-side h2 {
+  margin: 0;
+  font-size: calc(15px * var(--sim-text-scale, 1));
+  font-weight: 600;
+}
+.sim-scenesheet-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--sim-bg);
+}
+/* The page as it prints: paper colours in both themes. */
+.sim-scenesheet-paper {
+  padding: 24px;
+  color: #1a1a1a;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font-size: 12px;
+}
+.sim-scenesheet-paper h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.sim-scenesheet-paper h4 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+}
+.sim-scenesheet-paper table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sim-scenesheet-paper th,
+.sim-scenesheet-paper td {
+  padding: 3px 6px;
+  border-bottom: 1px solid #d4d4d4;
+  text-align: start;
+  vertical-align: top;
+}
+.sim-scenesheet-paper th {
+  font-weight: 600;
+  border-bottom-color: #8a8a8a;
+}
+.sim-scenesheet-paper .sim-mono {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sim-scenesheet-fiction {
+  margin: 4px 0 0;
+  color: #555;
+}
+@media (max-width: 767px) {
+  .sim-scenesheet {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+  .sim-scenesheet-preview {
+    max-height: 60vh;
+  }
+  .sim-scenesheet-paper {
+    padding: 12px;
+    overflow-x: auto;
+  }
 }

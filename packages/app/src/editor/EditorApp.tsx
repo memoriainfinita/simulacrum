@@ -18,6 +18,7 @@ import { ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from '.
 import type { EditorStore } from './store.ts';
 import { describeStep } from './words.ts';
 import { PairDialog, rePairing } from './PairDialog.tsx';
+import { ExportLayer } from '../export/ExportLayer.tsx';
 
 export const LAYOUTS_KEY = 'layouts';
 
@@ -59,6 +60,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
         )}
       </header>
       <ProjectNotices ctx={ctx} />
+      <ExportLayer ctx={ctx} />
       {dock?.failed.value && (
         <p role="status" class="sim-notice">
           {t.layoutFailed}

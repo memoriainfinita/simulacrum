@@ -40,6 +40,11 @@ export interface DrawContext {
   muted: boolean;
   /** Element held down right now (input draws it pressed). */
   pressed: string | null;
+  /**
+   * The clean video: videos do not play, each frame puts them at its instant
+   * and adds the wait for that picture here.
+   */
+  seeks?: Set<Promise<void>>;
 }
 
 const frameCss = (el: Element): CSSProperties => ({
@@ -209,6 +214,25 @@ function VideoElement({ el, d, style, common }: { el: Extract<Element, { type: '
     const duration = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null;
     let at = Math.max(0, want.offsetUs / 1e6);
     if (duration !== null) at = want.loop ? at % duration : Math.min(at, duration);
+    if (d.seeks) {
+      // The clean video: the picture of this very instant, waited for before the frame is taken.
+      if (!v.paused) v.pause();
+      v.muted = true;
+      const ready = v.readyState >= 2 ? Promise.resolve() : new Promise<void>((r) => v.addEventListener('loadeddata', () => r(), { once: true }));
+      d.seeks.add(
+        ready.then(
+          () =>
+            new Promise<void>((r) => {
+              const end = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null;
+              const target = end === null ? at : want.loop ? (want.offsetUs / 1e6) % end : Math.min(want.offsetUs / 1e6, end);
+              if (Math.abs(v.currentTime - target) < 0.0005) return r();
+              v.addEventListener('seeked', () => r(), { once: true });
+              v.currentTime = target;
+            }),
+        ),
+      );
+      return;
+    }
     if (Math.abs(v.currentTime - at) > 0.25) v.currentTime = at;
     v.loop = want.loop;
     v.muted = d.muted;

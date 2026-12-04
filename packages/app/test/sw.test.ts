@@ -14,6 +14,8 @@ describe('service worker', () => {
     expect(routeFor(req('example/assets/tono.ogg?x=1'), scope, pre)).toBe('shell');
     expect(routeFor(req('other.json'), scope, pre)).toBe('network');
     expect(routeFor(req('fonts/inter/Inter.ttf'), scope, new Set([...pre, 'fonts/inter/Inter.ttf']))).toBe('font');
+    // The ProRes encoder is kept the first time it is used, like the fonts.
+    expect(routeFor(req('ffmpeg/ffmpeg-core.wasm'), scope, pre)).toBe('font');
   });
 
   it('ignores other origins, other paths on the same origin and non-GET requests', () => {

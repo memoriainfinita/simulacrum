@@ -17,6 +17,8 @@ import { Modal, usePopover } from './popover.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
 import { PairDialog } from './PairDialog.tsx';
 import { SendDialog } from './SendDialog.tsx';
+import { exportRequest } from '../export/ExportLayer.tsx';
+import { canDrawElements } from '../export/drawable.ts';
 
 /** A line about the last thing done from the menu (an export, an import). */
 const message = signal<{ lines: string[]; failed: boolean } | null>(null);
@@ -31,10 +33,10 @@ export interface ProjectActions {
   close(): void;
 }
 
-export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'pair' | 'send' | 'trash' | 'settings';
+export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'pair' | 'send' | 'sheet' | 'video' | 'trash' | 'settings';
 
-/** The menu's items in order; some need the project kept in this browser. */
-export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boolean }[] = [
+/** The menu's items in order; some need the project kept in this browser, one needs desktop Chrome. */
+export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boolean; chrome?: boolean }[] = [
   { id: 'home' },
   { id: 'new', stored: true },
   { id: 'open', shortcut: 'open', stored: true },
@@ -43,6 +45,8 @@ export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boo
   { id: 'import', stored: true },
   { id: 'pair' },
   { id: 'send' },
+  { id: 'sheet' },
+  { id: 'video', chrome: true },
   { id: 'trash' },
   { id: 'settings' },
 ];
@@ -76,6 +80,12 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
           case 'pair':
           case 'send':
             return setDialog(item);
+          case 'sheet':
+            exportRequest.value = { kind: 'sheet' };
+            return;
+          case 'video':
+            exportRequest.value = { kind: 'video', video: {} };
+            return;
           case 'open':
             return await open();
           case 'duplicate':
@@ -120,6 +130,9 @@ function Dialogs({ ctx, actions, onClosed }: { ctx: EditorContext; actions: Proj
   return null;
 }
 
+/** Why an item cannot run in this browser: it stays in the menu, marked, with the reason as its tooltip. */
+const unavailable = (item: (typeof PROJECT_ITEMS)[number]): string | undefined => (item.chrome && !canDrawElements() ? t.ex.video.chromeOnly : undefined);
+
 function ItemLabel({ id, ctx }: { id: ProjectItemId; ctx: EditorContext }) {
   const item = PROJECT_ITEMS.find((x) => x.id === id)!;
   const count = ctx.store.project.value.trash.length;
@@ -156,7 +169,10 @@ export function ProjectMenu({ ctx }: { ctx: EditorContext }) {
               type="button"
               class={`sim-menu-item sim-project-item${item.id === 'trash' ? ' sim-more-trash' : ''}`}
               disabled={item.stored === true && !ctx.session.stored}
+              aria-disabled={unavailable(item) ? 'true' : undefined}
+              title={unavailable(item)}
               onClick={() => {
+                if (unavailable(item)) return;
                 setOpen(false);
                 void actions.run(item.id);
               }}
@@ -194,7 +210,10 @@ export function ProjectMoreItems({ ctx, onPicked }: { ctx: EditorContext; onPick
           role="menuitem"
           class={`sim-menu-item${item.id === 'trash' ? ' sim-more-trash' : ''}`}
           disabled={item.stored === true && !ctx.session.stored}
+          aria-disabled={unavailable(item) ? 'true' : undefined}
+          title={unavailable(item)}
           onClick={() => {
+            if (unavailable(item)) return;
             if (item.id !== 'trash' && item.id !== 'settings' && item.id !== 'new' && item.id !== 'pair' && item.id !== 'send') onPicked();
             void actions.run(item.id);
           }}

@@ -26,7 +26,7 @@ Orden de los bloques, confirmado por mykl el 2026-11-26. Las letras son tableros
 ## Por hacer
 
 14. Rodaje (K, AK, AP, AS, AI, M5): modo tracking, calibración, claqueta, comprobaciones del rodaje, pantallas de salida
-15. Exportación (T, AR): vídeo limpio y hoja de escena
+15. Exportación (T, AR): vídeo limpio y hoja de escena. Hecho y probado en Chrome y Firefox del PC (2026-12-04); decisiones de la implementación pendientes de aprobar (`docs/captura-2026-12-04.md`)
 
 ## Reglas
 

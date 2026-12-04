@@ -16,6 +16,8 @@ import type { EditorContext } from './panels.tsx';
 import { parseClock } from './ruleModel.ts';
 import { Select, TextInput } from './RuleInspector.tsx';
 import { clockTime } from './words.ts';
+import { exportRequest } from '../export/ExportLayer.tsx';
+import { canDrawElements } from '../export/drawable.ts';
 
 interface AttemptRow {
   run: number;
@@ -159,6 +161,7 @@ function TakeDetail({ ctx, scene, take }: { ctx: EditorContext; scene: Scene; ta
           }}
         />
       </div>
+      <TextInput label={t.takes.notes} multiline value={take.notes ?? ''} tip={t.takes.notesHint} commit={(text, g) => store.apply(update(store.project.peek(), ref, { notes: text === '' ? undefined : text }), g) || true} />
       <h3 class="sim-take-sub">{t.takes.initial}</h3>
       <div class="sim-take-fields">
         {scene.participants.map((p) => {
@@ -312,6 +315,16 @@ function Recording({ ctx, scene, take }: { ctx: EditorContext; scene: Scene; tak
                       {t.takes.download(deviceName(l.deviceId))}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    class="sim-button"
+                    disabled={live}
+                    aria-disabled={canDrawElements() ? undefined : 'true'}
+                    title={canDrawElements() ? t.takes.exportVideoTip : t.ex.video.chromeOnly}
+                    onClick={() => canDrawElements() && (exportRequest.value = { kind: 'video', video: { takeId: take.id, run: r.run } })}
+                  >
+                    {t.takes.exportVideo}
+                  </button>
                 </div>
               </li>
             );

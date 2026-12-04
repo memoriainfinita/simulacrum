@@ -28,16 +28,16 @@ export interface SceneTimeline {
   truncated: boolean;
 }
 
-interface SceneDevice {
+export interface SceneDevice {
   id: string;
   ctx: EngineContext;
   state: DeviceState;
 }
 
-type Observer = (device: SceneDevice, before: DeviceState, effects: readonly Effect[], atUs: number) => void;
+export type SceneObserver = (device: SceneDevice, before: DeviceState, effects: readonly Effect[], atUs: number) => void;
 
 /** Runs every device of the scene until nothing more happens by `untilUs`. */
-function runScene(project: Project, sceneId: string, takeId: string | null, untilUs: number, observe: Observer): { devices: SceneDevice[]; truncated: boolean } {
+export function runScene(project: Project, sceneId: string, takeId: string | null, untilUs: number, observe: SceneObserver): { devices: SceneDevice[]; truncated: boolean } {
   const scene = project.scenes.find((s) => s.id === sceneId);
   if (!scene) throw new Error(`scene ${sceneId} not found`);
   const devices: SceneDevice[] = scene.participants.map((p) => {

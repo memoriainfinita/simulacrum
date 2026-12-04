@@ -375,8 +375,10 @@ Operación y estados:
 
 Exportación:
 
-- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus), vista previa, progreso, tiempo estimado y descarga; el vídeo no lleva claqueta, modo tracking, temperatura de color ni brillo de calibración, y solo aparecen tomas con registro (2026-11-08); en PC lleva el cursor dibujado (2026-11-25)
+- Exportar vídeo limpio: toma, dispositivo, resolución, fotogramas por segundo (24, 30, 60), formato (H.264 MP4, VP9 WebM, AV1 WebM, ProRes MOV), audio (sin audio, AAC, Opus; con ProRes, sin audio o PCM, 2026-12-04), vista previa, progreso, tiempo estimado y descarga; el vídeo no lleva claqueta, modo tracking, temperatura de color ni brillo de calibración, y solo aparecen tomas con registro (2026-11-08); en PC lleva el cursor dibujado (2026-11-25)
 - Solo en Chrome de escritorio
+- Cada toma tiene notas de guion y continuidad, editables en el panel Tomas, que salen en la hoja de escena (2026-12-04)
+- Las miniaturas de pantallas de la hoja de escena solo en Chrome de escritorio; en otros navegadores la casilla sale desactivada con su tooltip (2026-12-04)
 - Lienzo de diseño: tableros N a W, confirmados por mykl el 2026-11-04; el tablero M es el inventario de pantallas
 - Calibración del dispositivo y editor en móvil y tableta: diseñados el 2026-11-05 (ver la sección siguiente)
 

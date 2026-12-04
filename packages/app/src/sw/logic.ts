@@ -8,13 +8,13 @@ export const CACHE_PREFIX = 'simulacrum-';
 export const shellCacheName = (version: string): string => `${CACHE_PREFIX}shell-${version}`;
 
 /**
- * The system packs' fonts (tens of megabytes): not precached, kept once used.
+ * The system packs' fonts (tens of megabytes) and the ProRes encoder: not precached, kept once used.
  * Its name does not change with the version, so a new build keeps them.
  */
 export const FONT_CACHE = `${CACHE_PREFIX}fonts`;
 
-/** Files of the app's fonts, by path from the scope. */
-export const isFontPath = (path: string): boolean => path.startsWith('fonts/');
+/** Files kept once used, by path from the scope: the app's fonts, and the ProRes encoder (ffmpeg.wasm, about 30 MB) under ffmpeg/. */
+export const isFontPath = (path: string): boolean => path.startsWith('fonts/') || path.startsWith('ffmpeg/');
 
 export function cachesToDelete(existing: readonly string[], keep: readonly string[]): string[] {
   return existing.filter((name) => name.startsWith(CACHE_PREFIX) && !keep.includes(name));

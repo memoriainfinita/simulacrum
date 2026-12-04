@@ -11,21 +11,26 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
-    "e2e": "node e2e/actor.e2e.mjs && node e2e/editor.e2e.mjs && node e2e/data.e2e.mjs && node e2e/rules.e2e.mjs && node e2e/screen.e2e.mjs && node e2e/scenes.e2e.mjs && node e2e/timeline.e2e.mjs && node e2e/project.e2e.mjs && node e2e/shoot.e2e.mjs && node e2e/pair.e2e.mjs",
+    "e2e": "node e2e/actor.e2e.mjs && node e2e/editor.e2e.mjs && node e2e/data.e2e.mjs && node e2e/rules.e2e.mjs && node e2e/screen.e2e.mjs && node e2e/scenes.e2e.mjs && node e2e/timeline.e2e.mjs && node e2e/project.e2e.mjs && node e2e/shoot.e2e.mjs && node e2e/pair.e2e.mjs && node e2e/export.e2e.mjs",
     "media": "python -I scripts/example_media.py",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/ffmpeg": "0.12.15",
     "@preact/signals": "2.11.4",
     "@simulacrum/core": "workspace:*",
     "@xyflow/react": "12.12.1",
     "dockview-core": "8.9.0",
     "harfbuzzjs": "1.6.4",
+    "mediabunny": "1.66.5",
+    "pdfkit": "0.21.0",
     "preact": "11.1.1",
     "qr": "0.7.2"
   },
   "devDependencies": {
     "@types/node": "24.9.1",
+    "@types/pdfkit": "0.17.7",
     "playwright-core": "1.64.1",
     "typescript": "7.0.2",
     "vite": "8.3.5",

@@ -343,32 +343,32 @@ export function DeviceRules({ ctx, participant, names, unmapped }: { ctx: Editor
 // ---------------------------------------------------------------- small fields
 
 /** Typing is one step while the field keeps the focus; `commit` returns false when the text is not valid yet. */
-export function TextInput({ label, value, commit, mono, hint, invalidHint }: { label: string; value: string; commit: (text: string, gesture: string | undefined) => boolean; mono?: boolean; hint?: string; invalidHint?: string }) {
+export function TextInput({ label, value, commit, mono, hint, invalidHint, multiline, tip }: { label: string; value: string; commit: (text: string, gesture: string | undefined) => boolean; mono?: boolean; hint?: string; invalidHint?: string; multiline?: boolean; tip?: string }) {
   const gesture = useRef<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   const id = useRef(`sim-ti-${++gestures}`).current;
+  const field = {
+    class: mono ? 'sim-mono' : undefined,
+    value: draft ?? value,
+    'aria-invalid': bad,
+    'aria-describedby': bad && invalidHint ? `${id}-bad` : hint ? `${id}-hint` : undefined,
+    onFocus: () => (gesture.current = `rule-${++gestures}`),
+    onBlur: () => {
+      gesture.current = null;
+      setDraft(null);
+      setBad(false);
+    },
+    onInput: (e: Event) => {
+      const v = (e.target as HTMLInputElement | HTMLTextAreaElement).value;
+      setDraft(v);
+      setBad(!commit(v, gesture.current ?? undefined));
+    },
+  };
   return (
-    <label class="sim-field">
+    <label class="sim-field" title={tip}>
       <span>{label}</span>
-      <input
-        type="text"
-        class={mono ? 'sim-mono' : undefined}
-        value={draft ?? value}
-        aria-invalid={bad}
-        aria-describedby={bad && invalidHint ? `${id}-bad` : hint ? `${id}-hint` : undefined}
-        onFocus={() => (gesture.current = `rule-${++gestures}`)}
-        onBlur={() => {
-          gesture.current = null;
-          setDraft(null);
-          setBad(false);
-        }}
-        onInput={(e) => {
-          const v = (e.target as HTMLInputElement).value;
-          setDraft(v);
-          setBad(!commit(v, gesture.current ?? undefined));
-        }}
-      />
+      {multiline ? <textarea rows={3} {...field} /> : <input type="text" {...field} />}
       {hint && !bad && (
         <span id={`${id}-hint`} class="sim-hint">
           {hint}

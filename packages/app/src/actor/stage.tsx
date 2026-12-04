@@ -20,8 +20,14 @@ import encodeQR from 'qr';
 import { themedPack } from '../system/tokens.ts';
 import { fontVar, missingScripts, packFileUrl, usePackFonts } from '../system/fonts.ts';
 
+/**
+ * What the stage draws from: a device's host, or the clean video's frame
+ * source (export), which plays no sounds and keeps its own clock for the flash.
+ */
+export type StageSource = Pick<ActorHost, 'ctx' | 'frame' | 'transition' | 'flash' | 'shoot' | 'slateNow' | 'raise'> & { sounds: { muted: boolean }; nowMs?: () => number };
+
 export interface StageProps {
-  host: ActorHost;
+  host: StageSource;
   pack: SystemPack | null;
   files: MediaFiles;
   /** Element held down right now, drawn pressed. */
@@ -32,6 +38,12 @@ export interface StageProps {
   notificationPressed?: boolean;
   /** Fits the box it is put in (a preview in the editor), not the whole window. */
   contained?: boolean;
+  /**
+   * The clean video (board T): only what the fiction draws, at the device's
+   * own size and scale 1, without the shooting layers or the slate; videos
+   * are put at the frame's instant and reported to `seeks`.
+   */
+  clean?: { seeks: Set<Promise<void>> };
 }
 
 const noFiles: MediaFiles = { url: async () => { throw new Error('none'); } };
@@ -80,7 +92,7 @@ export function Stage(props: StageProps) {
   const vp = useViewport(box, props.contained ?? false);
   const device = host.ctx.device;
   const { width: W, height: H } = device.profile;
-  const f = fit(W, H, vp.w, vp.h);
+  const f = props.clean ? { x: 0, y: 0, scale: 1 } : fit(W, H, vp.w, vp.h);
   const letterbox = device.profile.letterbox === 'system' ? role(pack, 'color.background', '#000') : '#000';
   return (
     <div
@@ -105,7 +117,7 @@ export function Stage(props: StageProps) {
       >
         {frame && <DeviceScreen {...props} pack={pack} frame={frame} />}
       </div>
-      {frame && <ShootLayers ctx={host.ctx} files={props.files} state={host.shoot.value} slate={frame.view.slate || host.slateNow.value} />}
+      {frame && !props.clean && <ShootLayers ctx={host.ctx} files={props.files} state={host.shoot.value} slate={frame.view.slate || host.slateNow.value} />}
     </div>
   );
 }
@@ -132,7 +144,7 @@ function moving(flow: FlowTransition, p: number, W: number, H: number): CSSPrope
   return {};
 }
 
-function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificationPressed }: StageProps & { frame: Frame }) {
+function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificationPressed, clean }: StageProps & { frame: Frame }) {
   const { ctx } = host;
   const { state, view, centralUs } = frame;
   const device = ctx.device;
@@ -148,6 +160,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
     videos: new Map(mediaPositions(state, centralUs).videos.map((v) => [v.elementId, { offsetUs: v.offsetUs, loop: v.loop }])),
     pressed: pressed ?? null,
     muted: host.sounds.muted,
+    ...(clean ? { seeks: clean.seeks } : {}),
     fiction: view.fiction,
     raise: (n) => host.raise(n),
   };
@@ -206,7 +219,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
   if (view.preRoll) {
     return view.slate ? <Slate host={host} frame={frame} d={d} /> : <IdleScreen host={host} frame={frame} pack={pack} files={files} />;
   }
-  if (host.slateNow.value) return <Slate host={host} frame={frame} d={d} />;
+  if (!clean && host.slateNow.value) return <Slate host={host} frame={frame} d={d} />;
 
   return (
     <>
@@ -268,7 +281,7 @@ export function ScreenView({ screen, d, style }: { screen: Screen; d: DrawContex
   );
 }
 
-function NotificationLayer({ host, frame, pack, files, base, pressed }: { host: ActorHost; frame: Frame; pack: SystemPack; files: MediaFiles; base: PartContext; pressed: boolean }) {
+function NotificationLayer({ host, frame, pack, files, base, pressed }: { host: StageSource; frame: Frame; pack: SystemPack; files: MediaFiles; base: PartContext; pressed: boolean }) {
   const n = frame.view.notification!;
   const shownAt = frame.state.notification?.shownAtUs ?? frame.view.sceneUs;
   const icon = useMediaUrl(host.ctx, files, n.iconMediaId);
@@ -300,12 +313,12 @@ function NotificationLayer({ host, frame, pack, files, base, pressed }: { host: 
  * `frame` is there to redraw it every frame: a component that reads signals
  * is only redrawn when its props or those signals change, and the fade does not.
  */
-function Flash({ host }: { host: ActorHost; frame: Frame }) {
+function Flash({ host }: { host: StageSource; frame: Frame }) {
   const f = host.flash.value;
   if (!f) return null;
   // The device's flash length (AH); a touch zone's flash lasts the same.
   const ms = host.ctx.device.simulation.flashUs / 1000;
-  const age = performance.now() - f.atMs;
+  const age = (host.nowMs?.() ?? performance.now()) - f.atMs;
   if (age > ms) return null;
   const p = age / ms;
   return (
@@ -317,7 +330,7 @@ function Flash({ host }: { host: ActorHost; frame: Frame }) {
 }
 
 /** PC: the cursor drawn by the runtime, so it is in the frame and in the clean video. */
-function Cursor({ host, frame }: { host: ActorHost; frame: Frame }) {
+function Cursor({ host, frame }: { host: StageSource; frame: Frame }) {
   const p = frame.view.pointer!;
   const hover = frame.view.hover === null ? undefined : host.ctx.elements.get(frame.view.hover)?.element;
   const icon = hover?.type === 'field' || hover?.type === 'conversation' ? 'textCursor' : hover && hover.rules.length > 0 ? 'hand' : 'arrow';
@@ -330,7 +343,7 @@ function Cursor({ host, frame }: { host: ActorHost; frame: Frame }) {
 }
 
 /** Pre-roll on a device that draws the slate: take, run and device, to sync the recording in post. */
-function Slate({ host, frame, d }: { host: ActorHost; frame: Frame; d: DrawContext }) {
+function Slate({ host, frame, d }: { host: StageSource; frame: Frame; d: DrawContext }) {
   const { ctx } = host;
   const slate = ctx.scene.slate;
   const take = ctx.scene.takes.find((t) => t.id === frame.state.takeId);
@@ -408,7 +421,7 @@ export function RestView({ device, pack, locale }: { device: Pick<Device, 'idleS
 }
 
 /** Pre-roll on a device that does not draw the slate: black or the lock screen. */
-function IdleScreen({ host, frame, pack, files }: { host: ActorHost; frame: Frame; pack: SystemPack | null; files: MediaFiles }) {
+function IdleScreen({ host, frame, pack, files }: { host: StageSource; frame: Frame; pack: SystemPack | null; files: MediaFiles }) {
   if (host.ctx.device.idleScreen === 'black') return <div data-idle="black" style={{ position: 'absolute', inset: 0, background: '#000' }} />;
   const lock = pack ? componentFor(pack, 'lockScreen', host.ctx.device.type) : null;
   const slots: Slots = { time: frame.view.fiction.time, date: frame.view.fiction.date };

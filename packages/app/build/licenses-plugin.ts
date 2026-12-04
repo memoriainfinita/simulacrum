@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
+import { CARRIED_PACKAGES, packageDir } from './ffmpeg-plugin.ts';
 
 /** The package folder of a module inside node_modules (pnpm's layout included), or null for the app's own code. */
 export function packageRoot(id: string): string | null {
@@ -46,6 +47,8 @@ export function licenses(): Plugin {
         const root = packageRoot(id);
         if (root) roots.add(root);
       }
+      // Carried outside the bundle (the ProRes encoder), with its licence all the same.
+      for (const name of CARRIED_PACKAGES) roots.add(packageDir(name).replaceAll('\\', '/'));
       const entries = [...roots]
         .map((root) => {
           const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name: string; version: string; license?: string; author?: string | { name?: string } };

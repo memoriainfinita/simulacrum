@@ -413,6 +413,8 @@ export const TakeSchema = v.strictObject({
   id: IdSchema,
   name: v.string(),
   durationUs: v.exactOptional(NonNegMicrosSchema),
+  /** Script and continuity notes, for the scene sheet. */
+  notes: v.exactOptional(v.string()),
   initial: v.strictObject({
     variables: v.record(IdSchema, ValueSchema),
     startScreens: v.record(IdSchema, IdSchema),

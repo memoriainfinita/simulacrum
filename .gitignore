@@ -19,3 +19,6 @@ spikes/results/**/*.wav
 
 # App build output
 packages/app/dist/
+
+# Phone test drafts: screen dumps, codes and screenshots
+spikes/xiaomi/out/

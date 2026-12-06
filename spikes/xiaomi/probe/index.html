@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>probe</title>
+<style>
+  body { font: 20px/1.35 system-ui, sans-serif; background: #fff; color: #000; margin: 12px; }
+  b { font-family: monospace; }
+  .no { color: #b00; } .yes { color: #060; }
+</style>
+<pre id="out">...</pre>
+<script>
+(async () => {
+  const rows = [];
+  const has = (name, v) => rows.push(`<span class="${v ? 'yes' : 'no'}">${v ? 'SI ' : 'NO '}</span>${name}`);
+  rows.push(navigator.userAgent.replace(/^Mozilla\/5\.0 /, ''));
+  has('navigator.getBattery', typeof navigator.getBattery === 'function');
+  if (typeof navigator.getBattery === 'function') {
+    try { const b = await navigator.getBattery(); rows.push(`  level ${b.level} charging ${b.charging}`); } catch (e) { rows.push('  getBattery() threw ' + e.name); }
+  }
+  has('navigator.wakeLock', 'wakeLock' in navigator);
+  has('screen.orientation.lock', typeof screen.orientation?.lock === 'function');
+  has('fullscreenEnabled', document.fullscreenEnabled === true);
+  has('CloseWatcher', 'CloseWatcher' in globalThis);
+  has('BarcodeDetector', 'BarcodeDetector' in globalThis);
+  has('navigator.storage.persist', typeof navigator.storage?.persist === 'function');
+  has('storage.getDirectory (OPFS)', typeof navigator.storage?.getDirectory === 'function');
+  has('RTCPeerConnection', 'RTCPeerConnection' in globalThis);
+  has('mediaDevices.getUserMedia', typeof navigator.mediaDevices?.getUserMedia === 'function');
+  has('isSecureContext', isSecureContext);
+  has('serviceWorker', 'serviceWorker' in navigator);
+  has('BroadcastChannel', 'BroadcastChannel' in globalThis);
+  has('navigator.keyboard.lock', typeof navigator.keyboard?.lock === 'function');
+  has('CompressionStream deflate-raw', (() => { try { new CompressionStream('deflate-raw'); return true; } catch { return false; } })());
+  document.getElementById('out').innerHTML = rows.join('\n');
+})();
+</script>

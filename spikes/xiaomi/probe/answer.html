@@ -21,6 +21,7 @@
     const at = ready === null ? `pre ${Math.round(performance.now() - t0)}` : `${Math.round(performance.now() - ready)}`;
     const d = document.createElement('div');
     d.textContent = `LOG ${at} ms ${text}`;
+    globalThis.probeLog?.push(d.textContent);
     log.append(d);
   };
   const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
@@ -28,7 +29,12 @@
   const toB64 = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
   const code = location.hash.slice(1);
-  const sdp = new TextDecoder().decode(await pipe(fromB64(code.slice(2)), new DecompressionStream('deflate-raw')));
+  let sdp = new TextDecoder().decode(await pipe(fromB64(code.slice(2)), new DecompressionStream('deflate-raw')));
+  // ?hold: the central's candidates are kept back, as if not trickled yet, so this side sends no checks
+  // and waits for the central's to reach it once the central has the answer.
+  const hold = new URLSearchParams(location.search).has('hold');
+  if (hold) sdp = sdp.split('\r\n').filter((l) => !l.startsWith('a=candidate:') && l !== 'a=end-of-candidates').join('\r\n');
+  globalThis.probeLog = [];
   const pc = new RTCPeerConnection({ iceServers: [] });
   const control = pc.createDataChannel('control', { negotiated: true, id: 0, ordered: true });
   const files = pc.createDataChannel('files', { negotiated: true, id: 1, ordered: true });
@@ -50,7 +56,7 @@
   const answer = '1a' + toB64(await pipe(new TextEncoder().encode(pc.localDescription.sdp), new CompressionStream('deflate-raw')));
   ready = performance.now();
   document.getElementById('code').textContent = answer;
-  line(`answer ready (${Math.round(ready - t0)} ms after load)`);
+  line(`answer ready (${Math.round(ready - t0)} ms after load)${hold ? ', central candidates held back' : ''}`);
   const dtls = () => pc.sctp?.transport?.state ?? '-';
   pc.sctp?.transport?.addEventListener('statechange', () => line(`dtls ${dtls()}`));
   // The candidate pairs each second, written only when they change, so the log fits one screen.
@@ -63,7 +69,7 @@
     const now = `pairs [${pairs.join(', ')}] ice ${pc.iceConnectionState} dtls ${dtls()}`;
     if (now !== last) line(now);
     last = now;
-    if (pc.connectionState === 'closed' || performance.now() - ready > 120000) clearInterval(timer);
+    if (pc.connectionState === 'closed' || performance.now() - ready > 600000) clearInterval(timer);
   }, 1000);
 </script>
 </html>

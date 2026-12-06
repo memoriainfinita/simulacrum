@@ -3,10 +3,11 @@
 // escena", duplicate, rename and reorder, the scene's settings, "Añadir a
 // esta escena" and delete to the trash; and "+ Dispositivo" (board AF).
 import { useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { addToScene, createDevice, createScene, duplicate, move, moveToTrash, update, type Fiction, type Project, type Scene } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import type { EditorContext } from './panels.tsx';
-import { Modal, usePopover } from './popover.tsx';
+import { focusAfterModal, Modal, usePopover } from './popover.tsx';
 import { useDeviceFields } from './DeviceFields.tsx';
 import { systemChoices } from './systemModel.ts';
 import { SendDialog } from './SendDialog.tsx';
@@ -542,23 +543,27 @@ function AddDeviceDialog({ ctx, onClose }: { ctx: EditorContext; onClose: () => 
 }
 
 /** "+ Dispositivo" beside the device tabs (board C); on a phone it is in the scene menu. */
-export function AddDeviceButton({ ctx }: { ctx: EditorContext }) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+export function AddDeviceButton() {
   return (
-    <>
-      <button ref={button} type="button" class="sim-device-tab sim-add-device-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {t.sc.addDevice}
-      </button>
-      {open && (
-        <AddDeviceDialog
-          ctx={ctx}
-          onClose={() => {
-            setOpen(false);
-            button.current?.focus();
-          }}
-        />
-      )}
-    </>
+    <button type="button" class="sim-device-tab sim-add-device-button" aria-haspopup="dialog" onClick={() => (addingDevice.value = true)}>
+      {t.sc.addDevice}
+    </button>
+  );
+}
+
+/** Open from "+ Dispositivo": kept outside the button, which only exists in the wide layout, so the dialog outlives a switch to the phone's. */
+const addingDevice = signal(false);
+
+/** The dialog of "+ Dispositivo", drawn once by the editor's frame. Focus goes back to the button, or to the scene menu if the layout no longer has it. */
+export function AddDeviceLayer({ ctx }: { ctx: EditorContext }) {
+  if (!addingDevice.value) return null;
+  return (
+    <AddDeviceDialog
+      ctx={ctx}
+      onClose={() => {
+        addingDevice.value = false;
+        focusAfterModal(() => document.querySelector<HTMLElement>('.sim-add-device-button') ?? document.querySelector<HTMLElement>('.sim-scene-button'));
+      }}
+    />
   );
 }

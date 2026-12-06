@@ -26,6 +26,15 @@ export function usePopover(ref: { current: HTMLElement | null }, onClose: () => 
   }, []);
 }
 
+/**
+ * Focuses an element once a modal dialog being closed is gone: while it is open
+ * the rest of the page is inert, and closing it hands the focus back to what
+ * was focused before it opened, which may no longer exist.
+ */
+export function focusAfterModal(find: () => HTMLElement | null): void {
+  setTimeout(() => find()?.focus(), 0);
+}
+
 /** A modal dialog: the rest of the editor waits; Escape or a press outside closes it. */
 export function Modal({ label, onClose, children, wide }: { label: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);

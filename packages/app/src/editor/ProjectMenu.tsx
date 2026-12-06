@@ -13,7 +13,7 @@ import { describeImport, exportToFile, importFiles } from '../home/importing.ts'
 import { NewProjectDialog } from '../home/NewProjectDialog.tsx';
 import { SettingsView } from '../settings/SettingsView.tsx';
 import type { EditorContext } from './panels.tsx';
-import { Modal, usePopover } from './popover.tsx';
+import { focusAfterModal, Modal, usePopover } from './popover.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
 import { PairDialog } from './PairDialog.tsx';
 import { SendDialog } from './SendDialog.tsx';
@@ -25,12 +25,21 @@ const message = signal<{ lines: string[]; failed: boolean } | null>(null);
 
 const editorUrl = (id: string) => `?editor&project=${encodeURIComponent(id)}`;
 
-type Dialog = 'new' | 'trash' | 'settings' | 'pair' | 'send' | null;
+type Dialog = 'new' | 'trash' | 'settings' | 'pair' | 'send';
+
+/**
+ * The project dialog open now. It lives here, not in the menu that opened it:
+ * the Project menu (PC) and Más (phone) come and go with the layout, and a
+ * dialog must not close, nor lose what is typed in it, when the window crosses
+ * from one to the other.
+ */
+export const projectDialog = signal<Dialog | null>(null);
+
+/** Where focus goes when a project dialog closes: the way into the Project items in the layout shown now. */
+const PROJECT_ENTRY = '[data-project-entry]';
 
 export interface ProjectActions {
   run(id: ProjectItemId): Promise<void>;
-  dialog: Dialog;
-  close(): void;
 }
 
 export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'pair' | 'send' | 'sheet' | 'video' | 'trash' | 'settings';
@@ -52,7 +61,6 @@ export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boo
 ];
 
 function useProjectActions(ctx: EditorContext): ProjectActions {
-  const [dialog, setDialog] = useState<Dialog>(null);
   const id = ctx.store.project.value.id;
   const leave = async (url: string) => {
     await ctx.store.flush();
@@ -66,8 +74,6 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
     else if (report) message.value = { lines: [describeImport(report)], failed: true };
   };
   return {
-    dialog,
-    close: () => setDialog(null),
     async run(item) {
       message.value = null;
       try {
@@ -79,7 +85,8 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
           case 'settings':
           case 'pair':
           case 'send':
-            return setDialog(item);
+            projectDialog.value = item;
+            return;
           case 'sheet':
             exportRequest.value = { kind: 'sheet' };
             return;
@@ -112,16 +119,18 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
   };
 }
 
-function Dialogs({ ctx, actions, onClosed }: { ctx: EditorContext; actions: ProjectActions; onClosed: () => void }) {
+/** The open project dialog, drawn once by the editor's frame, outside both layouts. */
+export function ProjectDialogs({ ctx }: { ctx: EditorContext }) {
+  const dialog = projectDialog.value;
   const close = () => {
-    actions.close();
-    onClosed();
+    projectDialog.value = null;
+    focusAfterModal(() => document.querySelector<HTMLElement>(PROJECT_ENTRY));
   };
-  if (actions.dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then(() => location.assign(editorUrl(id)))} />;
-  if (actions.dialog === 'trash') return <TrashDialog ctx={ctx} onClose={close} />;
-  if (actions.dialog === 'pair') return <PairDialog onClose={close} />;
-  if (actions.dialog === 'send') return <SendDialog ctx={ctx} onClose={close} />;
-  if (actions.dialog === 'settings')
+  if (dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then(() => location.assign(editorUrl(id)))} />;
+  if (dialog === 'trash') return <TrashDialog ctx={ctx} onClose={close} />;
+  if (dialog === 'pair') return <PairDialog onClose={close} />;
+  if (dialog === 'send') return <SendDialog ctx={ctx} onClose={close} />;
+  if (dialog === 'settings')
     return (
       <Modal label={t.settings.heading} onClose={close} wide>
         <SettingsView projectId={ctx.session.stored ? ctx.store.project.value.id : null} onClose={close} />
@@ -153,7 +162,7 @@ export function ProjectMenu({ ctx }: { ctx: EditorContext }) {
   const back = () => button.current?.focus();
   return (
     <>
-      <button ref={button} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" class="sim-button" data-project-entry aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
         {t.sc.project}
       </button>
       {open && (
@@ -182,7 +191,6 @@ export function ProjectMenu({ ctx }: { ctx: EditorContext }) {
           ))}
         </ProjectPopover>
       )}
-      <Dialogs ctx={ctx} actions={actions} onClosed={back} />
     </>
   );
 }
@@ -214,14 +222,13 @@ export function ProjectMoreItems({ ctx, onPicked }: { ctx: EditorContext; onPick
           title={unavailable(item)}
           onClick={() => {
             if (unavailable(item)) return;
-            if (item.id !== 'trash' && item.id !== 'settings' && item.id !== 'new' && item.id !== 'pair' && item.id !== 'send') onPicked();
+            onPicked();
             void actions.run(item.id);
           }}
         >
           <ItemLabel id={item.id} ctx={ctx} />
         </button>
       ))}
-      <Dialogs ctx={ctx} actions={actions} onClosed={onPicked} />
     </>
   );
 }

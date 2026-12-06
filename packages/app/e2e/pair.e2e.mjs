@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -964,8 +964,83 @@ async function camera() {
   }
 }
 
+/**
+ * Dialogs opened from a menu that exists in one layout only (Proyecto on the PC,
+ * Más on a phone, "+ Dispositivo") outlive a resize across the 768 px line,
+ * with what is typed in them; Más closes when an item is picked; focus goes
+ * back to the way in that the layout shown now has.
+ */
+async function resize(name) {
+  const browser = await launch[name]();
+  const errors = [];
+  try {
+    const page = await (await browser.newContext({ locale: 'es-ES', viewport: { width: 1280, height: 800 } })).newPage();
+    watch(page, errors, 'editor');
+    await page.goto(`${BASE}?editor&mute`);
+    await page.waitForFunction(() => globalThis.simEditor?.dock.value && document.querySelector('.dv-tab') !== null, null, { timeout: 20000 });
+    // Each waits until the editor has redrawn in that layout, not only until the window has its size.
+    const wide = () => page.setViewportSize({ width: 1280, height: 800 }).then(() => page.locator('.sim-phone').waitFor({ state: 'detached', timeout: 5000 }));
+    const narrow = () => page.setViewportSize({ width: 400, height: 800 }).then(() => page.locator('.sim-phone').waitFor({ timeout: 5000 }));
+    const focusedEntry = (text) =>
+      page
+        .waitForFunction((x) => document.activeElement?.hasAttribute('data-project-entry') && document.activeElement.textContent === x, text, { timeout: 2000 })
+        .then(() => text, () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? null));
+
+    // Emparejar from Proyecto, half an answer typed, across the line and back.
+    await page.getByRole('button', { name: 'Proyecto', exact: true }).click();
+    await page.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Emparejar dispositivos' });
+    const offer = await dialog.locator('.sim-pair-offer output[data-code]').getAttribute('data-code', { timeout: 10000 });
+    const field = dialog.getByLabel('Código del dispositivo');
+    await field.fill('1aHALF');
+    for (const [label, go] of [['phone', narrow], ['wide', wide]]) {
+      await go();
+      assert.ok(await dialog.isVisible(), `dialog open (${label})`);
+      assert.equal(await dialog.locator('.sim-pair-offer output[data-code]').getAttribute('data-code'), offer, `same offer (${label})`);
+      assert.equal(await field.inputValue(), '1aHALF', `answer kept (${label})`);
+    }
+    await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await focusedEntry('Proyecto'), 'Proyecto', 'focus back on Proyecto');
+    step('Emparejar outlives PC → phone → PC with its offer and the half-typed answer; focus back on Proyecto', { offer: offer.length });
+
+    // Opened on the phone, from Más: Más closes; the dialog survives to the wide layout and back; focus on Más.
+    await narrow();
+    await page.locator('.sim-phone-nav').getByRole('button', { name: 'Más' }).click();
+    await page.locator('.sim-more').getByRole('menuitem', { name: 'Emparejar dispositivos…' }).click();
+    await dialog.waitFor();
+    assert.equal(await page.locator('.sim-more').count(), 0, 'Más closed behind the dialog');
+    await field.fill('1aPHONE');
+    await wide();
+    assert.ok(await dialog.isVisible(), 'dialog open (wide)');
+    await narrow();
+    assert.equal(await field.inputValue(), '1aPHONE', 'answer kept from the phone layout');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(await focusedEntry('Más'), 'Más', 'focus back on Más');
+    step('from Más: Más closes, the dialog outlives phone → PC → phone; focus back on Más');
+
+    // "+ Dispositivo" exists in the wide layout only; its dialog stays, and focus falls back to the scene menu.
+    await wide();
+    await page.locator('.sim-add-device-button').click();
+    const add = page.getByRole('dialog', { name: 'Añadir dispositivo' });
+    const name = add.getByRole('textbox').first();
+    await name.fill('Tableta de prueba');
+    await narrow();
+    assert.ok(await add.isVisible(), 'add device open (phone)');
+    assert.equal(await name.inputValue(), 'Tableta de prueba', 'device name kept');
+    await page.keyboard.press('Escape');
+    await add.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.activeElement?.classList.contains('sim-scene-button'), null, { timeout: 2000 });
+    step('+ Dispositivo outlives PC → phone; focus falls back to the scene menu');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -980,6 +1055,7 @@ for (const run of runs.length ? runs : all) {
     else if (run.startsWith('takeover')) await takeover(run.split('-')[1]);
     else if (run === 'repair') await rePair();
     else if (run === 'nocamera') await noCamera();
+    else if (run.startsWith('resize')) await resize(run.split('-')[1]);
     else await pair(...run.split('-'));
   } catch (e) {
     failed = true;

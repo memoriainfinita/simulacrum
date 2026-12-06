@@ -13,8 +13,8 @@ import { DockShell, type MoveTarget, type TabMenuRequest } from './dock.ts';
 import { activeLayout, deleteLayout, isBuiltIn, PANELS, replaceActiveDock, resetLayout, saveAs, setActive, setPreviewShown, type Layouts, type PanelId } from './layouts.ts';
 import { PanelSlot, panelName, type EditorContext } from './panels.tsx';
 import { usePopover } from './popover.tsx';
-import { AddDeviceButton, SceneMenu } from './ScenesBar.tsx';
-import { ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from './ProjectMenu.tsx';
+import { AddDeviceButton, AddDeviceLayer, SceneMenu } from './ScenesBar.tsx';
+import { ProjectDialogs, ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from './ProjectMenu.tsx';
 import type { EditorStore } from './store.ts';
 import { describeStep } from './words.ts';
 import { PairDialog, rePairing } from './PairDialog.tsx';
@@ -46,7 +46,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
         <span class="sim-brand">simulacrum</span>
         <SceneMenu ctx={ctx} />
         <DeviceTabs store={ctx.store} />
-        {!phone && <AddDeviceButton ctx={ctx} />}
+        {!phone && <AddDeviceButton />}
         <span class="sim-spacer" />
         <SaveState store={ctx.store} />
         <UndoButtons store={ctx.store} />
@@ -78,6 +78,9 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
         />
       )}
       {tabMenu.value && dock && !phone && <TabMenu request={tabMenu.value} dock={dock} onClose={() => (tabMenu.value = null)} />}
+      {/* Dialogs opened from menus that exist in one layout only: drawn here so a resize across the layouts keeps them, with what is typed in them. */}
+      <ProjectDialogs ctx={ctx} />
+      <AddDeviceLayer ctx={ctx} />
       {rePairing.value && <PairDialog rePair={rePairing.value} onClose={() => (rePairing.value = null)} />}
     </div>
   );
@@ -205,6 +208,7 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
             type="button"
             aria-current={tabFor === tab.id ? 'page' : undefined}
             aria-expanded={tab.id === 'more' ? more : undefined}
+            data-project-entry={tab.id === 'more' ? '' : undefined}
             onClick={() => {
               if (tab.id === 'more') setMore(!more);
               else {

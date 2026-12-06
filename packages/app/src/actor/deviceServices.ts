@@ -64,7 +64,11 @@ export class DeviceServices {
     const visible = () => {
       if (document.visibilityState === 'visible' && this.status.value.wakeLock && (!this.wake || this.wake.released)) void this.keepAwake();
     };
-    const fs = () => this.set({ fullscreen: document.fullscreenElement !== null || systemFullscreen() });
+    const fs = () => {
+      const on = document.fullscreenElement !== null || systemFullscreen();
+      // Leaving full screen drops the orientation lock too (Chrome for Android): ask again on the next gesture.
+      this.set(on ? { fullscreen: true } : { fullscreen: false, orientation: false });
+    };
     if (options.onAnyGesture !== false) {
       addEventListener('pointerup', gesture, { capture: true });
       addEventListener('keydown', gesture, { capture: true });

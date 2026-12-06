@@ -1,7 +1,7 @@
-// Serves the probe pages on 127.0.0.1:5190 for the phone (adb reverse): / and /services, nothing else.
+// Serves the probe pages on 127.0.0.1:5190 for the phone (adb reverse): /, /services and /answer, nothing else.
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-const pages = { '/': './probe/index.html', '/services': './probe/services.html' };
+const pages = { '/': './probe/index.html', '/services': './probe/services.html', '/answer': './probe/answer.html' };
 createServer((req, res) => {
   const file = pages[new URL(req.url, 'http://x').pathname];
   const page = file ? readFileSync(new URL(file, import.meta.url)) : null;

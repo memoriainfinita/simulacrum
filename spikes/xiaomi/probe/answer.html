@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Answers a pairing offer from the address (#<code>) the way the app does (no ICE servers, two negotiated
+     channels, every candidate gathered) and writes each state change with its time in the page, counted from
+     when the answer was ready. For reading with uiautomator on a browser without remote debugging (Firefox). -->
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>answer probe</title>
+<style>
+  body { font: 15px/1.35 monospace; margin: 8px; background: #111; color: #eee; }
+  #code { word-break: break-all; font-size: 9px; color: #9cf; }
+  div { margin: 0; }
+</style>
+<p id="code">making the answer…</p>
+<section id="log"></section>
+<script type="module">
+  const log = document.getElementById('log');
+  const t0 = performance.now();
+  let ready = null;
+  const line = (text) => {
+    const at = ready === null ? `pre ${Math.round(performance.now() - t0)}` : `${Math.round(performance.now() - ready)}`;
+    const d = document.createElement('div');
+    d.textContent = `LOG ${at} ms ${text}`;
+    log.append(d);
+  };
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  const fromB64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const toB64 = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  const code = location.hash.slice(1);
+  const sdp = new TextDecoder().decode(await pipe(fromB64(code.slice(2)), new DecompressionStream('deflate-raw')));
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const control = pc.createDataChannel('control', { negotiated: true, id: 0, ordered: true });
+  const files = pc.createDataChannel('files', { negotiated: true, id: 1, ordered: true });
+  for (const [name, ch] of [['control', control], ['files', files]]) {
+    ch.onopen = () => line(`${name} open`);
+    ch.onclose = () => line(`${name} close`);
+    ch.onerror = (e) => line(`${name} error ${e.error?.message ?? ''}`);
+  }
+  pc.oniceconnectionstatechange = () => line(`ice ${pc.iceConnectionState}`);
+  pc.onconnectionstatechange = () => line(`connection ${pc.connectionState}`);
+  pc.onicegatheringstatechange = () => line(`gathering ${pc.iceGatheringState}`);
+  await pc.setRemoteDescription({ type: 'offer', sdp });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await new Promise((resolve) => {
+    if (pc.iceGatheringState === 'complete') return resolve();
+    const timer = setTimeout(resolve, 4000);
+    pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && (clearTimeout(timer), resolve()));
+  });
+  const answer = '1a' + toB64(await pipe(new TextEncoder().encode(pc.localDescription.sdp), new CompressionStream('deflate-raw')));
+  ready = performance.now();
+  document.getElementById('code').textContent = answer;
+  line(`answer ready (${Math.round(ready - t0)} ms after load)`);
+  const dtls = () => pc.sctp?.transport?.state ?? '-';
+  pc.sctp?.transport?.addEventListener('statechange', () => line(`dtls ${dtls()}`));
+  // The candidate pairs each second, written only when they change, so the log fits one screen.
+  let last = '';
+  const timer = setInterval(async () => {
+    const pairs = [];
+    (await pc.getStats()).forEach((s) => {
+      if (s.type === 'candidate-pair') pairs.push(`${s.state}${s.nominated ? '*' : ''} req${s.requestsSent ?? '?'}/res${s.responsesReceived ?? '?'}`);
+    });
+    const now = `pairs [${pairs.join(', ')}] ice ${pc.iceConnectionState} dtls ${dtls()}`;
+    if (now !== last) line(now);
+    last = now;
+    if (pc.connectionState === 'closed' || performance.now() - ready > 120000) clearInterval(timer);
+  }, 1000);
+</script>
+</html>

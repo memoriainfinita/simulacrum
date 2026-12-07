@@ -7,3 +7,4 @@ Hand-run helpers from the Firefox for Android session. Not part of the e2e suite
 - `join-url.sh firefox|chrome [offer-file]`: opens `?join&as=actor&mute#<offer>` on `localhost:5182` (`adb reverse tcp:5182 tcp:5181`), then runs `grab-answer.sh`. The offer comes from the central's pairing dialog (`[data-code]`), saved to `out/offer.txt` by default.
 - `grab-answer.sh`: polls `uiautomator dump` until the join page shows its answer code, writes it to `out/answer.txt`; stops on "Could not connect".
 - `decode-sdp.mjs <code-file>`: prints the candidate and ICE lines of a pairing code.
+- `ui.mjs`: lists what is on the phone's screen by `uiautomator dump`; `ui.mjs tap "<exact text>"` taps the one node with that text or description; `ui.mjs key BACK`. Drives other apps (the Android file picker) without blind taps. A file pushed by `adb push` into Download cannot be read when picked from the Downloads root; pick it through the picker's search.

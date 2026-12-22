@@ -11,7 +11,8 @@ import { Icon } from '../system/icons.tsx';
 import { KeyboardView } from '../system/keyboard.tsx';
 import { componentFor, PartView, type PartContext, type Slots } from '../system/part.tsx';
 import { ElementView, type DrawContext } from './elements.tsx';
-import { fit } from './geometry.ts';
+import { holeOver, isEmpty, larger, NO_INSETS, stageFit, type Insets } from './geometry.ts';
+import { insets as realInsets, measuredHole, watchInsets } from './cutout.ts';
 import type { ActorHost, Frame, Transition } from './host.ts';
 import { useMediaUrl } from './media.ts';
 import { role } from './styles.ts';
@@ -92,7 +93,16 @@ export function Stage(props: StageProps) {
   const vp = useViewport(box, props.contained ?? false);
   const device = host.ctx.device;
   const { width: W, height: H } = device.profile;
-  const f = props.clean ? { x: 0, y: 0, scale: 1 } : fit(W, H, vp.w, vp.h);
+  // On the device itself, the real screen's cutout (2026-12-21); in the editor and the clean video, the one it measured.
+  const onDevice = !props.contained && !props.clean;
+  useEffect(() => (onDevice ? watchInsets() : undefined), [onDevice]);
+  const ins = onDevice ? realInsets.value : NO_INSETS;
+  const f = props.clean ? { x: 0, y: 0, scale: 1 } : stageFit(W, H, vp.w, vp.h, ins, device.profile.fitSafeArea === true);
+  const hole = onDevice ? holeOver(W, H, vp.w, vp.h, f, ins) : (device.cutout ?? NO_INSETS);
+  const holeKey = `${hole.top},${hole.right},${hole.bottom},${hole.left}`;
+  useEffect(() => {
+    if (onDevice && vp.w > 0) measuredHole.value = hole;
+  }, [onDevice, holeKey, vp.w > 0]);
   const letterbox = device.profile.letterbox === 'system' ? role(pack, 'color.background', '#000') : '#000';
   return (
     <div
@@ -115,7 +125,8 @@ export function Stage(props: StageProps) {
         lang={host.ctx.locale}
         style={{ ...fontVar(pack, host.ctx.locale), position: 'absolute', left: 0, top: 0, width: `${W}px`, height: `${H}px`, transformOrigin: '0 0', transform: `translate(${f.x}px, ${f.y}px) scale(${f.scale})`, overflow: 'hidden', background: role(pack, 'color.background', '#000') }}
       >
-        {frame && <DeviceScreen {...props} pack={pack} frame={frame} />}
+        {frame && <DeviceScreen {...props} pack={pack} frame={frame} hole={hole} />}
+        {props.contained && !isEmpty(hole) && <CutoutMarks hole={hole} />}
       </div>
       {frame && !props.clean && <ShootLayers ctx={host.ctx} files={props.files} state={host.shoot.value} slate={frame.view.slate || host.slateNow.value} />}
     </div>
@@ -144,11 +155,26 @@ function moving(flow: FlowTransition, p: number, W: number, H: number): CSSPrope
   return {};
 }
 
-function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificationPressed, clean }: StageProps & { frame: Frame }) {
+/** In the editor's preview: what the camera's cutout of the real device covers (2026-12-21). */
+export function CutoutMarks({ hole }: { hole: Insets }) {
+  const band = { position: 'absolute', background: 'repeating-linear-gradient(45deg, rgb(220 40 40 / 0.45) 0 6px, rgb(0 0 0 / 0.45) 6px 12px)', pointerEvents: 'none' } as const;
+  return (
+    <div data-cutout aria-hidden="true">
+      {hole.top > 0 && <div style={{ ...band, left: 0, right: 0, top: 0, height: `${hole.top}px` }} />}
+      {hole.bottom > 0 && <div style={{ ...band, left: 0, right: 0, bottom: 0, height: `${hole.bottom}px` }} />}
+      {hole.left > 0 && <div style={{ ...band, left: 0, top: 0, bottom: 0, width: `${hole.left}px` }} />}
+      {hole.right > 0 && <div style={{ ...band, right: 0, top: 0, bottom: 0, width: `${hole.right}px` }} />}
+    </div>
+  );
+}
+
+function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificationPressed, clean, hole = NO_INSETS }: StageProps & { frame: Frame; hole?: Insets }) {
   const { ctx } = host;
   const { state, view, centralUs } = frame;
   const device = ctx.device;
-  const { width: W, height: H, safeArea } = device.profile;
+  const { width: W, height: H } = device.profile;
+  // The system layers keep their content clear of the profile's bars and of the real camera's cutout.
+  const safeArea = larger(device.profile.safeArea, hole);
   const playing = state.clock.running && sceneTimeAt(state.clock, centralUs) >= 0;
   const d: DrawContext = {
     ctx,
@@ -230,7 +256,23 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
       {popup && <ScreenView screen={popup} d={d} style={popupCss} />}
       </div>
       {bar && partCtx && (
-        <div data-system="statusBar" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: `${Math.max(safeArea.top, 0)}px`, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', pointerEvents: 'none' }}>
+        <div
+          data-system="statusBar"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: 0,
+            // Under a cutout the bar grows as a real phone's: its content below the hole, never shorter than the profile's.
+            ...(hole.top > 0 ? { minHeight: `${device.profile.safeArea.top}px`, paddingTop: `${hole.top}px`, boxSizing: 'border-box' } : { height: `${Math.max(safeArea.top, 0)}px` }),
+            paddingLeft: hole.left > 0 ? `${hole.left}px` : undefined,
+            paddingRight: hole.right > 0 ? `${hole.right}px` : undefined,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            pointerEvents: 'none',
+          }}
+        >
           <PartView part={bar.root} ctx={partCtx} />
         </div>
       )}
@@ -245,7 +287,7 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
         </div>
       )}
       {view.notification && pack && partCtx && (
-        <NotificationLayer host={host} frame={frame} pack={pack} files={files} base={partCtx} pressed={notificationPressed ?? false} />
+        <NotificationLayer host={host} frame={frame} pack={pack} files={files} base={partCtx} pressed={notificationPressed ?? false} area={safeArea} />
       )}
       <Flash host={host} frame={frame} />
       {type === 'pc' && view.pointer && <Cursor host={host} frame={frame} component={pack ? componentFor(pack, 'cursor', type) : null} partCtx={partCtx} />}
@@ -281,7 +323,7 @@ export function ScreenView({ screen, d, style }: { screen: Screen; d: DrawContex
   );
 }
 
-function NotificationLayer({ host, frame, pack, files, base, pressed }: { host: StageSource; frame: Frame; pack: SystemPack; files: MediaFiles; base: PartContext; pressed: boolean }) {
+function NotificationLayer({ host, frame, pack, files, base, pressed, area }: { host: StageSource; frame: Frame; pack: SystemPack; files: MediaFiles; base: PartContext; pressed: boolean; area: Insets }) {
   const n = frame.view.notification!;
   const shownAt = frame.state.notification?.shownAtUs ?? frame.view.sceneUs;
   const icon = useMediaUrl(host.ctx, files, n.iconMediaId);
@@ -301,7 +343,7 @@ function NotificationLayer({ host, frame, pack, files, base, pressed }: { host: 
     <div
       data-target="notification"
       role="alert"
-      style={{ position: 'absolute', left: '8px', right: '8px', top: `${host.ctx.device.profile.safeArea.top + 4}px`, ...css }}
+      style={{ position: 'absolute', left: `${area.left + 8}px`, right: `${area.right + 8}px`, top: `${area.top + 4}px`, ...css }}
     >
       <PartView part={component.root} ctx={ctx} />
     </div>

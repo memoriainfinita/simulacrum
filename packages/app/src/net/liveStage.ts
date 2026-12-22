@@ -276,6 +276,16 @@ export class LiveStage {
         this.store.apply(update(this.store.project.peek(), { kind: 'device', deviceId }, { calibration: m.profile }), undefined, { code: 'calibration', params: { name: device.name } });
         return;
       }
+      case 'cutout': {
+        // What the camera's cutout of the real device covers (2026-12-21): kept with the device, so the editor marks it.
+        if (m.deviceId !== deviceId || this.store.readOnly.peek()) return;
+        const device = this.store.project.peek().devices.find((d) => d.id === deviceId);
+        if (!device) return;
+        const area = m.area && (m.area.top > 0 || m.area.right > 0 || m.area.bottom > 0 || m.area.left > 0) ? m.area : undefined;
+        if (JSON.stringify(area) === JSON.stringify(device.cutout)) return;
+        this.store.apply(update(this.store.project.peek(), { kind: 'device', deviceId }, { cutout: area }), undefined, { code: 'cutout', params: { name: device.name } });
+        return;
+      }
       case 'notice':
         if (m.deviceId !== deviceId) return;
         this.patch(deviceId, { notices: [...(this.devices.peek()[deviceId]?.notices ?? []).slice(-(NOTICES_KEPT - 1)), { code: m.code, params: m.params } as Notice] });

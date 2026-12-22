@@ -3,7 +3,7 @@
 // (WebRTC, signalling) is outside the core; these are the envelopes and the
 // validation of what arrives.
 import * as v from 'valibot';
-import { CalibrationSchema, DeviceTypeSchema, IdSchema, KELVIN, MicrosSchema, ValueSchema } from '../model/schema.ts';
+import { CalibrationSchema, DeviceTypeSchema, IdSchema, KELVIN, MicrosSchema, SafeAreaSchema, ValueSchema } from '../model/schema.ts';
 import { ClockCommandSchema, EnvelopeSchema, VarOpSchema } from '../log/schema.ts';
 
 const int = v.pipe(v.number(), v.integer(), v.minValue(0));
@@ -123,6 +123,8 @@ export const WireSchema = v.variant('type', [
   v.strictObject({ type: v.literal('calibrate'), deviceId: IdSchema }),
   /** From a device (AK): the profile it measured, for the central to keep in the project. */
   v.strictObject({ type: v.literal('calibration'), deviceId: IdSchema, profile: CalibrationSchema }),
+  /** From an actor in the simulation: what its camera's cutout covers of its screen; null: nothing. */
+  v.strictObject({ type: v.literal('cutout'), deviceId: IdSchema, area: v.nullable(SafeAreaSchema) }),
   v.strictObject({ type: v.literal('variableOp'), op: VarOpSchema }),
   v.strictObject({ type: v.literal('message'), envelope: EnvelopeSchema }),
   // logs and supervision

@@ -8,7 +8,8 @@ import { signal } from '@preact/signals';
 import type { InputBody, PointerTarget } from '@simulacrum/core';
 import { TouchGestures, THRESHOLDS, type Gesture } from './gestures.ts';
 import type { ActorHost } from './host.ts';
-import { fit } from './geometry.ts';
+import { stageFit } from './geometry.ts';
+import { insets } from './cutout.ts';
 
 /** At most one pointerMove per this many milliseconds. */
 const MOVE_EVERY_MS = 16;
@@ -74,14 +75,18 @@ export class InputController {
 
   /** Real screen point (CSS px) to device coordinates. */
   toDevice(clientX: number, clientY: number): { x: number; y: number } {
-    const { width, height } = this.host.ctx.device.profile;
-    const f = fit(width, height, innerWidth, innerHeight);
+    const f = this.fit();
     return { x: Math.round((clientX - f.x) / f.scale), y: Math.round((clientY - f.y) / f.scale) };
   }
 
   private scale(): number {
-    const { width, height } = this.host.ctx.device.profile;
-    return fit(width, height, innerWidth, innerHeight).scale;
+    return this.fit().scale;
+  }
+
+  /** The stage's own fit (actor/stage.tsx), inside the safe areas when the device asks for it. */
+  private fit(): { scale: number; x: number; y: number } {
+    const { width, height, fitSafeArea } = this.host.ctx.device.profile;
+    return stageFit(width, height, innerWidth, innerHeight, insets.peek(), fitSafeArea === true);
   }
 
   hitAt(clientX: number, clientY: number): Hit {

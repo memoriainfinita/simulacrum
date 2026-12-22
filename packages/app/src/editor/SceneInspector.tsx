@@ -399,6 +399,27 @@ export function DeviceSettings({ ctx, participant, device }: { ctx: EditorContex
             ))}
           </div>
         </fieldset>
+        <fieldset class="sim-field" data-cutout-field>
+          <legend>{t.sc.cutout.title}</legend>
+          {device.cutout ? (
+            <>
+              <p class="sim-hint">{t.sc.cutout.measured(device.cutout)}</p>
+              <button type="button" class="sim-button" onClick={() => store.apply(update(store.project.peek(), { kind: 'device', deviceId: device.id }, { cutout: undefined }), undefined, { code: 'cutout', params: { name: device.name } })}>
+                {t.sc.cutout.remove}
+              </button>
+            </>
+          ) : (
+            <p class="sim-hint">{t.sc.cutout.none}</p>
+          )}
+          <label class="sim-check" title={t.sc.cutout.fitHint}>
+            <input type="checkbox" checked={device.profile.fitSafeArea === true} onChange={(e) => {
+                // Off is the default: the field goes away rather than staying false.
+                const { fitSafeArea: _, ...rest } = store.project.peek().devices.find((d) => d.id === device.id)!.profile;
+                setDevice({ profile: (e.target as HTMLInputElement).checked ? { ...rest, fitSafeArea: true } : rest });
+              }} />
+            {t.sc.cutout.fit}
+          </label>
+        </fieldset>
         <label class="sim-field">
           <span>{t.sc.letterbox}</span>
           <select value={device.profile.letterbox} onChange={(e) => setProfile({ letterbox: (e.target as HTMLSelectElement).value as Device['profile']['letterbox'] })}>

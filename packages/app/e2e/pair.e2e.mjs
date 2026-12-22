@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback|rejoin-takeover ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback|rejoin-takeover|cutout ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -941,6 +941,52 @@ async function rejoinAfterTakeover() {
   }
 }
 
+/**
+ * The camera's cutout (decision of 2026-12-21): the phone measures what its
+ * real hole covers on entering the simulation (here a stand-in for the
+ * Xiaomi's 36 px), keeps its status bar's content below it, and the central
+ * keeps the measure with the device and marks it in the preview.
+ */
+async function cutout() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const { c, phone } = await sceneForPhone(browser, errors);
+    await phone.evaluate(() => (globalThis.simTestInsets = { top: 36, right: 0, bottom: 0, left: 0 }));
+    await phonePlaying(c, phone);
+    const bar = await phone.locator('[data-system="statusBar"]').evaluate((el) => {
+      const s = getComputedStyle(el);
+      // In the profile's own pixels: the stage is scaled to the window.
+      return { pad: Number.parseFloat(s.paddingTop), contentTop: el.firstElementChild.offsetTop };
+    });
+    const hole = await c.waitForFunction(() => globalThis.simEditor.store.project.value.devices.find((d) => d.id === 'dev-phone').cutout, null, { timeout: 10000 }).then((h) => h.jsonValue());
+    assert.ok(hole.top > 36 && hole.right === 0 && hole.bottom === 0, JSON.stringify(hole));
+    assert.ok(Math.abs(bar.pad - hole.top) < 0.5 && bar.contentTop >= hole.top - 0.5, JSON.stringify(bar));
+    step('phone: status bar content below the hole (profile px)', hole.top);
+    await c.locator('.sim-preview[data-preview="dev-phone"] [data-cutout] > div').first().waitFor({ timeout: 10000 });
+    step('central: the measure kept with the device, marked in the preview');
+    // A larger hole (as on turning the device): measured again and sent; the clock on Bloqueo (y 120) falls under it.
+    await phone.evaluate(() => {
+      globalThis.simTestInsets = { top: 150, right: 0, bottom: 0, left: 0 };
+      dispatchEvent(new Event('resize'));
+    });
+    await c.waitForFunction(() => globalThis.simEditor.store.project.value.devices.find((d) => d.id === 'dev-phone').cutout?.top > 150, null, { timeout: 10000 });
+    // The screen panel warns of what falls under it.
+    await c.getByRole('button', { name: 'Paneles' }).click();
+    await c.getByRole('dialog').getByRole('radio', { name: 'Escena' }).check();
+    await c.keyboard.press('Escape');
+    await c.getByRole('tab', { name: 'Pantalla' }).click();
+    const warn = c.locator('[data-under-cutout]');
+    await warn.waitFor({ timeout: 10000 });
+    assert.match(await warn.innerText(), /^Un elemento cae bajo el hueco de la cámara de Móvil de Ana\. /);
+    step('screen panel:', await warn.innerText());
+    assert.deepEqual(errors, []);
+    console.log('  cutout: no errors');
+  } finally {
+    await browser.close();
+  }
+}
+
 /** A pairing code's SDP with every candidate moved to TEST-NET (192.0.2.x), where nothing answers: a network that keeps the devices apart. */
 function isolate(code, last) {
   const sdp = inflateRawSync(Buffer.from(code.slice(2), 'base64url')).toString('utf8');
@@ -1252,7 +1298,7 @@ async function resize(name) {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback', 'rejoin-takeover'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback', 'rejoin-takeover', 'cutout'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -1270,6 +1316,7 @@ for (const run of runs.length ? runs : all) {
     else if (run.startsWith('resize')) await resize(run.split('-')[1]);
     else if (run.startsWith('notice')) await notices(run.split('-')[1]);
     else if (run === 'rejoin-takeover') await rejoinAfterTakeover();
+    else if (run === 'cutout') await cutout();
     else if (run.startsWith('rejoin')) await rejoin(run.split('-')[1]);
     else await pair(...run.split('-'));
   } catch (e) {

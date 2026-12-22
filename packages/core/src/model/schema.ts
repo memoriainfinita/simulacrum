@@ -327,6 +327,12 @@ export const DeviceSchema = v.strictObject({
     safeArea: SafeAreaSchema,
     letterbox: v.picklist(['black', 'system']),
     systemId: IdSchema,
+    /**
+     * Fit the stage inside the real screen's safe areas, clear of the camera's
+     * cutout, at the cost of a smaller picture (decision of 2026-12-21: a
+     * setting per device, off by default).
+     */
+    fitSafeArea: v.exactOptional(v.boolean()),
   }),
   idleScreen: v.picklist(['black', 'lock']),
   simulation: v.strictObject({
@@ -348,6 +354,12 @@ export const DeviceSchema = v.strictObject({
     autoStartDelayUs: v.pipe(NonNegMicrosSchema, v.maxValue(60_000_000)),
   }),
   calibration: v.exactOptional(CalibrationSchema),
+  /**
+   * What the camera's cutout of the real device assigned to it covers of this
+   * screen, in the profile's coordinates, as it measured on entering the
+   * simulation: the editor marks it and warns of elements under it.
+   */
+  cutout: v.exactOptional(SafeAreaSchema),
   tracking: v.exactOptional(TrackingSchema),
 });
 export type Device = v.InferOutput<typeof DeviceSchema>;

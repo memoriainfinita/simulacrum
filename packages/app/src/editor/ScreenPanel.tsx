@@ -22,7 +22,8 @@ import {
   type Screen,
   type SystemPack,
 } from '@simulacrum/core';
-import { ScreenView } from '../actor/stage.tsx';
+import { CutoutMarks, ScreenView } from '../actor/stage.tsx';
+import { underHole } from '../actor/geometry.ts';
 import type { DrawContext } from '../actor/elements.tsx';
 import { role as packRole } from '../actor/styles.ts';
 import { componentFor } from '../system/part.tsx';
@@ -115,6 +116,8 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
   const device = project.devices.find((d) => d.id === participant.deviceId)!;
   const pack = ctx.packFor(device.profile.systemId, device.type);
   const W = device.profile.width;
+  // What falls under the camera's cutout of the real device assigned to it (2026-12-21).
+  const under = device.cutout ? underHole(screen.elements, device.cutout, device.profile.width, device.profile.height) : [];
   const H = device.profile.height;
   const refs: Refs = { sceneId: scene.id, deviceId: participant.deviceId, screenId: screen.id };
   const selection = store.selection.value;
@@ -715,6 +718,11 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
             </span>
           )}
         </div>
+        {under.length > 0 && (
+          <p class="sim-warn" role="status" data-under-cutout>
+            {t.sc.cutout.under(under.length, device.name)} {under.map((e) => e.name ?? t.se.types[e.type]).join(', ')}
+          </p>
+        )}
         <div
           ref={viewport}
           class="sim-screen-viewport"
@@ -734,6 +742,7 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
           <div class="sim-screen-device" style={{ left: `${view.x}px`, top: `${view.y}px`, width: `${W}px`, height: `${H}px`, transform: `scale(${s})`, background: screen.kind === 'overlay' ? 'transparent' : packRole(pack, 'color.background', '#000') }} inert>
             {d && <ScreenView screen={shown} d={d} />}
             {showSafe && <SafeAreas area={device.profile.safeArea} />}
+            {device.cutout && <CutoutMarks hole={device.cutout} />}
           </div>
           <div ref={overlay} class="sim-screen-overlay" tabIndex={-1} aria-label={t.se.canvas(screen.name)} onKeyDown={onOverlayKey}>
             {showZones && zones.length > 0 && (

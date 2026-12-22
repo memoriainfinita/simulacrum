@@ -15,6 +15,7 @@ import { browserClock } from '../ports/clock.ts';
 import { CentralLink } from './centralLink.ts';
 import { Mesh } from './mesh.ts';
 import { ReturnKeeper } from './rejoin.ts';
+import { measuredHole } from '../actor/cutout.ts';
 
 export type RosterDevice = Roster['devices'][number];
 
@@ -151,7 +152,21 @@ export class JoinedActor {
       s.link.files.addEventListener('message', this.onChunk);
       return () => s.link.files.removeEventListener('message', this.onChunk);
     });
+    // What the camera's cutout covers of the screen, as the stage measures it in the simulation (2026-12-21):
+    // once to each central, and again when it changes (rotation, full screen).
+    let sentHole: { to: PeerSession; key: string } | null = null;
+    const offHole = effect(() => {
+      const hole = measuredHole.value;
+      const s = this.central.current.value;
+      const deviceId = this.deviceId.value;
+      if (!hole || !s || !deviceId || !this.inSimulation.value) return;
+      const key = JSON.stringify(hole);
+      if (sentHole?.to === s && sentHole.key === key) return;
+      sentHole = { to: s, key };
+      this.central.send({ type: 'cutout', deviceId, area: hole });
+    });
     this.stop = () => {
+      offHole();
       offChecks();
       offProfile();
       offMessages();

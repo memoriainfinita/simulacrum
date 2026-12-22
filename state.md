@@ -245,7 +245,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Probar una ventana de navegador por monitor en un PC con pantalla extendida (pantallas de salida, AI): arrastrar la ventana al monitor y ponerla a pantalla completa. En PC no se depende del Wake Lock: el tablero AI avisa de desactivar el apagado de pantalla y el salvapantallas en Windows (decidido el 2026-11-06)
 - [ ] Medir las zonas seguras en Firefox de Android (la orientación, probada el 2026-12-06) y probar la orientación al volver a la app instalada. Páginas de sondeo y `svc-round.sh` en `spikes/xiaomi/`, con su README
 - [ ] Probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas
-- [ ] Probar el Wake Lock en central y operadores
+- [ ] Wake Lock en central y operadores en un móvil o tableta (con el tiempo de pantalla corto): en el PC, el central lo pide desde que hay un dispositivo enlazado y lo suelta sin ninguno (2026-12-22, faltaba en el código), y el operador lo tiene desde el tablero AW; probado con `pair.e2e wakelock` espiando `navigator.wakeLock`
 - [ ] PC interactivo: probar Pointer Lock con cursor dibujado por el runtime y Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC; ver qué ofrece Firefox; escritura guionizada con un IME activo (japonés, chino) ignorando la composición (decidido el 2026-11-25)
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real
 

@@ -3,6 +3,7 @@
 // the dock's code nor gets its styles.
 import { render } from 'preact';
 import { computed, effect, signal } from '@preact/signals';
+import { keepScreenOn } from '../export/keepAwake.ts';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import { copyMissing, opfsMediaStore, orphans, staleCache, type MediaStore } from '../ports/mediaFiles.ts';
 import { browserClock } from '../ports/clock.ts';
@@ -195,6 +196,17 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   const feed = new OperatorFeed(centralNet(), deliveries, rehearsal, store.project, (tick) => centralOperator(ctx, tick));
   addEventListener('pagehide', () => feed.dispose());
   if (handoff) takeOver(handoff, rehearsal, deliveries, live);
+  // The central's screen stays on while devices are linked to it (spec, 2026-11-08): a sleeping screen would
+  // hide the panel and, on a phone or tablet, slow the page that keeps the links.
+  let awake: (() => void) | null = null;
+  effect(() => {
+    const linked = centralNet().peers.value.length > 0;
+    if (linked && !awake) awake = keepScreenOn();
+    else if (!linked && awake) {
+      awake();
+      awake = null;
+    }
+  });
   document.documentElement.lang = t.locale;
   if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries, live, net: centralNet() } });
   render(<EditorApp ctx={ctx} />, root);

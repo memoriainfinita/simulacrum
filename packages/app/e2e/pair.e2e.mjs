@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback|rejoin-takeover|cutout ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback|rejoin-takeover|cutout|wakelock ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -987,6 +987,49 @@ async function cutout() {
   }
 }
 
+/** Counts the page's Wake Lock requests and the locks it still holds. */
+const spyWakeLock = () => {
+  const wl = navigator.wakeLock;
+  globalThis.simWake = { asked: 0, held: 0 };
+  if (!wl) return;
+  const request = wl.request.bind(wl);
+  wl.request = async (type) => {
+    globalThis.simWake.asked++;
+    const s = await request(type);
+    globalThis.simWake.held++;
+    s.addEventListener('release', () => globalThis.simWake.held--);
+    return s;
+  };
+};
+
+/**
+ * The central's and the operators' screens stay on (spec, 2026-11-08): the
+ * central asks for the Wake Lock once a device is linked and lets it go when
+ * none is; an operator, while it follows the scene (board AW).
+ */
+async function wakeLock() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const central = await openCentral(browser, errors);
+    await central.page.evaluate(spyWakeLock);
+    assert.equal(await central.page.evaluate(() => globalThis.simWake.asked), 0);
+    const context = await browser.newContext({ locale: 'es-ES' });
+    await context.addInitScript(spyWakeLock);
+    const op = await joinAsOperator(browser, central, errors, 'operator', context);
+    await central.page.waitForFunction(() => globalThis.simWake.held === 1, null, { timeout: 10000 });
+    await op.waitForFunction(() => globalThis.simWake.held === 1, null, { timeout: 10000 });
+    step('central and operator hold the Wake Lock');
+    await op.close();
+    await central.page.waitForFunction(() => globalThis.simWake.held === 0, null, { timeout: 30000 });
+    step('no device linked: the central lets it go');
+    assert.deepEqual(errors, []);
+    console.log('  wakelock: no errors');
+  } finally {
+    await browser.close();
+  }
+}
+
 /** A pairing code's SDP with every candidate moved to TEST-NET (192.0.2.x), where nothing answers: a network that keeps the devices apart. */
 function isolate(code, last) {
   const sdp = inflateRawSync(Buffer.from(code.slice(2), 'base64url')).toString('utf8');
@@ -1298,7 +1341,7 @@ async function resize(name) {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback', 'rejoin-takeover', 'cutout'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback', 'rejoin-takeover', 'cutout', 'wakelock'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -1317,6 +1360,7 @@ for (const run of runs.length ? runs : all) {
     else if (run.startsWith('notice')) await notices(run.split('-')[1]);
     else if (run === 'rejoin-takeover') await rejoinAfterTakeover();
     else if (run === 'cutout') await cutout();
+    else if (run === 'wakelock') await wakeLock();
     else if (run.startsWith('rejoin')) await rejoin(run.split('-')[1]);
     else await pair(...run.split('-'));
   } catch (e) {

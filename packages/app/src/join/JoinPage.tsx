@@ -18,6 +18,7 @@ import { JoinedActor } from '../net/joinedActor.ts';
 import { ActorPrepare } from './Prepare.tsx';
 import { JoinedOperator } from '../net/joinedOperator.ts';
 import { OperatorView } from './OperatorView.tsx';
+import { AnswerProblemNotice, AnswerWaiting, isAnswerProblem, type AnswerProblem } from './answerWait.tsx';
 import type { BecomeCentral } from '../net/handoff.ts';
 
 type JoinRole = Exclude<Role, 'central'>;
@@ -26,8 +27,9 @@ type Step =
   | { step: 'enter'; role: JoinRole | null }
   | { step: 'role'; offer: Description }
   | { step: 'answering'; offer: Description; role: JoinRole }
-  | { step: 'answer'; pending: PendingAnswer; role: JoinRole }
+  | { step: 'answer'; pending: PendingAnswer; role: JoinRole; offer: Description; since: number }
   | { step: 'connected'; session: PeerSession; actor: JoinedActor | null; operator: JoinedOperator | null }
+  | { step: 'problem'; reason: AnswerProblem; offer: Description; role: JoinRole; firefox: boolean }
   | { step: 'failed'; reason: LinkError | 'lost' };
 
 /** Reads an offer code, or says why it is not one. */
@@ -100,14 +102,14 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
   const [step, setStep] = useState<Step>({ step: 'enter', role: initialRole });
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState(false);
-  useEffect(() => setDismissed(false), [step.step]);
 
   const answer = async (offer: Description, role: JoinRole) => {
     setStep({ step: 'answering', offer, role });
+    let firefox = false;
     try {
       const pending = await answerOffer(offer);
-      setStep({ step: 'answer', pending, role });
+      firefox = pending.firefox;
+      setStep({ step: 'answer', pending, role, offer, since: Date.now() });
       // An output window opened by the central (board AI): the answer goes straight back to it.
       if (local && initialCode) sendLocalAnswer(initialCode, pending.code);
       const link = await pending.link;
@@ -121,6 +123,8 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
     } catch (e) {
       const reason = e instanceof LinkFailed ? e.reason : 'unreachable';
       if (reason === 'cancelled') setStep({ step: 'enter', role });
+      // The dead answer leaves the screen at once: pasted on the central, it would spend the offer for nothing.
+      else if (isAnswerProblem(reason)) setStep({ step: 'problem', reason, offer, role, firefox });
       else setStep({ step: 'failed', reason });
     }
   };
@@ -169,6 +173,7 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
           <output class="sim-mono sim-pair-code" data-code={step.pending.code}>
             {step.pending.code}
           </output>
+          <AnswerWaiting pending={step.pending} since={step.since} />
           <div class="sim-row">
             <button
               type="button"
@@ -189,24 +194,17 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
         </section>
       )}
       {step.step === 'connected' && <Connected session={step.session} actor={step.actor} operator={step.operator} muted={muted} becomeCentral={becomeCentral} />}
-      {step.step === 'failed' && step.reason === 'unreachable' && !dismissed && (
+      {step.step === 'problem' && (
         <section class="sim-join-body">
-          <div role="alertdialog" aria-labelledby="sim-join-problem" class="sim-notice" data-problem="unreachable">
-            <b id="sim-join-problem">{t.net.unreachableTitle}</b>
-            <p>{t.net.unreachableText}</p>
-            <div class="sim-row">
-              {/* The offer used is gone: the central shows a new one to read. */}
-              <button type="button" class="sim-button" onClick={() => setStep({ step: 'enter', role: null })}>
-                {t.net.retry}
-              </button>
-              <button type="button" class="sim-button sim-primary" onClick={() => setDismissed(true)}>
-                {t.net.understood}
-              </button>
-            </div>
-          </div>
+          <AnswerProblemNotice
+            reason={step.reason}
+            firefox={step.firefox}
+            onNewAnswer={() => void answer(step.offer, step.role)}
+            onOtherCode={() => setStep({ step: 'enter', role: step.role })}
+          />
         </section>
       )}
-      {step.step === 'failed' && (step.reason !== 'unreachable' || dismissed) && (
+      {step.step === 'failed' && (
         <section class="sim-join-body">
           <p role="alert" class="sim-notice">
             {step.reason === 'lost' ? t.net.lost : t.net.reasons[step.reason]}

@@ -6,12 +6,13 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import encodeQR from 'qr';
 import { isError } from './console.mjs';
 
@@ -823,6 +824,100 @@ async function rePair() {
   }
 }
 
+/** A pairing code's SDP with every candidate moved to TEST-NET (192.0.2.x), where nothing answers: a network that keeps the devices apart. */
+function isolate(code, last) {
+  const sdp = inflateRawSync(Buffer.from(code.slice(2), 'base64url')).toString('utf8');
+  const moved = sdp.replace(/^(a=candidate:\S+ \d+ \S+ \d+ )(\S+)/gm, `$1192.0.2.${last}`).replace(/^c=IN IP4 .*/gm, `c=IN IP4 192.0.2.${last}`);
+  return code.slice(0, 2) + deflateRawSync(Buffer.from(moved, 'utf8')).toString('base64url');
+}
+
+/**
+ * Pairing notices (design of 2026-12-22): each says only what ICE showed, and
+ * none blames the wifi.
+ *   contacted: Chrome both sides; the joining device sees the central has seen
+ *     it, the central sees the contact; the device gives up, its answer goes in
+ *     late, and the central says a device reached it but the link did not open.
+ *   gone: Chrome both sides; the central's page closes while the answer waits,
+ *     and the device drops its answer: "El central ya no espera esta respuesta".
+ *   isolated: Chrome central, Firefox joining; candidates moved where nothing
+ *     answers. Both sides end in the neutral notice.
+ *   retry: Firefox both sides; the device gives up on its own within seconds
+ *     (neutral), "Nueva respuesta" answers the same offer again, and that
+ *     answer, read at once, links.
+ */
+async function notices(variant) {
+  const errors = [];
+  const [centralName, joinerName] = { contacted: ['chrome', 'chrome'], gone: ['chrome', 'chrome'], isolated: ['chrome', 'firefox'], retry: ['firefox', 'firefox'] }[variant];
+  const a = await launch[centralName]();
+  const b = centralName === joinerName ? a : await launch[joinerName]();
+  const noWifiBlame = async (locator) => assert.doesNotMatch(await locator.innerText(), /wifi|aisl/i, 'no notice blames the wifi');
+  try {
+    const central = await openCentral(a, errors);
+    const offer = await offerOf(central.dialog);
+    const joiner = await (await b.newContext({ locale: 'es-ES' })).newPage();
+    watch(joiner, errors, 'joiner');
+    await joiner.goto(`${BASE}?join&as=actor&mute#${variant === 'isolated' ? isolate(offer, 1) : offer}`);
+    const answer = await joiner.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
+    await joiner.locator('[data-waiting]').filter({ hasText: /Esperando a que el central lea la respuesta · 0:0\d/ }).waitFor({ timeout: 5000 });
+
+    if (variant === 'contacted') {
+      await joiner.locator('[data-seen]').filter({ hasText: 'El central te ha visto' }).waitFor({ timeout: 10000 });
+      await central.dialog.locator('[data-contact]').filter({ hasText: 'Un dispositivo ha contactado con el central' }).waitFor({ timeout: 10000 });
+      step('waiting: the device has been seen, the central has been contacted');
+      await joiner.getByRole('button', { name: 'Cancelar' }).click();
+      await central.dialog.getByLabel('Código del dispositivo').fill(answer);
+      await central.dialog.getByRole('button', { name: 'Conectar' }).click();
+      const problem = central.dialog.locator('[data-problem="contacted"]');
+      await problem.waitFor({ timeout: 25000 });
+      await noWifiBlame(problem);
+      assert.match(await problem.innerText(), /llegó a contactar con el central, pero el enlace no se abrió/);
+      assert.equal(await central.dialog.getByLabel('Código del dispositivo').inputValue(), '', 'the spent answer leaves the field');
+      assert.equal(await problem.getByRole('button').count(), 1, 'only Entendido');
+      await problem.getByRole('button', { name: 'Entendido' }).click();
+      await problem.waitFor({ state: 'detached' });
+      step('late answer: the central was contacted, the link did not open');
+    } else if (variant === 'gone') {
+      await joiner.locator('[data-seen]').filter({ hasText: 'El central te ha visto' }).waitFor({ timeout: 10000 });
+      await central.page.close();
+      const problem = joiner.locator('[data-problem="centralGone"]');
+      await problem.waitFor({ timeout: 30000 });
+      assert.equal(await joiner.locator('.sim-join-answer').count(), 0, 'the dead answer leaves the screen');
+      assert.equal(await problem.getByRole('button', { name: 'Nueva respuesta' }).count(), 0, 'no new answer to a closed offer');
+      await noWifiBlame(problem);
+      await problem.getByRole('button', { name: 'Leer otro código' }).click();
+      await joiner.getByLabel('Código de la oferta').waitFor();
+      step('the central went: the device drops its answer and asks for another code');
+    } else if (variant === 'isolated') {
+      await central.dialog.getByLabel('Código del dispositivo').fill(isolate(answer, 2));
+      await central.dialog.getByRole('button', { name: 'Conectar' }).click();
+      const atCentral = central.dialog.locator('[data-problem="unreachable"]');
+      const atJoiner = joiner.locator('[data-problem="unreachable"]');
+      await atCentral.waitFor({ timeout: 25000 });
+      await noWifiBlame(atCentral);
+      await atJoiner.waitFor({ timeout: 30000 });
+      await noWifiBlame(atJoiner);
+      assert.equal(await joiner.locator('[data-seen]').count(), 0, 'never seen');
+      step('isolated: neutral notice on both sides');
+    } else {
+      const problem = joiner.locator('[data-problem="unreachable"]');
+      await problem.waitFor({ timeout: 30000 });
+      await noWifiBlame(problem);
+      assert.equal(await joiner.locator('.sim-join-answer').count(), 0, 'the dead answer leaves the screen');
+      step('Firefox gave up on its own: neutral notice');
+      await problem.getByRole('button', { name: 'Nueva respuesta' }).click();
+      const again = await joiner.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
+      assert.notEqual(again, answer, 'a new answer');
+      await answerBack(central, joiner, 'actor');
+      step('Nueva respuesta to the same offer links');
+    }
+    assert.deepEqual(errors.filter((e) => !/WebRTC: ICE failed, add a STUN server/.test(e)), []);
+    console.log(`  notice-${variant}: no errors`);
+  } finally {
+    await a.close();
+    if (b !== a) await b.close();
+  }
+}
+
 /** Board AW: a central without a camera says so when asked to read, and offers to paste. */
 async function noCamera() {
   const errors = [];
@@ -1040,7 +1135,7 @@ async function resize(name) {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -1056,6 +1151,7 @@ for (const run of runs.length ? runs : all) {
     else if (run === 'repair') await rePair();
     else if (run === 'nocamera') await noCamera();
     else if (run.startsWith('resize')) await resize(run.split('-')[1]);
+    else if (run.startsWith('notice')) await notices(run.split('-')[1]);
     else await pair(...run.split('-'));
   } catch (e) {
     failed = true;

@@ -11,17 +11,24 @@ import type { PeerLink } from '../net/rtc.ts';
 import { answerOffer, LinkFailed, type PendingAnswer } from '../net/rtc.ts';
 import { QrCode } from '../net/qr.tsx';
 import { OfferField } from './JoinPage.tsx';
+import { AnswerProblemNotice, AnswerWaiting, isAnswerProblem, type AnswerProblem } from './answerWait.tsx';
 
 export function RePair({ onLinked, onClose }: { onLinked: (link: PeerLink) => void; onClose: () => void }) {
   const [pending, setPending] = useState<PendingAnswer | null>(null);
+  const [since, setSince] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ reason: AnswerProblem; offer: Description; firefox: boolean } | null>(null);
   const opened = useRef(false);
   // Closed before the central read the answer: that answer is dropped. Once open, the link stays.
   useEffect(() => () => void (opened.current || pending?.cancel()), [pending]);
   const answer = async (offer: Description) => {
     setError(null);
+    setProblem(null);
+    let firefox = false;
     try {
       const p = await answerOffer(offer);
+      firefox = p.firefox;
+      setSince(Date.now());
       setPending(p);
       const link = await p.link;
       opened.current = true;
@@ -29,7 +36,8 @@ export function RePair({ onLinked, onClose }: { onLinked: (link: PeerLink) => vo
     } catch (e) {
       const reason = e instanceof LinkFailed ? e.reason : 'unreachable';
       setPending(null);
-      if (reason !== 'cancelled') setError(reason === 'unreachable' ? t.net.unreachableText : t.net.reasons[reason]);
+      if (isAnswerProblem(reason)) setProblem({ reason, offer, firefox });
+      else if (reason !== 'cancelled') setError(t.net.reasons[reason]);
     }
   };
   return (
@@ -43,7 +51,10 @@ export function RePair({ onLinked, onClose }: { onLinked: (link: PeerLink) => vo
             <output class="sim-mono sim-pair-code" data-code={pending.code}>
               {pending.code}
             </output>
+            <AnswerWaiting pending={pending} since={since} />
           </>
+        ) : problem ? (
+          <AnswerProblemNotice reason={problem.reason} firefox={problem.firefox} onNewAnswer={() => void answer(problem.offer)} onOtherCode={() => setProblem(null)} />
         ) : (
           <OfferField autofocus onOffer={(offer) => void answer(offer)} />
         )}

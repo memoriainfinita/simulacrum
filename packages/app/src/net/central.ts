@@ -37,7 +37,9 @@ export class CentralNet {
   });
   private readonly rosterText = computed(() => JSON.stringify(this.roster.value));
   private readonly sent = new WeakMap<PeerSession, string>();
-  private pending: PendingOffer | null = null;
+  private readonly pending = signal<PendingOffer | null>(null);
+  /** A device that read the offer on screen has reached this central (checks arrived); only a Chrome central sees it before the answer. */
+  readonly contact = computed(() => this.pending.value?.contact.value ?? false);
   private making: Promise<void> | null = null;
   private stopSending: (() => void) | null = null;
   private orderSender: (() => void) | null = null;
@@ -80,11 +82,11 @@ export class CentralNet {
 
   /** Makes sure there is an offer on screen. */
   ensureOffer(): Promise<void> {
-    if (this.pending || this.making) return this.making ?? Promise.resolve();
+    if (this.pending.peek() || this.making) return this.making ?? Promise.resolve();
     this.offer.value = { status: 'making' };
     this.making = createOffer().then(
       (p) => {
-        this.pending = p;
+        this.pending.value = p;
         this.offer.value = { status: 'ready', code: p.code, url: joinUrl(this.appUrl, p.code) };
       },
       (e: unknown) => {
@@ -99,9 +101,9 @@ export class CentralNet {
     const decoded = await decodeDescription(answerText);
     if (decoded.status !== 'ok') return decoded;
     if (decoded.description.type !== 'answer') return { status: 'notAnswer' };
-    const pending = this.pending;
+    const pending = this.pending.peek();
     if (!pending) return { status: 'failed', reason: 'cancelled' };
-    this.pending = null;
+    this.pending.value = null;
     this.connecting.value++;
     void this.ensureOffer();
     try {
@@ -136,8 +138,8 @@ export class CentralNet {
   }
 
   close(): void {
-    this.pending?.cancel();
-    this.pending = null;
+    this.pending.peek()?.cancel();
+    this.pending.value = null;
     for (const s of this.peers.value) s.close();
     this.peers.value = [];
   }

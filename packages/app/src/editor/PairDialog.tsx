@@ -46,15 +46,17 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
   const [camera, setCamera] = useState(false);
   const [copied, setCopied] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  /** Board AW: a central without a camera, or two devices that cannot see each other. */
-  const [problem, setProblem] = useState<'noCamera' | 'unreachable' | null>(null);
+  /** Board AW: a central without a camera, or a link that did not open (told only as far as ICE showed, net/linkDiagnosis.ts). */
+  const [problem, setProblem] = useState<'noCamera' | 'unreachable' | 'contacted' | null>(null);
   useEffect(() => void net.ensureOffer(), []);
   const connect = async (text: string) => {
     setError(null);
     setCamera(false);
     const r = await net.accept(text);
-    if (r.status === 'failed' && r.reason === 'unreachable') {
-      setProblem('unreachable');
+    if (r.status === 'failed' && (r.reason === 'unreachable' || r.reason === 'contacted')) {
+      // That answer is spent with its offer: it must not be sent again.
+      setAnswer('');
+      setProblem(r.reason);
       return;
     }
     const message = describeAccept(r);
@@ -134,6 +136,9 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
                 </button>
               </div>
             </form>
+            <p role="status" class="sim-muted-text" data-contact={net.contact.value ? '' : undefined}>
+              {net.contact.value ? t.net.centralContact : ''}
+            </p>
             {camera && (
               <QrScanner
                 onCode={(text) => {
@@ -161,15 +166,12 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
                 </div>
               </div>
             )}
-            {problem === 'unreachable' && (
-              <div role="alertdialog" aria-labelledby="sim-pair-problem" class="sim-notice sim-pair-problem" data-problem="unreachable">
+            {(problem === 'unreachable' || problem === 'contacted') && (
+              <div role="alertdialog" aria-labelledby="sim-pair-problem" aria-describedby="sim-pair-problem-text" class="sim-notice sim-pair-problem" data-problem={problem}>
                 <b id="sim-pair-problem">{t.net.unreachableTitle}</b>
-                <p>{t.net.unreachableText}</p>
+                <p id="sim-pair-problem-text">{problem === 'contacted' ? t.net.contactedText : t.net.centralUnreachableText}</p>
                 <div class="sim-row">
-                  {/* The offer used is gone: the device reads the one on screen now. */}
-                  <button type="button" class="sim-button" onClick={() => (setProblem(null), setAnswer(''), setCamera(true))}>
-                    {t.net.retry}
-                  </button>
+                  {/* No camera here: the device needs the new code first, and its new answer is read as usual. */}
                   <button type="button" class="sim-button sim-primary" onClick={() => setProblem(null)}>
                     {t.net.understood}
                   </button>

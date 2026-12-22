@@ -6,16 +6,25 @@
 // Two channels, both negotiated (same ids on both sides, no announcement):
 // "control" for protocol messages, reliable and ordered; "files" for media and
 // projects in chunks, so a large file never holds up a clock command.
-import { signal, type ReadonlySignal } from '@preact/signals';
+import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { parseWire, type Transport, type Wire } from '@simulacrum/core';
 import { encodeDescription, type Description } from './pairingCode.ts';
+import { addSample, centralFailure, joinFailure, NO_EVIDENCE, type IceEvidence, type IceSample, type IceState } from './linkDiagnosis.ts';
 
 const CONFIG: RTCConfiguration = { iceServers: [] };
 const GATHER_MS = 4000;
 /** After the answer is in, how long the two sides have to find each other. */
 const OPEN_MS = 15000;
+/** How often ICE is read while a side waits (linkDiagnosis.ts). */
+const SAMPLE_MS = 1000;
 
-export type LinkError = 'noNetwork' | 'unreachable' | 'cancelled';
+/**
+ * unreachable: nothing is known (the neutral cause). expired: the joining
+ * device had been seen by the central, which did not take its answer in time.
+ * centralGone: the central closed the offer this device answered. contacted:
+ * on the central, a device had reached it, but the link did not open.
+ */
+export type LinkError = 'noNetwork' | 'unreachable' | 'cancelled' | 'expired' | 'centralGone' | 'contacted';
 
 export class LinkFailed extends Error {
   readonly reason: LinkError;
@@ -36,6 +45,8 @@ export interface PeerLink {
 
 export interface PendingOffer {
   code: string;
+  /** Checks have arrived from a device that read this offer (only a Chrome central sees them before the answer). */
+  contact: ReadonlySignal<boolean>;
   /** Takes the answer of the device that read this offer. */
   accept(answer: Description): Promise<PeerLink>;
   cancel(): void;
@@ -43,6 +54,10 @@ export interface PendingOffer {
 
 export interface PendingAnswer {
   code: string;
+  /** What ICE has seen while this answer waits for the central. */
+  evidence: ReadonlySignal<IceEvidence>;
+  /** This browser is Firefox (its own description says so). */
+  firefox: boolean;
   /** Settles once the other side has taken the answer and the channels are open. */
   link: Promise<PeerLink>;
   cancel(): void;
@@ -77,6 +92,45 @@ async function localCode(pc: RTCPeerConnection): Promise<string> {
   const d = pc.localDescription;
   if (!d || !/\na=candidate:/.test(d.sdp)) throw new LinkFailed('noNetwork');
   return encodeDescription({ type: d.type as Description['type'], sdp: d.sdp });
+}
+
+async function sample(pc: RTCPeerConnection): Promise<IceSample | null> {
+  if (pc.signalingState === 'closed') return null;
+  const report = await pc.getStats();
+  let requestsReceived: number | undefined = 0;
+  let responsesReceived: number | undefined = 0;
+  report.forEach((s: RTCIceCandidatePairStats) => {
+    if (s.type !== 'candidate-pair') return;
+    requestsReceived = requestsReceived === undefined || s.requestsReceived === undefined ? undefined : requestsReceived + s.requestsReceived;
+    responsesReceived = responsesReceived === undefined || s.responsesReceived === undefined ? undefined : responsesReceived + s.responsesReceived;
+  });
+  return { ice: pc.iceConnectionState as IceState, requestsReceived, responsesReceived };
+}
+
+/** Reads ICE every second into the evidence until stopped or the connection closes. */
+function watchIce(pc: RTCPeerConnection, onChange?: (e: IceEvidence) => void) {
+  const evidence = signal(NO_EVIDENCE);
+  let busy = false;
+  let stopped = false;
+  const timer = setInterval(() => {
+    if (busy || stopped) return;
+    busy = true;
+    sample(pc).then(
+      (s) => {
+        busy = false;
+        if (stopped) return;
+        if (!s) return stop();
+        evidence.value = addSample(evidence.peek(), s);
+        onChange?.(evidence.peek());
+      },
+      () => (busy = false),
+    );
+  }, SAMPLE_MS);
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+  return { evidence, stop };
 }
 
 function opened(ch: RTCDataChannel): Promise<void> {
@@ -173,14 +227,28 @@ export async function createOffer(): Promise<PendingOffer> {
     pc.close();
     throw e;
   }
+  // Read from the start: checks that arrive before the answer is in are the only sign a device has reached this one.
+  const watch = watchIce(pc);
+  const contact = computed(() => watch.evidence.value.requests);
   return {
     code,
+    contact,
     async accept(answer) {
-      await pc.setRemoteDescription(answer);
-      await withTimeout(Promise.all([opened(control), opened(files)]), OPEN_MS, () => pc.close());
+      try {
+        await pc.setRemoteDescription(answer);
+        await withTimeout(Promise.all([opened(control), opened(files)]), OPEN_MS, () => pc.close());
+      } catch (e) {
+        if (e instanceof LinkFailed && e.reason === 'unreachable') throw new LinkFailed(centralFailure(watch.evidence.peek()));
+        throw e;
+      } finally {
+        watch.stop();
+      }
       return makeLink(pc, control, files, early);
     },
-    cancel: () => pc.close(),
+    cancel: () => {
+      watch.stop();
+      pc.close();
+    },
   };
 }
 
@@ -197,15 +265,35 @@ export async function answerOffer(offer: Description): Promise<PendingAnswer> {
     pc.close();
     throw e;
   }
+  const firefox = /^o=mozilla/m.test(pc.localDescription?.sdp ?? '');
   let cancel: () => void = () => {};
-  const cancelled = new Promise<never>((_, reject) => {
-    cancel = () => {
+  let fail: (reason: LinkError) => void = () => {};
+  const ended = new Promise<never>((_, reject) => {
+    fail = (reason) => {
+      watch.stop();
       pc.close();
-      reject(new LinkFailed('cancelled'));
+      reject(new LinkFailed(reason));
     };
+    cancel = () => fail('cancelled');
   });
-  const link = Promise.race([Promise.all([opened(control), opened(files)]).then(() => makeLink(pc, control, files, early)), cancelled]);
+  // The answer is dropped as soon as it cannot work: the central closed the offer, or this browser gave up on its own.
+  const watch = watchIce(pc, (e) => {
+    if (e.gone) fail('centralGone');
+    else if (pc.iceConnectionState === 'failed') fail(joinFailure(e));
+  });
+  const channelsOpen = Promise.all([opened(control), opened(files)]).then(
+    () => {
+      watch.stop();
+      return makeLink(pc, control, files, early);
+    },
+    (e: unknown) => {
+      if (e instanceof LinkFailed && e.reason === 'unreachable') fail(joinFailure(watch.evidence.peek()));
+      throw e;
+    },
+  );
+  channelsOpen.catch(() => {});
+  const link = Promise.race([channelsOpen, ended]);
   // An unanswered promise must not surface as an unhandled rejection when cancelled.
   link.catch(() => {});
-  return { code, link, cancel };
+  return { code, evidence: watch.evidence, firefox, link, cancel };
 }

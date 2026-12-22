@@ -297,3 +297,137 @@ export async function answerOffer(offer: Description): Promise<PendingAnswer> {
   link.catch(() => {});
   return { code, evidence: watch.evidence, firefox, link, cancel };
 }
+
+// ------------------------------------------------------------ coming back (design of 2026-12-22)
+// A device whose page closes or reloads comes back without a QR when both
+// sides settled the link beforehand (spikes/tests/rejoin.mjs): the central keeps
+// a standby connection with the device's future answer already set; the device
+// keeps an RTCCertificate and fixed ICE credentials, and after reloading gives
+// the same answer again. Works with a Chrome central (measured with Chrome and
+// Firefox devices); a Firefox central's standby fails within seconds, and the
+// device then comes back with Reemparejar.
+
+export const stripCandidates = (sdp: string) => sdp.replace(/^a=candidate:.*\r?\n/gm, '');
+export const setCreds = (sdp: string, c: IceCredentials) => sdp.replace(/^a=ice-ufrag:.*$/m, `a=ice-ufrag:${c.ufrag}`).replace(/^a=ice-pwd:.*$/m, `a=ice-pwd:${c.pwd}`);
+export const credsOf = (sdp: string): IceCredentials | null => {
+  const ufrag = /^a=ice-ufrag:(.*)$/m.exec(sdp)?.[1]?.trim();
+  const pwd = /^a=ice-pwd:(.*)$/m.exec(sdp)?.[1]?.trim();
+  return ufrag && pwd ? { ufrag, pwd } : null;
+};
+
+export interface IceCredentials {
+  ufrag: string;
+  pwd: string;
+}
+
+/** Fresh credentials within ICE's limits (ufrag 4-256 characters, pwd 22-256), of ice-char only. */
+export function newCredentials(): IceCredentials {
+  const pick = (n: number) => {
+    const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => abc[b % abc.length]).join('');
+  };
+  return { ufrag: pick(16), pwd: pick(32) };
+}
+
+export interface Reserve {
+  /** The offer, sent to the device over the live link. */
+  code: string;
+  /** The device's future answer, without candidates (it brings them when it comes back). */
+  setAnswer(answer: Description): Promise<void>;
+  /** Settles when the device comes back on it. */
+  link: Promise<PeerLink>;
+  /** The standby failed (a Firefox central): it will not take the device back. */
+  failed: ReadonlySignal<boolean>;
+  /** Made by Firefox, whose standby fails within seconds (spikes/tests/rejoin.mjs). */
+  firefox: boolean;
+  cancel(): void;
+}
+
+/** The central's side: a standby connection for one actor. */
+export async function createReserve(): Promise<Reserve> {
+  const pc = new RTCPeerConnection(CONFIG);
+  const { control, files, early } = channels(pc);
+  await pc.setLocalDescription(await pc.createOffer());
+  let code: string;
+  try {
+    code = await localCode(pc);
+  } catch (e) {
+    pc.close();
+    throw e;
+  }
+  const failed = signal(false);
+  pc.addEventListener('iceconnectionstatechange', () => {
+    if (pc.iceConnectionState === 'failed') failed.value = true;
+  });
+  const link = Promise.all([opened(control), opened(files)]).then(() => makeLink(pc, control, files, early));
+  link.catch(() => {});
+  return {
+    code,
+    async setAnswer(answer) {
+      await pc.setRemoteDescription({ type: 'answer', sdp: stripCandidates(answer.sdp) });
+    },
+    link,
+    failed,
+    firefox: /^o=mozilla/m.test(pc.localDescription?.sdp ?? ''),
+    cancel: () => pc.close(),
+  };
+}
+
+/** What the device keeps to come back: its certificate, its credentials and the central's offer. */
+export interface ReturnKey {
+  certificate: RTCCertificate;
+  creds: IceCredentials;
+  offer: Description;
+}
+
+/**
+ * The device's side, while linked: the answer it will give again after
+ * reloading, made on the offer without its candidates so this rehearsal never
+ * reaches the central (it would leave a DTLS handshake hanging there). null if
+ * this browser refuses or ignores the fixed credentials.
+ */
+export async function rehearseReturn(key: ReturnKey): Promise<Description | null> {
+  const pc = new RTCPeerConnection({ ...CONFIG, certificates: [key.certificate] });
+  channels(pc);
+  try {
+    await pc.setRemoteDescription({ type: 'offer', sdp: stripCandidates(key.offer.sdp) });
+    const answer = await pc.createAnswer();
+    try {
+      await pc.setLocalDescription({ type: 'answer', sdp: setCreds(answer.sdp ?? '', key.creds) });
+    } catch {
+      return null;
+    }
+    const got = credsOf(pc.localDescription?.sdp ?? '');
+    if (!got || got.ufrag !== key.creds.ufrag || got.pwd !== key.creds.pwd) return null;
+    return { type: 'answer', sdp: stripCandidates(pc.localDescription!.sdp) };
+  } finally {
+    pc.close();
+  }
+}
+
+/** The device's side, after reloading: the same answer again; settles when the central's standby takes it. */
+export async function comeBack(key: ReturnKey): Promise<PendingAnswer> {
+  const pc = new RTCPeerConnection({ ...CONFIG, certificates: [key.certificate] });
+  const { control, files, early } = channels(pc);
+  await pc.setRemoteDescription(key.offer);
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription({ type: 'answer', sdp: setCreds(answer.sdp ?? '', key.creds) });
+  const watch = watchIce(pc);
+  let cancel: () => void = () => {};
+  const cancelled = new Promise<never>((_, reject) => {
+    cancel = () => {
+      watch.stop();
+      pc.close();
+      reject(new LinkFailed('cancelled'));
+    };
+  });
+  const link = Promise.race([
+    Promise.all([opened(control), opened(files)]).then(() => {
+      watch.stop();
+      return makeLink(pc, control, files, early);
+    }),
+    cancelled,
+  ]);
+  link.catch(() => {});
+  return { code: '', evidence: watch.evidence, firefox: /^o=mozilla/m.test(pc.localDescription?.sdp ?? ''), link, cancel };
+}

@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -431,9 +431,9 @@ async function operator() {
 }
 
 /** The central in the Operador layout with scene 1 sent and active, and the phone on Listo. */
-async function sceneForPhone(browser, errors) {
+async function sceneForPhone(browser, errors, phoneBrowser = browser) {
   const central = await openCentral(browser, errors);
-  const phone = await joinAsActor(browser, central, errors, 'phone');
+  const phone = await joinAsActor(phoneBrowser, central, errors, 'phone');
   await toReady(phone, 'Móvil de Ana');
   await central.page.keyboard.press('Escape');
   const c = central.page;
@@ -824,6 +824,82 @@ async function rePair() {
   }
 }
 
+/**
+ * Coming back after leaving the page (design of 2026-12-22): the playing phone
+ * reloads. With a Chrome central it comes back on the standby connection
+ * without a QR, as the same device, into the same attempt, with what was done
+ * on it (a scroll). With a Firefox central, whose standby does not hold, the
+ * central opens Reemparejar and the phone reads its code.
+ */
+async function rejoin(variant) {
+  const errors = [];
+  const browser = variant === 'fallback' ? await launch.firefox() : await launch.chrome();
+  const other = variant === 'firefox' ? await launch.firefox() : null;
+  try {
+    const { c, phone } = await sceneForPhone(browser, errors, other ?? browser);
+    await phonePlaying(c, phone);
+    const run = await phone.evaluate(() => globalThis.simHost.state.run);
+    if (variant !== 'fallback') {
+      // The standby is ready: its answer is in.
+      await c.waitForFunction(() => globalThis.simEditor.net.reserves.ready.value.size === 1, null, { timeout: 15000 });
+      step('central: standby connection ready for the phone');
+    } else {
+      // A Firefox central keeps no standby and tells the phone.
+      await phone.waitForTimeout(2000);
+    }
+    await phone.evaluate(() => globalThis.simHost.input({ type: 'scroll', elementId: 'e-conv', offset: 4321 }));
+    // The replica carries it to the central (every 100 ms).
+    await phone.waitForTimeout(600);
+    await phone.goto(`${BASE}?join&as=actor&mute`);
+    if (variant === 'fallback') {
+      await phone.locator('[data-rejoin-repair]').waitFor({ timeout: 10000 });
+      const dialog = c.getByRole('dialog', { name: 'Reemparejar Móvil de Ana' });
+      await dialog.waitFor({ timeout: 10000 });
+      step('phone: Volver a la escena asks for the code; central: Reemparejar opened on its own');
+      const offer = await offerOf(dialog);
+      await phone.getByLabel('Código de la oferta').fill(offer);
+      await phone.getByLabel('Código de la oferta').press('Tab');
+      const answer = await phone.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
+      await dialog.getByLabel('Código del dispositivo').fill(answer);
+      await dialog.getByRole('button', { name: 'Conectar' }).click();
+    } else {
+      // On the standby, never through the code: Volver a la escena, or already linked (Firefox links at once).
+      await phone.locator('[data-rejoining], [data-connected]').first().waitFor({ timeout: 5000 });
+      assert.equal(await phone.locator('[data-rejoin-repair]').count(), 0);
+      step('phone: reopened on Volver a la escena');
+    }
+    // The same device again, straight to Listo: one large Volver, the tap that asks for full screen and sound.
+    const volver = phone.locator('.sim-prep-enter[data-returning]');
+    await volver.waitFor({ timeout: 20000 });
+    assert.equal(await phone.locator('.sim-checks').count(), 0);
+    await volver.click({ timeout: 20000 });
+    await phone.waitForFunction(() => globalThis.simHost?.state.clock.running, null, { timeout: 20000 });
+    const back = await phone.evaluate(() => ({ run: globalThis.simHost.state.run, scrolled: JSON.stringify(globalThis.simHost.state).includes('"e-conv":4321') }));
+    assert.deepEqual(back, { run, scrolled: true });
+    const [d, e] = await Promise.all([deviceSceneUs(phone), c.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
+    step('back in the same attempt with its own state, scene time (ms)', Math.round((d - e) / 1000));
+    assert.ok(Math.abs(d - e) < 150_000);
+    if (variant !== 'fallback') {
+      // Used once, renewed: a new standby for the next time.
+      await c.waitForFunction(() => globalThis.simEditor.net.reserves.ready.value.size === 1, null, { timeout: 15000 });
+      assert.equal(await c.getByRole('dialog', { name: 'Reemparejar Móvil de Ana' }).count(), 0);
+      step('central: a new standby, no Reemparejar dialog');
+    }
+    // "Salir" is leaving on purpose: reopening goes to Inicio.
+    await phone.evaluate(() => globalThis.simActor.report('ready'));
+    await phone.waitForTimeout(300);
+    await phone.goto(`${BASE}?join&as=actor&mute`);
+    await phone.locator('.sim-join-body').first().waitFor({ timeout: 10000 });
+    assert.equal(await phone.locator('[data-rejoining], [data-rejoin-repair]').count(), 0);
+    step('out of the simulation: nothing to come back to');
+    assert.deepEqual(errors, []);
+    console.log(`  rejoin-${variant}: no errors`);
+  } finally {
+    await browser.close();
+    await other?.close();
+  }
+}
+
 /** A pairing code's SDP with every candidate moved to TEST-NET (192.0.2.x), where nothing answers: a network that keeps the devices apart. */
 function isolate(code, last) {
   const sdp = inflateRawSync(Buffer.from(code.slice(2), 'base64url')).toString('utf8');
@@ -1135,7 +1211,7 @@ async function resize(name) {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -1152,6 +1228,7 @@ for (const run of runs.length ? runs : all) {
     else if (run === 'nocamera') await noCamera();
     else if (run.startsWith('resize')) await resize(run.split('-')[1]);
     else if (run.startsWith('notice')) await notices(run.split('-')[1]);
+    else if (run.startsWith('rejoin')) await rejoin(run.split('-')[1]);
     else await pair(...run.split('-'));
   } catch (e) {
     failed = true;

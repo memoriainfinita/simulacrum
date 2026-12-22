@@ -18,7 +18,6 @@ export function ActorApp({
   onExit,
   onRePair = null,
   update,
-  closeWatcher = false,
 }: {
   host: ActorHost;
   pack: SystemPack | null;
@@ -28,15 +27,14 @@ export function ActorApp({
   onRePair?: (() => void) | null;
   /** A new version waiting to be accepted. */
   update: ReadonlySignal<ApplyUpdate | null>;
-  closeWatcher?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState<InputController | null>(null);
   useEffect(() => {
-    const c = new InputController(host, root.current!, { closeWatcher });
+    const c = new InputController(host, root.current!);
     setInput(c);
     return () => c.dispose();
-  }, [host, closeWatcher]);
+  }, [host]);
   const apply = update.value;
   return (
     <div ref={root} style={{ position: 'fixed', inset: 0 }}>

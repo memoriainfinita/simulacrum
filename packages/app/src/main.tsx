@@ -8,8 +8,9 @@
 // ?actor&scene=<id>&device=<id>&take=<id>&operator (waits for the operator
 // instead of starting the clock by itself) &resume (from the saved snapshot)
 // &mute (no sound at all: tests, rehearsing on a shared machine)
-// &closewatcher (trial: Back through Chrome's CloseWatcher).
 import { render } from 'preact';
+import { listenForInstall } from './system/install.ts';
+import type { BecomeCentral } from './net/handoff.ts';
 import { loadProject, type Project } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { ActorHost } from './actor/host.ts';
@@ -28,6 +29,8 @@ import { applySettings, settings } from './settings.ts';
 const root = document.getElementById('app')!;
 // A new version waits here until it is accepted (by the actor, with the scene clock stopped).
 void startServiceWorker((apply) => (update.value = apply)).catch(() => {});
+// Chrome's install prompt comes early: kept for Preparar's "Instalar".
+listenForInstall();
 
 async function main() {
   const loaded = loadProject(example);
@@ -41,20 +44,25 @@ async function main() {
   if (!q.has('actor')) {
     // Before anything of the actor's: no full screen, wake lock or Back trap in the editor or Inicio.
     applySettings(settings.peek());
-    if (q.has('join')) {
+    // An operator that takes control becomes the central in this page, links and all (board AV).
+    const editor = () => import('./editor/start.tsx');
+    const becomeCentral: BecomeCentral = {
+      prepare: editor,
+      async become(take) {
+        const { startEditor } = await editor();
+        const handoff = take();
+        if (!handoff) return;
+        render(null, root);
+        await startEditor(root, { example: project, projectId: handoff.projectId, sceneId: null, exampleBase, packFor: packOf, handoff });
+      },
+    };
+    // Reopened after leaving a simulation by accident (the installed app opens without a query; a reloaded join
+    // page keeps ?join without its code): back to it. Not in an output window, which comes back on its own.
+    const reopened = q.size === 0 || (q.has('join') && !q.has('local') && location.hash.length <= 1);
+    const back = reopened ? await import('./net/rejoin.ts').then((m) => m.pendingReturn()) : null;
+    if (q.has('join') || back) {
       const { startJoin } = await import('./join/start.tsx');
-      // An operator that takes control becomes the central in this page, links and all (board AV).
-      const editor = () => import('./editor/start.tsx');
-      await startJoin(root, {
-        prepare: editor,
-        async become(take) {
-          const { startEditor } = await editor();
-          const handoff = take();
-          if (!handoff) return;
-          render(null, root);
-          await startEditor(root, { example: project, projectId: handoff.projectId, sceneId: null, exampleBase, packFor: packOf, handoff });
-        },
-      });
+      await startJoin(root, becomeCentral, back);
     } else if (q.has('play')) {
       const { startPlay } = await import('./join/play.tsx');
       await startPlay(root);
@@ -95,7 +103,7 @@ async function main() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     render(<Exited />, root);
   };
-  render(<ActorApp host={host} pack={packOf(project, device.profile.systemId, device.type)} files={files} onExit={() => void exit()} update={update} closeWatcher={q.has('closewatcher')} />, root);
+  render(<ActorApp host={host} pack={packOf(project, device.profile.systemId, device.type)} files={files} onExit={() => void exit()} update={update} />, root);
 }
 
 /** After leaving: the take is over, so a waiting version can be taken in on the way back. */

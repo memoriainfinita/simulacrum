@@ -3,7 +3,7 @@
 // the start of the take and ignores input (touches, clicks, keys). For a
 // device alone; seekScene in analysis/scene.ts also carries the messages and
 // variables that the other devices' time signals send.
-import { pauseClock } from '../clock/sceneClock.ts';
+import { pauseClock, sceneTimeAt } from '../clock/sceneClock.ts';
 import type { EngineContext } from './context.ts';
 import { createDeviceState, step } from './step.ts';
 import type { DeviceState, Effect } from './types.ts';
@@ -62,4 +62,17 @@ export function seek(ctx: EngineContext, takeId: string | null, targetSceneUs: n
   const result = step(ctx, running, { type: 'advance', centralUs: target });
   const state = { ...result.state, clock: pauseClock(result.state.clock, target) };
   return { state, effects: presentation(state, target) };
+}
+
+/**
+ * A device's own state as the central last had it (its replica), carried on
+ * to `centralUs` when the device comes back after leaving the page (design of
+ * 2026-12-22): what is due meanwhile happens without its effects, and what was
+ * done on the device (touches, typed text, scroll) stays. Paused at the scene
+ * time of that instant, with the effects that put the output there, like seek.
+ */
+export function resumeFrom(ctx: EngineContext, state: DeviceState, centralUs: number): { state: DeviceState; effects: Effect[] } {
+  const advanced = state.clock.running ? step(ctx, state, { type: 'advance', centralUs }).state : state;
+  const paused = { ...advanced, clock: pauseClock(advanced.clock, Math.max(centralUs, advanced.centralUs)) };
+  return { state: paused, effects: presentation(paused, sceneTimeAt(paused.clock, centralUs)) };
 }

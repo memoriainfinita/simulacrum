@@ -168,6 +168,17 @@ export const WireSchema = v.variant('type', [
    * and with the other operators without a QR.
    */
   v.strictObject({ type: v.literal('signal'), from: IdSchema, to: IdSchema, code: v.pipe(v.string(), v.maxLength(20_000)) }),
+  // coming back after leaving the page (design of 2026-12-22)
+  /**
+   * From the central to an actor: the offer of a standby connection kept for
+   * it, so it can come back without a QR if its page closes or reloads.
+   * null: no standby (this central cannot keep one).
+   */
+  v.strictObject({ type: v.literal('rejoinOffer'), reserveId: IdSchema, code: v.nullable(v.pipe(v.string(), v.maxLength(20_000))) }),
+  /** From the actor: the answer it will give again after reloading; null when its browser cannot fix its ICE credentials. */
+  v.strictObject({ type: v.literal('rejoinAnswer'), reserveId: IdSchema, code: v.nullable(v.pipe(v.string(), v.maxLength(20_000))) }),
+  /** From the central, before `take`, to a device back in the attempt it left: its own state as the replica last had it. */
+  v.strictObject({ type: v.literal('resumeState'), deviceId: IdSchema, takeId: v.nullable(IdSchema), run: int, state: v.record(v.string(), v.unknown()) }),
   // succession
   /** Operators in the order they paired: the first one alive succeeds the central. */
   v.strictObject({ type: v.literal('operators'), order: v.array(IdSchema) }),

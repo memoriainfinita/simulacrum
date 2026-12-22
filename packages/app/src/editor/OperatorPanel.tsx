@@ -14,7 +14,7 @@ import { t } from '../i18n.ts';
 import { latencyMs } from '../net/liveStage.ts';
 import type { EditorContext } from './panels.tsx';
 import { centralNet } from '../net/central.ts';
-import { rePairing } from './PairDialog.tsx';
+import { rePairing, type RePairTarget } from './PairDialog.tsx';
 
 const VALUES_EVERY_MS = 500;
 
@@ -138,14 +138,49 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
       );
     }),
     rePair: (id) => {
-      const s = scene.value;
-      const p = s?.participants.find((x) => x.deviceId === id);
-      if (!p) return;
-      const last = live.devices.peek()[id]?.status;
-      const screen = last?.state === 'simulation' && last.screenId ? (p.screens.find((x) => x.id === last.screenId)?.name ?? null) : null;
-      rePairing.value = { deviceId: id, name: store.project.peek().devices.find((d) => d.id === id)?.name ?? id, screen };
+      const target = rePairTarget(ctx, id);
+      if (target) rePairing.value = target;
     },
   };
+}
+
+/** "Reemparejar" for a device of the active scene: its name and where it stood when it went. */
+function rePairTarget(ctx: EditorContext, id: string): RePairTarget | null {
+  const { store, deliveries, live } = ctx;
+  const p = store.project.peek().scenes.find((s) => s.id === deliveries.activeSceneId.peek())?.participants.find((x) => x.deviceId === id);
+  if (!p) return null;
+  const last = live.devices.peek()[id]?.status;
+  const screen = last?.state === 'simulation' && last.screenId ? (p.screens.find((x) => x.id === last.screenId)?.name ?? null) : null;
+  return { deviceId: id, name: store.project.peek().devices.find((d) => d.id === id)?.name ?? id, screen };
+}
+
+/** After this long without coming back on its standby connection, the central opens Reemparejar for it. */
+const STANDBY_GRACE_MS = 15_000;
+
+/**
+ * A device that played and lost its link (design of 2026-12-22): the central
+ * opens "Reemparejar" for it, unless another dialog is open (the panel's notice
+ * stays). If its standby can take it back without a QR, only once it has had
+ * time to.
+ */
+export function useRePairWhenGone(ctx: EditorContext): void {
+  const gone = ctx.live.gone.value;
+  useEffect(() => {
+    if (!gone) return;
+    const id = gone.deviceId;
+    const open = () => {
+      if (rePairing.peek() || ctx.deliveries.sessionOf(id) || document.querySelector('dialog[open]')) return;
+      const target = rePairTarget(ctx, id);
+      if (target) rePairing.value = target;
+    };
+    const instance = centralNet().assignments.peek()[id];
+    if (instance && centralNet().reserves.canTakeBack(instance)) {
+      const timer = setTimeout(open, STANDBY_GRACE_MS);
+      return () => clearTimeout(timer);
+    }
+    open();
+    return undefined;
+  }, [gone]);
 }
 
 export function OperatorPanel({ ctx }: { ctx: EditorContext }) {

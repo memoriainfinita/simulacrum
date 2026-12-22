@@ -4,14 +4,15 @@
 // camera, or pasted; then "Como actor" or "Como operador"; the answer is shown
 // as a QR and a code for the central; once the central takes it, the link is
 // open and this page stays with it (a reload would lose it).
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n.ts';
 import { browserClock } from '../ports/clock.ts';
 import { copyText } from '../system/clipboard.ts';
 import { decodeDescription, type Description } from '../net/pairingCode.ts';
 import { PeerSession, type Role } from '../net/peer.ts';
 import { QrCode, QrScanner } from '../net/qr.tsx';
-import { answerOffer, LinkFailed, type LinkError, type PendingAnswer } from '../net/rtc.ts';
+import { answerOffer, comeBack, LinkFailed, type LinkError, type PendingAnswer } from '../net/rtc.ts';
+import { forgetReturn, type ReturnRecord } from '../net/rejoin.ts';
 import { sendLocalAnswer } from '../net/localPair.ts';
 import { usePhone } from '../system/usePhone.ts';
 import { JoinedActor } from '../net/joinedActor.ts';
@@ -23,7 +24,11 @@ import type { BecomeCentral } from '../net/handoff.ts';
 
 type JoinRole = Exclude<Role, 'central'>;
 
+/** Without a link after this long, the device may come back with Reemparejar (the standby keeps trying meanwhile). */
+const REJOIN_SLOW_MS = 10_000;
+
 type Step =
+  | { step: 'rejoining'; slow: boolean }
   | { step: 'enter'; role: JoinRole | null }
   | { step: 'role'; offer: Description }
   | { step: 'answering'; offer: Description; role: JoinRole }
@@ -97,9 +102,24 @@ export function OfferField({ onOffer, autofocus }: { onOffer: (offer: Descriptio
   );
 }
 
-export function JoinPage({ initialCode, initialRole, muted = false, local = false, becomeCentral }: { initialCode: string | null; initialRole: JoinRole | null; muted?: boolean; local?: boolean; becomeCentral?: BecomeCentral }) {
+export function JoinPage({
+  initialCode,
+  initialRole,
+  muted = false,
+  local = false,
+  becomeCentral,
+  rejoin = null,
+}: {
+  initialCode: string | null;
+  initialRole: JoinRole | null;
+  muted?: boolean;
+  local?: boolean;
+  becomeCentral?: BecomeCentral;
+  /** Reopened after leaving a simulation by accident: back to it (net/rejoin.ts). */
+  rejoin?: ReturnRecord | null;
+}) {
   const phone = usePhone();
-  const [step, setStep] = useState<Step>({ step: 'enter', role: initialRole });
+  const [step, setStep] = useState<Step>(rejoin?.key ? { step: 'rejoining', slow: false } : { step: 'enter', role: rejoin ? 'actor' : initialRole });
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,13 +133,7 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
       // An output window opened by the central (board AI): the answer goes straight back to it.
       if (local && initialCode) sendLocalAnswer(initialCode, pending.code);
       const link = await pending.link;
-      const session = new PeerSession(link, role, browserClock);
-      // Before anything can arrive: the central sends the roster as soon as it hears the hello.
-      const actor = role === 'actor' ? new JoinedActor(session) : null;
-      const operator = role === 'operator' ? new JoinedOperator(session) : null;
-      if (import.meta.env.DEV) Object.assign(globalThis, operator ? { simOperator: operator } : { simActor: actor });
-      // Neither leaves without the central (board AV): the actor keeps its flow, the operator may take control.
-      setStep({ step: 'connected', session, actor, operator });
+      connected(new PeerSession(link, role, browserClock), role);
     } catch (e) {
       const reason = e instanceof LinkFailed ? e.reason : 'unreachable';
       if (reason === 'cancelled') setStep({ step: 'enter', role });
@@ -127,6 +141,42 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
       else if (isAnswerProblem(reason)) setStep({ step: 'problem', reason, offer, role, firefox });
       else setStep({ step: 'failed', reason });
     }
+  };
+
+  const connected = (session: PeerSession, role: JoinRole) => {
+    // Before anything can arrive: the central sends the roster as soon as it hears the hello.
+    const actor = role === 'actor' ? new JoinedActor(session) : null;
+    const operator = role === 'operator' ? new JoinedOperator(session) : null;
+    if (import.meta.env.DEV) Object.assign(globalThis, operator ? { simOperator: operator } : { simActor: actor });
+    // Neither leaves without the central (board AV): the actor keeps its flow, the operator may take control.
+    setStep({ step: 'connected', session, actor, operator });
+  };
+
+  // Coming back on the central's standby connection, without a QR; Reemparejar if it does not answer.
+  const back = useRef<PendingAnswer | null>(null);
+  useEffect(() => {
+    if (!rejoin?.key) return;
+    let live = true;
+    const slow = setTimeout(() => live && setStep((s) => (s.step === 'rejoining' ? { step: 'rejoining', slow: true } : s)), REJOIN_SLOW_MS);
+    void comeBack(rejoin.key).then(
+      (pending) => {
+        back.current = pending;
+        return pending.link.then((link) => {
+          if (!live) return link.close();
+          clearTimeout(slow);
+          connected(new PeerSession(link, 'actor', browserClock), 'actor');
+        });
+      },
+      () => live && setStep({ step: 'enter', role: 'actor' }),
+    ).catch(() => {});
+    return () => {
+      live = false;
+      clearTimeout(slow);
+    };
+  }, []);
+  const rePairInstead = () => {
+    back.current?.cancel();
+    setStep({ step: 'enter', role: 'actor' });
   };
 
   const gotOffer = (offer: Description, role: JoinRole | null) => (role ? void answer(offer, role) : setStep({ step: 'role', offer }));
@@ -141,14 +191,37 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
   return (
     <main class="sim-join" data-phone={phone ? '' : undefined}>
       <header class="sim-join-head">
-        <a class="sim-button" href="./">
+        {/* Going to Inicio is leaving on purpose: nothing to come back to on reopening. */}
+        <a class="sim-button" href="./" onClick={(e) => {
+          if (!rejoin) return;
+          e.preventDefault();
+          void forgetReturn().then(() => location.assign('./'));
+        }}>
           {t.proj.home}
         </a>
-        <h1>{step.step === 'answer' ? t.net.newDevice : t.net.joinTitle}</h1>
+        <h1>{rejoin && step.step !== 'connected' ? t.rejoin.title : step.step === 'answer' ? t.net.newDevice : t.net.joinTitle}</h1>
       </header>
       {error && (
         <p role="alert" class="sim-notice">
           {error}
+        </p>
+      )}
+      {step.step === 'rejoining' && rejoin && (
+        <section class="sim-join-body" data-rejoining>
+          <p role="status">{t.rejoin.coming(rejoin.deviceName)}</p>
+          {step.slow && (
+            <div class="sim-notice" data-rejoin-slow>
+              <p>{t.rejoin.slow}</p>
+              <button type="button" class="sim-button sim-primary" onClick={rePairInstead}>
+                {t.rejoin.rePair}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {step.step === 'enter' && rejoin && (
+        <p class="sim-notice" data-rejoin-repair>
+          {t.rejoin.readCode(rejoin.deviceName)}
         </p>
       )}
       {step.step === 'enter' && (
@@ -193,7 +266,7 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
           </div>
         </section>
       )}
-      {step.step === 'connected' && <Connected session={step.session} actor={step.actor} operator={step.operator} muted={muted} becomeCentral={becomeCentral} />}
+      {step.step === 'connected' && <Connected session={step.session} actor={step.actor} operator={step.operator} muted={muted} becomeCentral={becomeCentral} rejoinDevice={rejoin?.deviceId ?? null} />}
       {step.step === 'problem' && (
         <section class="sim-join-body">
           <AnswerProblemNotice
@@ -218,7 +291,21 @@ export function JoinPage({ initialCode, initialRole, muted = false, local = fals
   );
 }
 
-function Connected({ session: first, actor, operator, muted, becomeCentral }: { session: PeerSession; actor: JoinedActor | null; operator: JoinedOperator | null; muted: boolean; becomeCentral?: BecomeCentral | undefined }) {
+function Connected({
+  session: first,
+  actor,
+  operator,
+  muted,
+  becomeCentral,
+  rejoinDevice,
+}: {
+  session: PeerSession;
+  actor: JoinedActor | null;
+  operator: JoinedOperator | null;
+  muted: boolean;
+  becomeCentral?: BecomeCentral | undefined;
+  rejoinDevice: string | null;
+}) {
   // Without the central the actor goes on where it is; Preparar keeps its place in the tree, so nothing restarts.
   const session = actor ? actor.central.current.value : operator ? operator.central.current.value : first;
   const remote = session?.remote.value;
@@ -247,7 +334,7 @@ function Connected({ session: first, actor, operator, muted, becomeCentral }: { 
           {t.net.localMustUpdate(name)}
         </p>
       )}
-      {actor && compat?.status !== 'localMustUpdate' && <ActorPrepare actor={actor} muted={muted} />}
+      {actor && compat?.status !== 'localMustUpdate' && <ActorPrepare actor={actor} muted={muted} rejoin={rejoinDevice} />}
       {operator && compat?.status !== 'localMustUpdate' && <OperatorView op={operator} becomeCentral={becomeCentral} />}
     </section>
   );

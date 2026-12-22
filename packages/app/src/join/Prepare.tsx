@@ -4,6 +4,7 @@
 // monitor), what is set by hand before shooting (AS), and ready (N). The
 // central sends the scene later in the block; until then "Entrar en
 // simulación" waits for it.
+import { installedHere, installPrompt, promptInstall } from '../system/install.ts';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Calibration } from '@simulacrum/core';
 import { CalibrationView } from './Calibration.tsx';
@@ -22,8 +23,10 @@ import { checkForUpdate } from '../sw/register.ts';
 type Step = 'choose' | 'checks' | 'before' | 'ready' | 'simulation';
 const STEPS: Step[] = ['choose', 'checks', 'before', 'ready'];
 
-export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: boolean }) {
+export function ActorPrepare({ actor, muted, rejoin = null }: { actor: PreparingActor; muted: boolean; rejoin?: string | null }) {
   const [step, setStep] = useState<Step>('choose');
+  // Back after leaving the page by accident (net/rejoin.ts): the same device again, and straight into the simulation once it can.
+  const [returning, setReturning] = useState(rejoin !== null);
   const device = actor.device.value;
   const deviceId = actor.deviceId.value;
   // The central gives the device asked for: on to the checks. Taken away (replaced): back to choosing.
@@ -31,13 +34,27 @@ export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: b
   useEffect(() => {
     if (deviceId !== null && deviceId === waitingFor) {
       setWaitingFor(null);
-      setStep('checks');
+      setStep(returning ? 'ready' : 'checks');
     }
     if (deviceId === null && step !== 'choose') setStep('choose');
   }, [deviceId, waitingFor]);
   useEffect(() => {
-    if (actor.refused.value !== null) setWaitingFor(null);
+    if (actor.refused.value !== null) {
+      setWaitingFor(null);
+      setReturning(false);
+    }
   }, [actor.refused.value]);
+  const roster = actor.roster.value;
+  useEffect(() => {
+    if (!returning || !rejoin || !roster || waitingFor !== null || step !== 'choose') return;
+    if (!roster.devices.some((d) => d.id === rejoin)) return setReturning(false);
+    if (actor.deviceId.peek() === rejoin) setStep('ready');
+    else {
+      setWaitingFor(rejoin);
+      actor.ask(rejoin);
+    }
+  }, [roster, returning]);
+
   // The operator's panel sees where it is; the simulation reports for itself.
   useEffect(() => {
     if (deviceId !== null) actor.report?.(step === 'simulation' ? null : step === 'ready' ? 'ready' : 'preparing');
@@ -107,7 +124,24 @@ export function ActorPrepare({ actor, muted }: { actor: PreparingActor; muted: b
     body = <Checks device={device} services={services} muted={muted} sub={sub} calibrated={calibrated} onCalibrate={() => setCalibrating(true)} onBack={() => setStep('choose')} onNext={() => setStep('before')} />;
   else if (step === 'before') body = <Before actor={actor} device={device} sub={sub} onBack={() => setStep('checks')} onNext={() => setStep('ready')} />;
   else if (step === 'simulation') body = <Simulation actor={actor} muted={muted} onLeave={() => setStep('ready')} />;
-  else body = <Ready actor={actor} device={device} onBack={() => setStep('before')} onEnter={() => setStep('simulation')} />;
+  else
+    body = (
+      <Ready
+        actor={actor}
+        device={device}
+        returning={returning}
+        onBack={() => {
+          setReturning(false);
+          setStep('before');
+        }}
+        onEnter={() => {
+          // Back after a reload: full screen, the screen kept on, the orientation and the sound are asked inside this tap.
+          if (returning) void services.enter();
+          setReturning(false);
+          setStep('simulation');
+        }}
+      />
+    );
   return (
     <>
       {body}
@@ -312,8 +346,11 @@ function Checks({
     const ok = (yes: boolean, action?: Row['action'], hint?: string): Row => ({ spec, state: yes ? 'ok' : 'todo', action: yes ? undefined : action, hint });
     const unavailable = (hint?: string): Row => ({ spec, state: 'na', pill: t.net.checkPills.unavailable, hint });
     switch (spec.id) {
-      case 'installed':
-        return st.installed ? { spec, state: 'ok' } : { spec, state: spec.weight === 'optional' ? 'na' : 'todo', pill: spec.weight === 'optional' ? t.net.checkPills.optional : undefined, hint: t.net.checkHints.installed };
+      case 'installed': {
+        if (st.installed) return { spec, state: 'ok' };
+        const action = installPrompt.value ? { label: t.net.checkActions.install, run: () => void promptInstall() } : undefined;
+        return { spec, state: spec.weight === 'optional' ? 'na' : 'todo', pill: spec.weight === 'optional' ? t.net.checkPills.optional : undefined, action, hint: installNote() };
+      }
       case 'fullscreen':
         return document.fullscreenEnabled || st.fullscreen ? ok(st.fullscreen, { label: t.net.checkActions.allow, run: enter }) : unavailable();
       case 'wakeLock':
@@ -353,6 +390,8 @@ function Checks({
     }
   };
   const rows = checksFor(device.type).map(row);
+  // On a phone or a tablet the install note is read on screen, not as a tooltip a finger never shows.
+  const installRow = rows.find((r) => r.spec.id === 'installed' && r.spec.weight !== 'optional' && r.state !== 'ok');
   return (
     <section class="sim-prep" aria-labelledby="sim-prep-title">
       <Head title={t.net.checksTitle} sub={sub} />
@@ -377,9 +416,20 @@ function Checks({
           </li>
         ))}
       </ul>
+      {installRow && (
+        <p class="sim-notice" data-install-note>
+          {installRow.hint}
+        </p>
+      )}
       <Nav onBack={onBack} onNext={onNext} />
     </section>
   );
+}
+
+/** What to do to install, and why: the browser's own prompt, its menu, or, once installed, to open the app. */
+function installNote(): string {
+  if (installedHere.value) return t.net.checkHints.openInstalled;
+  return `${installPrompt.value ? t.net.checkHints.installReady : t.net.checkHints.installed} ${t.net.checkHints.installBack}`;
 }
 
 function CheckIcon({ state }: { state: RowState }) {
@@ -467,7 +517,7 @@ function Before({ actor, device, sub, onBack, onNext }: { actor: PreparingActor;
 }
 
 /** Ready (N): the device and its scene; the round trip is on the connection line above. */
-function Ready({ actor, device, onBack, onEnter }: { actor: PreparingActor; device: RosterDevice; onBack: () => void; onEnter: () => void }) {
+function Ready({ actor, device, returning = false, onBack, onEnter }: { actor: PreparingActor; device: RosterDevice; returning?: boolean; onBack: () => void; onEnter: () => void }) {
   const active = actor.active.value;
   const receiving = actor.receiving.value;
   const ready = actor.ready.value;
@@ -493,8 +543,8 @@ function Ready({ actor, device, onBack, onEnter }: { actor: PreparingActor; devi
         <button type="button" class="sim-button" onClick={onBack}>
           {t.net.back}
         </button>
-        <button type="button" class="sim-button sim-primary sim-prep-enter" disabled={!ready || receiving !== null} onClick={onEnter}>
-          {t.net.enterSimulation}
+        <button type="button" class="sim-button sim-primary sim-prep-enter" data-returning={returning || undefined} disabled={!ready || receiving !== null} onClick={onEnter}>
+          {returning ? t.rejoin.enter : t.net.enterSimulation}
         </button>
       </div>
     </section>

@@ -18,6 +18,7 @@ import { ProjectDialogs, ProjectMenu, ProjectMoreItems, ProjectNotices, useProje
 import type { EditorStore } from './store.ts';
 import { describeStep } from './words.ts';
 import { PairDialog, rePairing } from './PairDialog.tsx';
+import { useRePairWhenGone } from './OperatorPanel.tsx';
 import { ExportLayer } from '../export/ExportLayer.tsx';
 
 export const LAYOUTS_KEY = 'layouts';
@@ -40,6 +41,7 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
   const panelsButton = useRef<HTMLButtonElement>(null);
   useUndoKeys(ctx.store);
   useProjectKeys(ctx);
+  useRePairWhenGone(ctx);
   return (
     <div class="sim-editor">
       <header class="sim-topbar">

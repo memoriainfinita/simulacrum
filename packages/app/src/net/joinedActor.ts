@@ -14,6 +14,7 @@ import type { PeerLink } from './rtc.ts';
 import { browserClock } from '../ports/clock.ts';
 import { CentralLink } from './centralLink.ts';
 import { Mesh } from './mesh.ts';
+import { ReturnKeeper } from './rejoin.ts';
 
 export type RosterDevice = Roster['devices'][number];
 
@@ -89,11 +90,23 @@ export class JoinedActor {
   readonly order = signal<readonly string[]>([]);
   /** The last state Preparar reported; null in the simulation. */
   private reported: 'preparing' | 'ready' | null = null;
+  /** In the simulation now: what it needs to come back to it is kept (net/rejoin.ts). */
+  readonly inSimulation = signal(false);
+  private readonly keeper: ReturnKeeper;
 
   constructor(session: PeerSession) {
     this.central = new CentralLink(session);
     // Operators open their own link with this device through the central (board AV).
     this.mesh = new Mesh(this.central, this.self, 'actor', this.order);
+    this.keeper = new ReturnKeeper(this.central, {
+      instanceId: this.self,
+      projectId: computed(() => this.roster.value?.projectId ?? null),
+      device: computed(() => {
+        const d = this.device.value;
+        return d ? { id: d.id, name: d.name } : null;
+      }),
+      inSimulation: this.inSimulation,
+    });
     // Another central (a takeover): it learns what this device holds and where it is.
     let first: PeerSession | null = session;
     const offAgain = effect(() => {
@@ -145,6 +158,7 @@ export class JoinedActor {
       offFiles();
       offAgain();
       this.mesh.dispose();
+      this.keeper.dispose();
     };
   }
 
@@ -218,6 +232,7 @@ export class JoinedActor {
   report(state: 'preparing' | 'ready' | null): void {
     this.reported = state;
     const deviceId = this.deviceId.peek();
+    this.inSimulation.value = state === null && deviceId !== null;
     const checks = this.checks.peek();
     if (deviceId && state) this.central.send({ type: 'status', deviceId, state, screenId: null, battery: null, charging: null, ...(checks ? { checks } : {}) });
   }

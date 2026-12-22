@@ -719,6 +719,12 @@
 .sim-prep-enter {
   min-height: 56px;
 }
+/* Back after a reload: one large target, the whole way across. */
+.sim-prep-enter[data-returning] {
+  flex: 1 1 100%;
+  min-block-size: 4rem;
+  font-size: 1.25rem;
+}
 
 /* Calibration of the device (board AK): full screen over everything, the controls in a panel. */
 .sim-calibration {

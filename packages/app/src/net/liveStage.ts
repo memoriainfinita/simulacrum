@@ -46,6 +46,13 @@ export class LiveStage {
     return out;
   });
   private readonly states = new Map<string, { seq: number; state: DeviceState }>();
+  /**
+   * deviceId → its replica's last state when its link went while it played: given back when it comes back
+   * to the same attempt (`resumeState`), so what was done on it (touches, typed text) is not lost.
+   */
+  private readonly left = new Map<string, DeviceState>();
+  /** A device that played and lost its link (not one that left the simulation): the editor may open Reemparejar. */
+  readonly gone = signal<{ deviceId: string; n: number } | null>(null);
   private readonly seen = new WeakSet<PeerSession>();
   private readonly stops: (() => void)[] = [];
   /**
@@ -94,7 +101,14 @@ export class LiveStage {
       effect(() => {
         const live = this.live.value;
         for (const id of live) if (!this.wasLive.has(id)) this.rehearsal.silence(id);
-        for (const id of this.wasLive) if (!live.has(id)) this.rehearsal.resync(id);
+        for (const id of this.wasLive)
+          if (!live.has(id)) {
+            const last = this.states.get(id)?.state;
+            const lost = !this.deliveries.sessionOf(id);
+            if (lost && last) this.left.set(id, last);
+            if (lost) this.gone.value = { deviceId: id, n: (this.gone.peek()?.n ?? 0) + 1 };
+            this.rehearsal.resync(id);
+          }
         this.wasLive = new Set(live);
         for (const id of this.replicas.peek().keys()) if (!live.has(id)) this.dropReplica(id);
       }),
@@ -220,7 +234,15 @@ export class LiveStage {
         this.patch(deviceId, { status: m });
         // Entering: where the scene stands, and its first full replica.
         if (m.state === 'simulation' && was !== 'simulation') {
-          if (this.linked.peek()) this.sendTake(session, this.rehearsal.point());
+          if (this.linked.peek()) {
+            const point = this.rehearsal.point();
+            const left = this.left.get(deviceId);
+            this.left.delete(deviceId);
+            // Back in the attempt it left: its own state first, which the take that follows carries to now.
+            if (left && left.sceneId === point.sceneId && left.takeId === point.takeId && left.run === point.run)
+              session.send({ type: 'resumeState', deviceId, takeId: left.takeId, run: left.run, state: left as unknown as Record<string, unknown> });
+            this.sendTake(session, point);
+          }
           session.send({ type: 'replicaRequest', deviceId });
         }
         return;

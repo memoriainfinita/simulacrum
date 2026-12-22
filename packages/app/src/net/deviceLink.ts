@@ -5,7 +5,7 @@
 // state for the replica go to it. Until the central says where the scene
 // stands (`take`) the device waits and takes no clock command.
 import { effect, type ReadonlySignal } from '@preact/signals';
-import { rebaseState, replicaUpdate, sceneTimeAt, seek, shiftCentral, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
+import { rebaseState, replicaUpdate, resumeFrom, sceneTimeAt, seek, shiftCentral, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
 import type { ActorHost } from '../actor/host.ts';
 import { noStorage } from '../ports/storage.ts';
 import type { CentralLink } from './centralLink.ts';
@@ -40,6 +40,8 @@ export class DeviceLink {
   private readonly base: (() => void)[] = [];
   /** The central whose time the host's state is on, and its offset then. */
   private timeOf: { instanceId: string; offsetUs: number } | null = null;
+  /** The device's own state the central gave back, for the take that follows. */
+  private resume: Extract<Wire, { type: 'resumeState' }> | null = null;
 
   constructor(
     private readonly central: CentralLink,
@@ -171,6 +173,11 @@ export class DeviceLink {
   }
 
   private receive(m: Wire): void {
+    if (m.type === 'resumeState') {
+      // Kept for the take that follows it (net/liveStage.ts sends them together).
+      if (m.deviceId === this.deviceId) this.resume = m;
+      return;
+    }
     if (m.type === 'take') return this.take(m);
     if (m.type === 'replicaRequest') {
       if (m.deviceId !== this.deviceId) return;
@@ -197,7 +204,17 @@ export class DeviceLink {
     const now = host.centralNow();
     const sceneUs = m.clock.running ? sceneTimeAt(m.clock, now) : m.clock.baseUs;
     const at = Math.max(0, sceneUs);
-    const reached = seek(host.ctx, m.takeId, at).state;
+    // Back after leaving the page (net/rejoin.ts): its own state, as the central's replica had it, carried to now; else from the flow alone.
+    const own = this.resume;
+    this.resume = null;
+    const mine = own && own.takeId === m.takeId && own.run === m.run && (own.state as unknown as DeviceState).sceneId === m.sceneId;
+    let reached: DeviceState;
+    if (mine) {
+      // To the central instant where its own clock reads the take's scene time now (the take may have paused meanwhile).
+      const left = own.state as unknown as DeviceState;
+      const until = left.clock.running ? left.clock.anchorUs + (at - left.clock.baseUs) : left.centralUs;
+      reached = resumeFrom(host.ctx, left, until).state;
+    } else reached = seek(host.ctx, m.takeId, at).state;
     const state: DeviceState = { ...rebaseState(reached, now), run: m.run, mode: 'simulation' };
     // The log of the state left behind is not one of the central's attempts.
     this.joined = false;

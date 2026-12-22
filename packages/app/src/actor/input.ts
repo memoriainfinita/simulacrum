@@ -53,7 +53,6 @@ export class InputController {
   constructor(
     private readonly host: ActorHost,
     private readonly root: HTMLElement,
-    private readonly options: { closeWatcher?: boolean } = {},
   ) {
     this.touch = new TouchGestures((g) => this.gesture(g), timers);
     this.bind();
@@ -137,51 +136,54 @@ export class InputController {
     this.on(window, 'keydown', (e) => this.keyDown(e));
     this.on(window, 'keyup', (e) => this.keyUp(e));
     this.on(window, 'blur', () => this.held.clear());
-    // Back trap: the system's Back goes to the flow, not out of the page.
-    // The trap's entry is added on the first touch or key, not on load: browsers skip, on
-    // Back, an entry that added another before the user touched the page (Firefox for
-    // Android left the page on the first Back), so the page must have been touched first.
-    let armed = false;
+    this.trapBack();
+  }
+
+  /**
+   * Back goes to the flow, not out of the page (design of 2026-12-22). Two
+   * traps, both armed again only by a touch or a key: browsers let a page keep
+   * one Back per user activation, and skip a trap set up without one (a history
+   * entry pushed inside popstate, a CloseWatcher created in its own onclose).
+   * CloseWatcher, where it exists, gets the first Back; the history entry the
+   * next. With no touch in between, the Back after that leaves the page: the
+   * device then comes back to the scene on reopening (net/rejoin.ts).
+   */
+  private trapBack(): void {
+    type Watcher = { onclose: (() => void) | null; destroy(): void };
+    // Only where the system has a Back: on a PC, Esc also closes a watcher, and Esc is a key of the flow there.
+    const type = this.host.ctx.device.type;
+    const W = type === 'phone' || type === 'tablet' ? (globalThis as { CloseWatcher?: new () => Watcher }).CloseWatcher : undefined;
+    let watcher: Watcher | null = null;
+    let entry = false;
     const arm = () => {
-      if (armed) return;
-      armed = true;
-      history.pushState({ simulacrum: true }, '');
+      if (W && !watcher) {
+        try {
+          const w = new W();
+          w.onclose = () => {
+            if (watcher === w) watcher = null;
+            this.send({ type: 'back' });
+          };
+          watcher = w;
+        } catch {
+          watcher = null;
+        }
+      }
+      if (!entry) {
+        entry = true;
+        history.pushState({ simulacrum: true }, '');
+      }
     };
     this.on(window, 'pointerup', arm, { capture: true });
     this.on(window, 'keydown', arm, { capture: true });
     this.on(window, 'popstate', () => {
-      history.pushState({ simulacrum: true }, '');
+      entry = false;
       this.send({ type: 'back' });
     });
-    if (this.options.closeWatcher) this.watchClose();
-  }
-
-  /**
-   * Trial (?closewatcher): Chrome's CloseWatcher gets Back before the history
-   * does, maybe even the first Back in full screen, which Chrome otherwise
-   * spends leaving it. One watcher at a time, armed again after each Back.
-   */
-  private watchClose(): void {
-    const W = (globalThis as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy(): void } }).CloseWatcher;
-    if (!W) return;
-    let watcher: InstanceType<typeof W> | null = null;
-    const arm = () => {
-      try {
-        watcher = new W();
-        watcher.onclose = () => {
-          watcher = null;
-          this.send({ type: 'back' });
-          arm();
-        };
-      } catch {
-        watcher = null;
-      }
-    };
-    arm();
     this.off.push(() => {
       if (watcher) {
         watcher.onclose = null;
         watcher.destroy();
+        watcher = null;
       }
     });
   }

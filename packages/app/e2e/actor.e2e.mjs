@@ -40,6 +40,18 @@ async function composerLength(page, n) {
 async function run(name) {
   const browser = await BROWSERS[name]();
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  // The close watchers the page makes, so the test can ask one to close as Android's Back gesture does.
+  await page.addInitScript(() => {
+    const W = globalThis.CloseWatcher;
+    if (!W) return;
+    globalThis.simWatchers = [];
+    globalThis.CloseWatcher = class extends W {
+      constructor(...a) {
+        super(...a);
+        globalThis.simWatchers.push(this);
+      }
+    };
+  });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => isError(m) && errors.push(m.text()));
@@ -93,6 +105,18 @@ async function run(name) {
     await page.evaluate(() => history.back());
     await waitScreen(page, 's-call');
     step('returning to the chat keeps the typed text, the messages and the scroll');
+
+    // A phone's close request (Android's Back gesture) goes back in the flow too; Esc stays the flow's key.
+    if (await page.evaluate(() => 'CloseWatcher' in globalThis)) {
+      // The last tap on Aceptar was at the same spot: past the double-tap window (300 ms), or this is a double tap.
+      await page.waitForTimeout(400);
+      await page.getByRole('button', { name: 'Aceptar' }).click();
+      await waitScreen(page, 's-chat');
+      await page.evaluate(() => globalThis.simWatchers.at(-1).requestClose());
+      await waitScreen(page, 's-call');
+      assert.ok(page.url().startsWith(BASE));
+      step('a close request (CloseWatcher) goes to the previous screen, the page stays');
+    }
 
     // Hidden gesture: hold the top-right corner for 2 s.
     // Full screen may have changed the window (Firefox headless goes to 1366x768): find the device's corner.

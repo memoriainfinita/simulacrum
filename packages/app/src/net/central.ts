@@ -11,6 +11,7 @@ import { browserClock } from '../ports/clock.ts';
 import { decodeDescription, joinUrl } from './pairingCode.ts';
 import { PeerSession } from './peer.ts';
 import { createOffer, LinkFailed, type LinkError, type PendingOffer } from './rtc.ts';
+import { Reserves } from './rejoin.ts';
 
 export type OfferState = { status: 'making' } | { status: 'ready'; code: string; url: string } | { status: 'failed'; reason: LinkError };
 
@@ -47,6 +48,9 @@ export class CentralNet {
   readonly operatorOrder = signal<readonly string[]>([]);
   /** The central this one took over from, if it did. */
   readonly formerCentral = signal<string | null>(null);
+
+  /** A standby connection per actor, so one whose page closes comes back without a QR (net/rejoin.ts). */
+  readonly reserves = new Reserves((session) => this.adopt(session));
 
   constructor(private appUrl: string) {}
 
@@ -140,6 +144,7 @@ export class CentralNet {
   close(): void {
     this.pending.peek()?.cancel();
     this.pending.value = null;
+    this.reserves.close();
     for (const s of this.peers.value) s.close();
     this.peers.value = [];
   }
@@ -153,8 +158,13 @@ export class CentralNet {
 
   /** The operators in the order they paired, kept while they are gone; everyone linked learns it. */
   private follow(session: PeerSession): void {
+    let reserved = false;
     effect(() => {
       const r = session.remote.value;
+      if (r?.role === 'actor' && !reserved) {
+        reserved = true;
+        void this.reserves.offerTo(session, r.instanceId);
+      }
       if (r?.role === 'operator' && !this.operatorOrder.peek().includes(r.instanceId)) this.operatorOrder.value = [...this.operatorOrder.peek(), r.instanceId];
     });
     this.orderSender ??= effect(() => {

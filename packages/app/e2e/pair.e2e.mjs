@@ -6,7 +6,7 @@
 // Firefox). Wrong codes are refused with their reason. In Chrome, the QR is
 // also read through a fake camera that shows the central's offer. Needs the
 // dev server.
-//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback ...]
+//   node packages/app/e2e/pair.e2e.mjs [chrome-chrome|firefox-firefox|chrome-firefox|firefox-chrome|camera|assign|send|solo|operator|survive|remote|takeover[-clean|-cascade|-firefox]|repair|nocamera|resize-chrome|resize-firefox|notice-contacted|notice-gone|notice-isolated|notice-retry|rejoin-chrome|rejoin-firefox|rejoin-fallback|rejoin-takeover ...]
 import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -900,6 +900,47 @@ async function rejoin(variant) {
   }
 }
 
+/**
+ * After a takeover the new central keeps its own standby for the actor: the
+ * phone reloads and comes back to it without a QR.
+ */
+async function rejoinAfterTakeover() {
+  const errors = [];
+  const browser = await launch.chrome();
+  try {
+    const { c, phone } = await sceneForPhone(browser, errors);
+    const pairing = await reopenPairing(c);
+    const op = await joinAsOperator(browser, pairing, errors, 'operator');
+    await c.keyboard.press('Escape');
+    const [phoneId, opId] = await Promise.all([instanceOf(phone), instanceOf(op)]);
+    await linked(op, 'simOperator', phoneId);
+    await phonePlaying(c, phone);
+    await op.locator('.sim-op-row[data-device="dev-phone"]').filter({ hasText: 'En simulación' }).waitFor({ timeout: 10000 });
+    const run = await phone.evaluate(() => globalThis.simHost.state.run);
+    await c.close();
+    await op.locator('[data-takeover]').getByRole('button', { name: 'Tomar el control' }).click({ timeout: 25000 });
+    await op.waitForFunction(() => globalThis.simEditor?.dock.value, null, { timeout: 40000 });
+    await phone.waitForFunction((id) => globalThis.simActor.central.current.value?.remote.value?.instanceId === id, opId, { timeout: 25000 });
+    await op.waitForFunction(() => globalThis.simEditor.net.reserves.ready.value.size === 1, null, { timeout: 15000 });
+    step('the new central keeps a standby for the phone');
+    await phone.evaluate(() => globalThis.simHost.input({ type: 'scroll', elementId: 'e-conv', offset: 4321 }));
+    await phone.waitForTimeout(600);
+    await phone.goto(`${BASE}?join&as=actor&mute`);
+    await phone.locator('[data-rejoining], [data-connected]').first().waitFor({ timeout: 5000 });
+    await phone.locator('.sim-prep-enter[data-returning]').click({ timeout: 20000 });
+    await phone.waitForFunction(() => globalThis.simHost?.state.clock.running, null, { timeout: 20000 });
+    const back = await phone.evaluate(() => ({ run: globalThis.simHost.state.run, scrolled: JSON.stringify(globalThis.simHost.state).includes('"e-conv":4321') }));
+    assert.deepEqual(back, { run, scrolled: true });
+    const [d, e] = await Promise.all([deviceSceneUs(phone), op.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
+    step('back to the new central without a QR, same attempt, scene time (ms)', Math.round((d - e) / 1000));
+    assert.ok(Math.abs(d - e) < 150_000);
+    assert.deepEqual(errors, []);
+    console.log('  rejoin-takeover: no errors');
+  } finally {
+    await browser.close();
+  }
+}
+
 /** A pairing code's SDP with every candidate moved to TEST-NET (192.0.2.x), where nothing answers: a network that keeps the devices apart. */
 function isolate(code, last) {
   const sdp = inflateRawSync(Buffer.from(code.slice(2), 'base64url')).toString('utf8');
@@ -1211,7 +1252,7 @@ async function resize(name) {
 }
 
 const runs = process.argv.slice(2);
-const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback'];
+const all = ['chrome-chrome', 'firefox-firefox', 'chrome-firefox', 'firefox-chrome', 'camera', 'assign', 'send', 'solo', 'operator', 'survive', 'remote', 'takeover', 'takeover-clean', 'takeover-cascade', 'takeover-firefox', 'repair', 'nocamera', 'resize-chrome', 'resize-firefox', 'notice-contacted', 'notice-gone', 'notice-isolated', 'notice-retry', 'rejoin-chrome', 'rejoin-firefox', 'rejoin-fallback', 'rejoin-takeover'];
 let failed = false;
 for (const run of runs.length ? runs : all) {
   console.log(run);
@@ -1228,6 +1269,7 @@ for (const run of runs.length ? runs : all) {
     else if (run === 'nocamera') await noCamera();
     else if (run.startsWith('resize')) await resize(run.split('-')[1]);
     else if (run.startsWith('notice')) await notices(run.split('-')[1]);
+    else if (run === 'rejoin-takeover') await rejoinAfterTakeover();
     else if (run.startsWith('rejoin')) await rejoin(run.split('-')[1]);
     else await pair(...run.split('-'));
   } catch (e) {

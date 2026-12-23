@@ -241,7 +241,7 @@ PC interactivo (2026-11-25):
 
 - El cursor lo dibuja el runtime y el del sistema se oculta; aparece en el vídeo limpio
 - Bloqueo del puntero en su ventana (Pointer Lock), para que el ratón no pase a otras ventanas (sin probar)
-- Esc llega a la escena como tecla y solo sale manteniéndolo (Keyboard Lock de Chrome, sin probar); en Firefox no existe y se avisa en la preparación
+- Esc llega a la escena como tecla y solo sale manteniéndolo (Keyboard Lock de Chrome, probado el 2026-12-23 en Chrome 159 a pantalla completa real con teclas reales del sistema: Esc corto, Ctrl+L, Ctrl+T, Ctrl+N, Ctrl+W, Alt+Tab y Alt+F4 llegan a la escena; Esc mantenido sale); en Firefox no existe y se avisa en la preparación. La tecla Windows llega a la escena pero Windows abre Inicio igualmente: la preparación lo avisa en Windows
 - Un mismo PC puede llevar ventanas de monitor y un dispositivo de tipo PC
 
 Operador:
@@ -605,7 +605,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 
 ## Pendientes
 
-- [PENDIENTE: permiso de red local en versiones de Chrome posteriores a la 156 y con WebSocket; no se probó Allow en Android]
+- [PENDIENTE: permiso de red local con WebRTC y WebSocket en versiones de Chrome posteriores a la 156; no se probó Allow en Android. La parte de `fetch` en el PC, repetida en Chrome 159 el 2026-12-23, se comporta como en la 156]
 - [PENDIENTE: QR con cámara real en Firefox Android]
 - [PENDIENTE: latencia real de audio con sonido]
 - [PENDIENTE: salida accidental con gestos laterales en Chrome; recuperación del Wake Lock tras ocultar la página]
@@ -622,12 +622,12 @@ Revisión del 2026-11-08: los ocho huecos del modelo y las incoherencias quedaro
 - [PENDIENTE: probar el almacenamiento persistente en Android y comprobar la licencia de la fuente de emojis]
 - [PENDIENTE: probar el bloqueo de orientación y las zonas seguras en Chrome y Firefox de Android]
 - [PENDIENTE: probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas]
-- [PENDIENTE: probar el Wake Lock en central y operadores]
+- [PENDIENTE: probar el Wake Lock en central y operadores en un móvil o tableta; en el PC, el central lo pide mientras hay enlaces y el operador al seguir la escena (`pair.e2e wakelock`, 2026-12-22)]
 
 Revisión del 2026-11-25 (`captura-2026-11-25.md`). Sigue abierto:
 
-- [PENDIENTE: PC interactivo: probar Pointer Lock con cursor dibujado por el runtime y Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC; ver qué ofrece Firefox]
-- [PENDIENTE: escritura guionizada con un IME activo (japonés, chino) ignorando la composición]
+- [PENDIENTE: PC interactivo: Pointer Lock con cursor dibujado por el runtime, aplazado por mykl el 2026-12-23 hasta probar con pantalla extendida (con una pantalla el puntero no sale de la pantalla completa); Keyboard Lock probado (ver arriba); ver qué ofrece Firefox]
+- [PENDIENTE: escritura guionizada con un IME real activo (japonés, chino); desde el 2026-12-22 una pulsación que el navegador da como `Process` cuenta como la tecla física, probado por CDP]
 - [PENDIENTE: conectar pantallas con dos toques (manejador y destino) en el editor táctil, junto a la prueba de React Flow]
 - [PENDIENTE: comprobar que Firefox no tiene la API de batería]
 

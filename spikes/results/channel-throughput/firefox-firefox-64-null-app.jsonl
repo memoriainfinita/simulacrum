@@ -1,0 +1,3 @@
+{"browsers":"firefox-firefox","mb":64,"sink":"null","high":"app","versions":{"sender":"162.0","receiver":"162.0"}}
+{"step":"linked"}
+{"step":"sent","seconds":10.02,"MBps":6.4,"Mbps":51,"peakBufferedKB":1025,"receiverDone":true}

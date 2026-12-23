@@ -1,0 +1,3 @@
+{"browsers":"chrome-chrome","mb":512,"sink":"opfs","high":"app","versions":{"sender":"159.0.8154.113","receiver":"159.0.8154.113"}}
+{"step":"linked"}
+{"step":"sent","seconds":46.39,"MBps":11,"Mbps":88,"peakBufferedKB":1088,"receiverDone":true}

@@ -628,6 +628,23 @@ async function remote() {
     await op.locator('.sim-op-clock').getByRole('button', { name: 'Parar', exact: true }).click();
     await phone.waitForFunction(() => !globalThis.simHost.state.clock.running, null, { timeout: 3000 });
     step('Entrar, Iniciar, Colgar, intentos = 5 and Parar from the operator');
+
+    // The take's planned length beside the operator's clock, in amber once past it (boards E, R; 2026-12-23).
+    const withLength = (us) =>
+      op.evaluate((d) => {
+        const o = globalThis.simOperator;
+        const st = o.state.value;
+        const p = o.project.value;
+        o.project.value = { ...p, scenes: p.scenes.map((sc) => (sc.id !== st.sceneId ? sc : { ...sc, takes: sc.takes.map((tk) => (tk.id === st.takeId ? { ...tk, durationUs: d } : tk)) })) };
+      }, us);
+    const opTime = op.locator('.sim-op-time');
+    await withLength(3_600_000_000);
+    await opTime.filter({ hasText: '/ 60:00' }).waitFor({ timeout: 3000 });
+    assert.equal(await opTime.getAttribute('data-over'), null);
+    await withLength(1_000_000);
+    await op.locator('.sim-op-time[data-over]').waitFor({ timeout: 3000 });
+    assert.match(await opTime.getAttribute('title'), /duración prevista/);
+    step('the planned length beside the clock, the time past it marked');
     assert.deepEqual(errors, []);
     console.log('  remote: no errors');
   } finally {

@@ -29,6 +29,8 @@ export function OperatorView({ op, becomeCentral }: { op: JoinedOperator; become
   const [taking, setTaking] = useState(false);
   const [, setBeat] = useState(0);
   const running = state?.clock.running ?? false;
+  // The take's planned length beside the clock, and the time in amber once past it (boards E, R; 2026-11-26).
+  const take = state?.takeId ? project?.scenes.find((s) => s.id === state.sceneId)?.takes.find((x) => x.id === state.takeId) : undefined;
   // The time shown moves while the clock runs.
   useEffect(() => {
     if (!running) return;
@@ -117,9 +119,16 @@ export function OperatorView({ op, becomeCentral }: { op: JoinedOperator; become
         </div>
       )}
       <div class="sim-op-clock" role="group" aria-label={t.operatorPanel.sceneClock}>
-        <span class="sim-mono" data-scene-time>
-          {clockTime(op.sceneNow())}
-        </span>
+        {(() => {
+          const now = op.sceneNow();
+          const over = take?.durationUs !== undefined && now > take.durationUs;
+          return (
+            <span class={`sim-mono sim-op-time${over ? ' sim-op-over' : ''}`} title={over ? t.tl.overrun : undefined} data-over={over || undefined}>
+              <span data-scene-time>{clockTime(now)}</span>
+              {take?.durationUs !== undefined && <span class="sim-tl-dim"> / {clockTime(take.durationUs)}</span>}
+            </span>
+          );
+        })()}
         <button type="button" class="sim-button sim-primary" disabled={!linked || running || !state?.sceneId} onClick={() => op.clock('start')}>
           {t.operatorPanel.start}
         </button>

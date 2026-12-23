@@ -3026,6 +3026,9 @@ button.sim-place:hover {
   min-width: 5ch;
   font-size: calc(18px * var(--sim-text-scale, 1));
 }
+.sim-op-over [data-scene-time] {
+  color: var(--sim-amber);
+}
 .sim-op-copied b,
 .sim-op-lost b,
 .sim-pair-problem b,

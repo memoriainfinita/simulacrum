@@ -1,0 +1,111 @@
+{
+ "date": "2026-12-23T15:48:57.103Z",
+ "chrome": "159.0.8154.113",
+ "steps": [
+  {
+   "name": "a",
+   "sent": "ok",
+   "reached": [
+    "a"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "esc-tap",
+   "sent": "ok",
+   "reached": [
+    "Escape"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "ctrl+l",
+   "sent": "ok",
+   "reached": [
+    "Ctrl+Control",
+    "Ctrl+l"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "ctrl+t",
+   "sent": "ok",
+   "reached": [
+    "Ctrl+Control",
+    "Ctrl+t"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "ctrl+n",
+   "sent": "ok",
+   "reached": [
+    "Ctrl+Control",
+    "Ctrl+n"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "ctrl+w",
+   "sent": "ok",
+   "reached": [
+    "Ctrl+Control",
+    "Ctrl+w"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "alt+tab",
+   "sent": "ok",
+   "reached": [
+    "Alt+Alt",
+    "Alt+Tab"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "alt+f4",
+   "sent": "ok",
+   "reached": [
+    "Alt+Alt",
+    "Alt+F4"
+   ],
+   "fullscreen": true,
+   "stillFront": "ok",
+   "newPages": 0
+  },
+  {
+   "name": "esc-hold",
+   "sent": "ok",
+   "reached": [
+    "Escape"
+   ],
+   "fullscreen": false,
+   "stillFront": "ok",
+   "newPages": 0
+  }
+ ],
+ "locked": {
+  "fullscreen": true,
+  "wakeLock": true,
+  "orientation": false,
+  "keyboardLock": true,
+  "sound": true,
+  "installed": false,
+  "closeWatcher": true
+ }
+}

@@ -1,0 +1,147 @@
+{
+ "fecha": "2026-12-23T15:46:14.711Z",
+ "motor": "chrome",
+ "navegador": "159.0.8154.113",
+ "pasos": [
+  {
+   "nombre": "pestaña",
+   "t0": 60318474,
+   "t1": 60320283,
+   "activa": "True",
+   "foco": "div tab Mapa",
+   "habla": []
+  },
+  {
+   "nombre": "flecha",
+   "t0": 60321838,
+   "t1": 60323649,
+   "activa": "True",
+   "foco": "div tab Pantalla",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Pantalla', 'tab', 'selected', '2 of 3', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Pantalla', 'tab', 'selected', '2 of 3', CancellableSpeech (still valid)]\r"
+   ]
+  },
+  {
+   "nombre": "f6",
+   "t0": 60325161,
+   "t1": 60326981,
+   "activa": "True",
+   "foco": "div tab Inspector",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Inspector', 'region', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'tab control', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Inspector', 'tab', 'selected', '1 of 1', CancellableSpeech (still valid)]\r"
+   ]
+  },
+  {
+   "nombre": "menu",
+   "t0": 60330842,
+   "t1": 60332650,
+   "activa": "True",
+   "foco": "button menuitem Mover junto a Escenario",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Mover junto a Escenario', '1 of 4', CancellableSpeech (still valid)]\r"
+   ]
+  },
+  {
+   "nombre": "menu-abajo",
+   "t0": 60334847,
+   "t1": 60336693,
+   "activa": "True",
+   "foco": "button menuitem Mover junto a Línea de tiempo",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Mover junto a Línea de tiempo', '2 of 4', CancellableSpeech (still valid)]\r"
+   ]
+  },
+  {
+   "nombre": "menu-escape",
+   "t0": 60338192,
+   "t1": 60339996,
+   "activa": "True",
+   "foco": "div tab Inspector",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Inspector', 'region', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'tab control', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Inspector', 'tab', 'selected', '1 of 1', CancellableSpeech (still valid)]\r"
+   ]
+  },
+  {
+   "nombre": "ocultar",
+   "t0": 60340938,
+   "t1": 60342770,
+   "activa": "True",
+   "foco": "body  simulacrumEscena 1Móvil de AnaPortátil d",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Inspector oculto ']\r",
+    "Speaking [LangChangeCommand ('en'), '47 % ']\r",
+    "Speaking [LangChangeCommand ('en'), 'Llamada de Marta · simulacrum', 'document', CancellableSpeech (still valid), 'Español (not supported)', LangChangeCommand ('es'), '￼']\r"
+   ]
+  },
+  {
+   "nombre": "paneles",
+   "t0": 60343934,
+   "t1": 60345751,
+   "activa": "True",
+   "foco": "input  ",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'banner landmark', LangChangeCommand ('es'), 'Paneles', LangChangeCommand ('en'), 'button', 'expanded', 'opens dialog']\r",
+    "Speaking [LangChangeCommand ('en'), 'Browse mode']\r",
+    "Speaking [LangChangeCommand ('en'), 'Paneles', 'dialog', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Paneles', 'grouping', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Paneles', 'grouping', 'Escenario', 'check box', 'checked']\r",
+    "Speaking [LangChangeCommand ('en'), 'Paneles', CancellableSpeech (still valid)]\r",
+    "Speaking [CallbackCommand(name=say-all:lineReached), LangChangeCommand ('en'), 'check box', 'checked', 'Escenario', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'checked', 'Mapa', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'checked', 'Pantalla', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'not checked', 'Inspector', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'checked', 'Línea de tiempo', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'checked', 'Sistema', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'not checked', 'Operador', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'not checked', 'Tomas', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'not checked', 'Medios', CallbackCommand(name=say-all:lineReached)]\r",
+    "Speaking [LangChangeCommand ('en'), 'check box', 'not checked', 'Variables']\r"
+   ]
+  },
+  {
+   "nombre": "mostrar",
+   "t0": 60348475,
+   "t1": 60350306,
+   "activa": "True",
+   "foco": "input  ",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Inspector abierto ']\r",
+    "Speaking [LangChangeCommand ('en'), 'Inspector', 'check box', 'not checked']\r"
+   ]
+  },
+  {
+   "nombre": "paneles-escape",
+   "t0": 60353773,
+   "t1": 60355579,
+   "activa": "True",
+   "foco": "button  Paneles",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'button', 'expanded', 'opens dialog', LangChangeCommand ('es'), 'Paneles']\r",
+    "Speaking [LangChangeCommand ('es'), 'Paneles', LangChangeCommand ('en'), 'button', 'expanded', 'opens dialog']\r"
+   ]
+  },
+  {
+   "nombre": "separador",
+   "t0": 60358282,
+   "t1": 60360107,
+   "activa": "True",
+   "foco": "div separator Separador entre paneles",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), '50', 'Separador entre paneles', 'separator']\r"
+   ]
+  },
+  {
+   "nombre": "separador-mover",
+   "t0": 60364381,
+   "t1": 60366187,
+   "activa": "True",
+   "foco": "div separator Separador entre paneles",
+   "habla": []
+  }
+ ]
+}

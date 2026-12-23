@@ -975,6 +975,7 @@ export const es = {
     checkHints: {
       noSleep: 'Se desactivan en los ajustes de energía de Windows',
       inputLockFirefox: 'En Firefox no está disponible',
+      windowsKey: 'La tecla Windows abre Inicio aunque el teclado esté bloqueado: si el actor puede pulsarla, desactívala (muchos teclados tienen un bloqueo para ella)',
       calibration: 'Con una cámara delante: fotogramas reales, parpadeo y corrección de la imagen',
       installed: 'Se instala desde el menú del navegador: Añadir a pantalla de inicio o Instalar.',
       installReady: 'Instálala con el botón Instalar.',
@@ -2411,6 +2412,7 @@ export const en: Texts = {
     checkHints: {
       noSleep: 'Turned off in the Windows power settings',
       inputLockFirefox: 'Not available in Firefox',
+      windowsKey: 'The Windows key opens Start even with the keyboard locked: if the actor can press it, turn it off (many keyboards have a lock for it)',
       calibration: 'With a camera in front: real frames, flicker and image correction',
       installed: 'Installed from the browser menu: Add to home screen or Install.',
       installReady: 'Install it with the Install button.',

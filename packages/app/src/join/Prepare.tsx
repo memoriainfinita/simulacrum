@@ -381,7 +381,10 @@ function Checks({
       case 'offline':
         return { spec, state: navigator.serviceWorker?.controller ? 'ok' : 'todo', hint: navigator.serviceWorker?.controller ? undefined : t.net.checkHints.offline };
       case 'inputLock':
-        return typeof nav.keyboard?.lock === 'function' ? ok(st.keyboardLock, { label: t.net.checkActions.test, run: enter }) : unavailable(t.net.checkHints.inputLockFirefox);
+        // Tested in a real full screen (2026-12-23): Windows still opens Start on its key, whatever the lock.
+        return typeof nav.keyboard?.lock === 'function'
+          ? ok(st.keyboardLock, { label: t.net.checkActions.test, run: enter }, windows ? t.net.checkHints.windowsKey : undefined)
+          : unavailable(t.net.checkHints.inputLockFirefox);
       case 'noSleep':
         return { spec, state: 'na', pill: windows ? t.net.checkPills.windows : undefined, hint: t.net.checkHints.noSleep };
       case 'cursor':

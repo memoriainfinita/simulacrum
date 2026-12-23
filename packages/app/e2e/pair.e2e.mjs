@@ -90,6 +90,10 @@ async function pair(centralName, joinerName) {
     );
     // Firefox has no Keyboard Lock.
     assert.ok(checks.includes(joinerName === 'firefox' ? 'inputLock:na' : 'inputLock:todo'), checks.join(' '));
+    // On Windows the Windows key still opens Start (2026-12-23): Chrome's row says so.
+    if (joinerName !== 'firefox' && process.platform === 'win32') {
+      assert.match(await joiner.locator('.sim-check-row[data-check="inputLock"]').getAttribute('title'), /tecla Windows|Windows key/);
+    }
     step('device chosen, PC checks', { checks: checks.join(' ') });
 
     // 2. A new offer is on screen at once; another device pastes it in Inicio and joins as operator.

@@ -301,7 +301,7 @@ Paquete de sistema:
 - Un paquete es solo datos (tokens, componentes declarativos, fuentes e imágenes), sin código; al importar se rechaza todo archivo ejecutable, se dice cuál y el resto se importa (2026-11-25)
 - Escritura de derecha a izquierda y de Asia oriental (árabe, hebreo, chino, japonés, coreano) en los paquetes de sistema y el runtime (2026-11-08)
 - El paquete declara qué escrituras admite y sus fuentes, cada fuente con su licencia; si falta fuente para el idioma de un dispositivo, o una fuente no declara licencia, se avisa: la licencia del paquete no cubre sus fuentes (2026-11-25)
-- El runtime usa solo fuentes del paquete, con una de emojis incluida (licencia sin comprobar), para que lo rodado y el vídeo limpio coincidan; las de chino, japonés y coreano se recortan a lo que se use (2026-11-08)
+- El runtime usa solo fuentes del paquete, con una de emojis incluida (Noto Color Emoji, SIL OFL 1.1, comprobada el 2026-12-23), para que lo rodado y el vídeo limpio coincidan; las de chino, japonés y coreano se recortan a lo que se use (2026-11-08)
 - Que un único juego de componentes cubra de la consola angular al móvil: sin probar
 
 Línea de tiempo:

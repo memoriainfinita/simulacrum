@@ -611,7 +611,7 @@ Bibliotecas del núcleo de ffmpeg.wasm, leídas en sus repositorios y páginas o
 - [PENDIENTE: salida accidental con gestos laterales en Chrome; recuperación del Wake Lock tras ocultar la página]
 - [PENDIENTE: Firefox Android: instalar como PWA, gesto oculto con el dedo de verdad, entrada a pantalla completa sin toque previo]
 - [PENDIENTE: sincronía física con cámara]
-- [PENDIENTE: repetir A en Chrome 157 estable sin bandera; está en beta desde el 2026-10-15 y la fecha de estable no está confirmada]
+- A repetida en Chrome 159 estable sin bandera (2026-12-23, `spikes/tests/render.mjs`, `spikes/results/render.json`): `drawElementImage` existe y el vídeo de A sale igual que con la bandera (73 251 bytes en los dos)
 - [PENDIENTE: React Flow: arrastrar y conectar desde los manejadores de los nodos de evento; medir en tableta]
 - Licencia del núcleo de ffmpeg.wasm: resuelta el 2026-12-04 con un núcleo propio solo LGPL (ver "Dependencias y licencias")
 

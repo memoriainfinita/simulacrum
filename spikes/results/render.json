@@ -3,7 +3,7 @@
     "name": "chrome",
     "info": {
       "hasA": true,
-      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
       "dpr": 2,
       "hasContent": true
     },
@@ -21,9 +21,9 @@
         "frames": 120,
         "fps": 60,
         "codec": "avc",
-        "totalMs": 1196.300000011921,
-        "drawMsPerFrame": 0.26416666358709334,
-        "addMsPerFrame": 9.160833336412907,
+        "totalMs": 1217.300000011921,
+        "drawMsPerFrame": 0.20833333879709243,
+        "addMsPerFrame": 9.419166661302249,
         "ext": "mp4",
         "bytes": 72115
       },
@@ -32,9 +32,9 @@
         "frames": 120,
         "fps": 60,
         "codec": "avc",
-        "totalMs": 2237.199999988079,
-        "drawMsPerFrame": 15.527499996622403,
-        "addMsPerFrame": 2.75833333581686,
+        "totalMs": 2228.199999988079,
+        "drawMsPerFrame": 15.555833332240582,
+        "addMsPerFrame": 2.591666667163372,
         "ext": "mp4",
         "bytes": 73251
       }
@@ -43,15 +43,18 @@
   "chrome-noflag": {
     "name": "chrome-noflag",
     "info": {
-      "hasA": false,
-      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "hasA": true,
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
       "dpr": 2,
-      "hasContent": false
+      "hasContent": true
     },
     "ssim": {
       "B@0.3": null,
+      "A@0.3": null,
       "B@0.9": null,
-      "B@1.6": null
+      "A@0.9": null,
+      "B@1.6": null,
+      "A@1.6": null
     },
     "encode": {
       "B": {
@@ -59,11 +62,22 @@
         "frames": 120,
         "fps": 60,
         "codec": "avc",
-        "totalMs": 1316.199999988079,
-        "drawMsPerFrame": 0.4925000001986822,
-        "addMsPerFrame": 9.94999999900659,
+        "totalMs": 1169.800000011921,
+        "drawMsPerFrame": 0.19083333412806194,
+        "addMsPerFrame": 9.030833333730698,
         "ext": "mp4",
         "bytes": 72115
+      },
+      "A": {
+        "mode": "A",
+        "frames": 120,
+        "fps": 60,
+        "codec": "avc",
+        "totalMs": 2222,
+        "drawMsPerFrame": 16.01166666696469,
+        "addMsPerFrame": 2.1749999995032945,
+        "ext": "mp4",
+        "bytes": 73251
       }
     }
   },
@@ -86,9 +100,9 @@
         "frames": 120,
         "fps": 60,
         "codec": "avc",
-        "totalMs": 1596,
-        "drawMsPerFrame": 5.616666666666666,
-        "addMsPerFrame": 7.183333333333334,
+        "totalMs": 1208,
+        "drawMsPerFrame": 4.725,
+        "addMsPerFrame": 4.933333333333334,
         "ext": "mp4",
         "bytes": 134512
       }

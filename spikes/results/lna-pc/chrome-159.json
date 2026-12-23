@@ -1,0 +1,90 @@
+{
+  "chromeLabel": "Chrome estable del PC",
+  "variants": [
+    {
+      "name": "sin-permiso",
+      "args": [],
+      "version": "159.0.8154.113",
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 4
+        },
+        "loopback": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 4
+        }
+      },
+      "error": "Error: spawnSync adb-not-here ENOENT"
+    },
+    {
+      "name": "permiso-local-network-access",
+      "args": [],
+      "version": "159.0.8154.113",
+      "grantOk": true,
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": true,
+          "type": "opaque",
+          "ms": 7
+        },
+        "loopback": {
+          "ok": true,
+          "type": "opaque",
+          "ms": 4
+        }
+      },
+      "error": "Error: spawnSync adb-not-here ENOENT"
+    },
+    {
+      "name": "permiso-local-network",
+      "args": [],
+      "version": "159.0.8154.113",
+      "grantOk": false,
+      "grantError": "Error: browserContext.grantPermissions: Unknown permission: local-network",
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 4
+        },
+        "loopback": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 3
+        }
+      },
+      "error": "Error: spawnSync adb-not-here ENOENT"
+    },
+    {
+      "name": "control-funcion-desactivada",
+      "args": [
+        "--disable-features=LocalNetworkAccessChecks"
+      ],
+      "version": "159.0.8154.113",
+      "origin": "https://example.com",
+      "secure": true,
+      "fetch": {
+        "lan": {
+          "ok": false,
+          "error": "TypeError: Failed to fetch",
+          "ms": 2
+        },
+        "loopback": {
+          "ok": true,
+          "type": "opaque",
+          "ms": 5
+        }
+      },
+      "error": "Error: spawnSync adb-not-here ENOENT"
+    }
+  ]
+}

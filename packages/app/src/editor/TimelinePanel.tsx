@@ -15,6 +15,7 @@ import type { EditorContext } from './panels.tsx';
 import { findRule, parseClock } from './ruleModel.ts';
 import { derivedCues, horizonFor, nudgeUs, sceneCues, snapUs, ticks, type Cue } from './timelineModel.ts';
 import { clockTime } from './words.ts';
+import { matches } from '../system/shortcuts.ts';
 
 const S = 1_000_000;
 /** Under this width the panel shows one lane at a time (board M2). */
@@ -126,8 +127,28 @@ export function TimelinePanel({ ctx }: { ctx: EditorContext }) {
   const lanes = narrow ? (shownLane === VARIABLES ? [] : scene.participants.filter((p) => p.deviceId === shownLane)) : scene.participants;
   const showVariables = !narrow || shownLane === VARIABLES;
 
+  // Board AL: K plays and stops the clock, G goes to Saltar a; only with the focus in the panel and not in a field.
+  const onKey = (e: KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    const root = e.currentTarget as HTMLElement;
+    if (matches(e, 'playClock')) {
+      e.preventDefault();
+      if (rehearsal.clock.peek().running) rehearsal.pause();
+      else void rehearsal.start();
+    } else if (matches(e, 'jumpTo')) {
+      e.preventDefault();
+      const field = root.querySelector<HTMLInputElement>('.sim-tl-jump');
+      if (field) {
+        field.focus();
+        field.select();
+      }
+      else root.querySelector<HTMLButtonElement>('.sim-tl-clockbutton')?.click();
+    }
+  };
+
   return (
-    <div class="sim-timeline" data-narrow={narrow || undefined}>
+    <div class="sim-timeline" data-narrow={narrow || undefined} onKeyDown={onKey}>
       <ClockBar ctx={ctx} scene={scene} takeId={takeId} now={now} over={over} fiction={fiction} running={running} horizon={horizon} narrow={narrow} onAdd={addSignal} onFit={() => setZoom(null)} />
       {narrow && (
         <nav class="sim-tl-chips" aria-label={t.tl.lanes}>

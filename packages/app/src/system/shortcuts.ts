@@ -4,7 +4,7 @@
 // Text fields keep their own keys: no shortcut runs while typing in one.
 import { settings } from '../settings.ts';
 
-export type ShortcutGroup = 'general' | 'map' | 'screen';
+export type ShortcutGroup = 'general' | 'map' | 'screen' | 'timeline';
 
 export interface Shortcut {
   id: string;
@@ -25,6 +25,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'duplicateElement', group: 'screen', combo: 'Ctrl+D' },
   { id: 'bringForward', group: 'screen', combo: 'Ctrl+]' },
   { id: 'sendBackward', group: 'screen', combo: 'Ctrl+[' },
+  { id: 'playClock', group: 'timeline', combo: 'K' },
+  { id: 'jumpTo', group: 'timeline', combo: 'G' },
 ];
 
 const MODIFIERS = ['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Dead'];

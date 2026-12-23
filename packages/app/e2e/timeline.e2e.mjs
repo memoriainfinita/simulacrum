@@ -172,6 +172,21 @@ async function run(name) {
     assert.equal(await rows.count(), count + 1, 'undo brings it back');
     step('Eliminar sends the take to the trash; undo restores it');
 
+    // Board AL: K plays and stops the clock, G goes to Saltar a, with the focus in the panel (2026-12-23).
+    await bar.getByRole('button', { name: 'Reiniciar', exact: true }).focus();
+    await page.keyboard.press('k');
+    await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.clock.value.running, null, { timeout: 3000 });
+    await page.keyboard.press('k');
+    await page.waitForFunction(() => !globalThis.simEditor.ctx.rehearsal.clock.value.running, null, { timeout: 3000 });
+    await page.keyboard.press('g');
+    await page.waitForFunction(() => document.activeElement?.classList.contains('sim-tl-jump'), null, { timeout: 2000 });
+    // In the field, the letters are typed, not taken as shortcuts.
+    await page.keyboard.press('k');
+    assert.equal(await page.getByRole('textbox', { name: 'Saltar a' }).inputValue(), 'k');
+    assert.equal(await clock(page).then((x) => x.running), false);
+    await page.getByRole('textbox', { name: 'Saltar a' }).fill('');
+    step('K plays and stops the clock, G goes to Saltar a');
+
     assert.deepEqual(errors, []);
     step('no errors');
   } finally {

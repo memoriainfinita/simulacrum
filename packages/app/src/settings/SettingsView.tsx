@@ -155,7 +155,7 @@ function Shortcuts() {
   const overrides = settings.value.shortcuts;
   const [recording, setRecording] = useState<string | null>(null);
   const [clash, setClash] = useState<{ id: string; with: string[] } | null>(null);
-  const groups: ShortcutGroup[] = ['general', 'map', 'screen'];
+  const groups: ShortcutGroup[] = ['general', 'map', 'screen', 'timeline'];
   const record = (id: string) => (e: KeyboardEvent) => {
     if (e.key === 'Tab') return;
     e.preventDefault();

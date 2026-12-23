@@ -238,7 +238,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Comprobar la sincronía física de dos pantallas con una cámara de alta velocidad
 - [ ] React Flow: medir en tableta; en el móvil, ver qué pasa con zoom afuera y miles de nodos visibles (8-13 fps). Arrastrar nodos y desplazar la vista con el dedo, probado en el Xiaomi el 2026-11-26; conectar desde el asa, el 2026-12-01
 - [ ] Dock en una tableta real (en el Xiaomi está probado forzando 1024 px)
-- [ ] Dock: probar con lector de pantalla (NVDA) los anuncios y los menús
+- [ ] Dock: probar con lector de pantalla (NVDA) los anuncios y los menús (mykl, 2026-12-23: cuando pueda dejar el PC libre unos minutos; avisarle antes)
 - [ ] Atajos K y G de la línea de tiempo: añadirlos a `system/shortcuts.ts` cuando existan (decidido por mykl el 2026-12-01)
 - [ ] Caudal del canal de archivos en una wifi real (en el PC, por loopback, medido el 2026-12-22; ver Status), el salto de la línea de tiempo (reaplicar señales) y que un único juego de componentes cubra de la consola angular al móvil
 - [ ] Probar si un corte breve de wifi se recupera solo ("Recuperar conexión", 30 s). La conexión sin QR entre ventanas del mismo navegador está hecha y probada con Playwright (bloque 14)
@@ -247,7 +247,7 @@ App web y móvil que emula un sistema operativo personalizable, de un LCARS a un
 - [ ] Medir las zonas seguras en Firefox de Android (la orientación, probada el 2026-12-06) y probar la orientación al volver a la app instalada. Páginas de sondeo y `svc-round.sh` en `spikes/xiaomi/`, con su README
 - [ ] Probar la detección de wifi con clientes aislados y cuántos dispositivos aguanta la red de conexiones directas
 - [ ] Wake Lock en central y operadores en un móvil o tableta (con el tiempo de pantalla corto): en el PC, el central lo pide desde que hay un dispositivo enlazado y lo suelta sin ninguno (2026-12-22, faltaba en el código), y el operador lo tiene desde el tablero AW; probado con `pair.e2e wakelock` espiando `navigator.wakeLock`
-- [ ] PC interactivo: Pointer Lock no está en el código (el cursor lo dibuja el runtime y el del sistema se oculta; con Pointer Lock el runtime tendría que mover un puntero propio con `movementX/Y`): decisión de mykl pendiente. Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC (necesita una ventana a pantalla completa de verdad, no headless); ver qué ofrece Firefox. IME: desde el 2026-12-22 una pulsación que el navegador da como `Process` cuenta como la tecla física (`physicalKey` en `actor/input.ts`), probado con CDP en `actor.e2e`; falta con un IME real (japonés, chino) activo en Windows
+- [ ] PC interactivo: Pointer Lock no está en el código (el cursor lo dibuja el runtime y el del sistema se oculta; con Pointer Lock el runtime tendría que mover un puntero propio con `movementX/Y`) (mykl, 2026-12-23: se aplaza hasta probar Keyboard Lock a pantalla completa real; si el ratón no se escapa, sobra). Keyboard Lock con Esc mantenido en Chrome de escritorio, con ventanas de monitor en el mismo PC (necesita una ventana a pantalla completa de verdad, no headless); ver qué ofrece Firefox. IME: desde el 2026-12-22 una pulsación que el navegador da como `Process` cuenta como la tecla física (`physicalKey` en `actor/input.ts`), probado con CDP en `actor.e2e`; falta con un IME real (japonés, chino) activo en Windows
 - [ ] Probar la supervisión por réplica de estado y el emparejamiento con cámara real
 
 ## Aparcado

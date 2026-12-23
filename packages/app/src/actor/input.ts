@@ -391,7 +391,7 @@ export class InputController {
     // The browser keeps its own reserved shortcuts; the rest belong to the flow.
     if (e.key !== 'F11' && e.key !== 'F5') e.preventDefault();
     if (e.repeat && !isRepeatable(e.key)) return;
-    this.send({ type: 'key', key: e.key, code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey });
+    this.send({ type: 'key', key: physicalKey(e), code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey });
   }
 
   private keyUp(e: KeyboardEvent): void {
@@ -448,4 +448,19 @@ export class InputController {
 /** Held keys that repeat in a text: letters, Backspace, arrows. Modifiers alone do not. */
 function isRepeatable(key: string): boolean {
   return [...key].length === 1 || key === 'Backspace' || key.startsWith('Arrow');
+}
+
+/**
+ * With an input method (IME) on, the browser gives a keystroke as "Process"
+ * (or as part of a composition): the composition is ignored and each press is
+ * a step of the script (spec, 2026-11-25), as the key that was pressed.
+ */
+export function physicalKey(e: Pick<KeyboardEvent, 'key' | 'code' | 'isComposing' | 'shiftKey'>): string {
+  if (e.key !== 'Process' && !(e.isComposing && [...e.key].length !== 1)) return e.key;
+  const letter = /^Key([A-Z])$/.exec(e.code)?.[1];
+  if (letter) return e.shiftKey ? letter : letter.toLowerCase();
+  const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+  if (digit) return digit;
+  if (e.code === 'Space') return ' ';
+  return e.key;
 }

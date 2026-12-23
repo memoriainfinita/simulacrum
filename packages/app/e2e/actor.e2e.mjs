@@ -85,6 +85,17 @@ async function run(name) {
     await composerLength(page, 2);
     step('scripted typing from the hardware and the emulated keyboard, delete');
 
+    // With an input method on, Chrome gives a press as "Process" (keyCode 229): still one step of the script.
+    if (name === 'chrome') {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Process', code: 'KeyK', windowsVirtualKeyCode: 229 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Process', code: 'KeyK', windowsVirtualKeyCode: 229 });
+      await composerLength(page, 3);
+      await page.keyboard.press('Backspace');
+      await composerLength(page, 2);
+      step('a press through an IME is one step of the script');
+    }
+
     // System Back stays in the page and goes back in the flow.
     await page.evaluate(() => history.back());
     await waitScreen(page, 's-call');

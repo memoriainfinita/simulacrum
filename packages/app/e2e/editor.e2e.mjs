@@ -163,9 +163,13 @@ async function run(name) {
     const sash = page.locator('.dv-sash[aria-orientation="vertical"]').first();
     const x0 = (await sash.boundingBox()).x;
     await sash.focus();
+    const value = () => sash.evaluate((s) => Number(s.getAttribute('aria-valuenow')));
+    const v0 = await value();
+    assert.ok(v0 > 0 && v0 < 100, `the splitter says where it is (${v0})`);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     const x1 = (await sash.boundingBox()).x;
+    assert.ok((await value()) > v0, 'its value follows the arrows');
     assert.ok(Math.abs(x1 - x0 - 32) <= 2, `splitter moved 32 px (${x0} -> ${x1})`);
     step('splitter moved with the keyboard');
     // Enter, then a double click, put it back where the built-in layout has it.
@@ -225,6 +229,30 @@ async function run(name) {
     await page.getByRole('status').filter({ hasText: 'no se pudo abrir' }).waitFor();
     assert.deepEqual((await groups(page))[0], ['map', 'screen', 'system']);
     step('a layout that fails to open falls back to the built-in one');
+
+    // Hidden from its tab's menu with the keyboard: the focus goes to the tab shown in its place (NVDA, 2026-12-23).
+    await tab(page, 'Mapa').focus();
+    await page.keyboard.press('Shift+F10');
+    await page.evaluate(() => (globalThis.__dockBefore = globalThis.simEditor.dock.value.api.toJSON()));
+    const mapMenu = page.getByRole('menu', { name: 'Opciones de Mapa' });
+    await mapMenu.getByRole('menuitem', { name: 'Ocultar el panel' }).focus();
+    await page.keyboard.press('Enter');
+    const onShownTab = (hidden) => page.waitForFunction((h) => document.activeElement?.classList.contains('dv-tab') && document.activeElement.getAttribute('aria-selected') === 'true' && document.activeElement.dataset.tabPanelId !== h, hidden, { timeout: 2000 });
+    await onShownTab('map');
+    // Alone in its group or not, the focus stays on a shown tab.
+    await tab(page, 'Línea de tiempo').focus();
+    await page.keyboard.press('Shift+F10');
+    await page.getByRole('menu', { name: 'Opciones de Línea de tiempo' }).getByRole('menuitem', { name: 'Ocultar el panel' }).focus();
+    await page.keyboard.press('Enter');
+    await onShownTab('timeline');
+    // Back to the dock as it was, for the steps that follow.
+    await page.evaluate(() => {
+      const d = globalThis.simEditor.dock.value;
+      d.apply(globalThis.__dockBefore);
+      d.refresh();
+    });
+    await page.waitForFunction(() => globalThis.simEditor.dock.value.shown().includes('map') && globalThis.simEditor.dock.value.shown().includes('timeline'), null, { timeout: 2000 });
+    step('hiding a panel from its menu keeps the focus on a tab');
 
     // The map of the phone's flow: a node per screen with its thumbnail, arrows from the rules.
     const store = (fn) => page.evaluate(fn);

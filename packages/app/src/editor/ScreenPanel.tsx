@@ -177,7 +177,11 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
   const fit = () => {
     const v = fitView();
     if (v) setView(v);
+    return v;
   };
+  // The zoom is said when the buttons change it, not each time the panel's size does (NVDA, 2026-12-23).
+  const [zoomSaid, setZoomSaid] = useState('');
+  const sayZoom = (scale: number) => setZoomSaid(`${Math.round(Math.min(8, Math.max(0.1, scale)) * 100)} %`);
   /** A point of the page in the profile's pixels. */
   const toProfile = (clientX: number, clientY: number): Point => {
     const r = viewport.current!.getBoundingClientRect();
@@ -698,16 +702,27 @@ function ScreenEditor({ ctx, participant, screen }: { ctx: EditorContext; partic
             {t.sc.showSafeArea}
           </label>
           <div class="sim-zoom" role="group" aria-label={t.se.zoom}>
-            <button type="button" class="sim-icon-button" aria-label={t.zoomOut} onClick={() => zoomTo(view.scale / 1.25)}>
+            <button type="button" class="sim-icon-button" aria-label={t.zoomOut} onClick={() => (zoomTo(view.scale / 1.25), sayZoom(view.scale / 1.25))}>
               −
             </button>
-            <output class="sim-mono" aria-live="polite">
+            <output class="sim-mono" aria-live="off">
               {Math.round(view.scale * 100)} %
             </output>
-            <button type="button" class="sim-icon-button" aria-label={t.zoomIn} onClick={() => zoomTo(view.scale * 1.25)}>
+            <span class="sim-visually-hidden" role="status">
+              {zoomSaid}
+            </span>
+            <button type="button" class="sim-icon-button" aria-label={t.zoomIn} onClick={() => (zoomTo(view.scale * 1.25), sayZoom(view.scale * 1.25))}>
               +
             </button>
-            <button type="button" class="sim-button" aria-pressed={view.fitted} onClick={fit}>
+            <button
+              type="button"
+              class="sim-button"
+              aria-pressed={view.fitted}
+              onClick={() => {
+                const v = fit();
+                if (v) sayZoom(v.scale);
+              }}
+            >
               {t.se.fit}
             </button>
           </div>

@@ -396,8 +396,9 @@ function TabMenu({ request, dock, onClose }: { request: TabMenuRequest; dock: Do
         role="menuitem"
         class="sim-menu-item"
         onClick={() => {
+          // Hidden first, the focus already on the tab in its place: closing the menu then has nowhere to send it back to.
+          dock.setShown(id, false, true);
           onClose();
-          dock.setShown(id, false);
         }}
       >
         {t.hidePanel}

@@ -166,13 +166,24 @@ export class DockShell {
     return this.api.panels.map((p) => p.id).filter(isPanel);
   }
 
-  /** Hides a panel, or shows it again where it was: with the panels it shared a group with or, if it was alone, beside the group it was next to. */
-  setShown(id: PanelId, on: boolean): void {
+  /**
+   * Hides a panel, or shows it again where it was: with the panels it shared a group with or, if it was alone, beside the group it was next to.
+   * `moveFocus`: hidden from the keyboard (its tab's menu), the focus goes to the tab shown in its place, or to the next group's.
+   */
+  setShown(id: PanelId, on: boolean, moveFocus = false): void {
     const panel = this.api.getPanel(id);
     if (!on) {
       if (panel) {
+        const group = panel.group;
+        const at = this.groupOrder().indexOf(group);
         this.places.set(id, this.placeOf(panel));
         panel.api.close();
+        if (moveFocus) {
+          const order = this.groupOrder();
+          const next = order.includes(group) ? group : order[Math.min(at, order.length - 1)];
+          // At once, so that the focus never rests on the page between the two tabs.
+          if (next?.activePanel) this.focusTab(next.activePanel, true);
+        }
       }
       return;
     }
@@ -255,17 +266,26 @@ export class DockShell {
     if (before.size !== visible.size || [...visible].some((v) => !before.has(v))) this.ctx.visible.value = visible;
     for (const tab of this.root.querySelectorAll<HTMLElement>('.dv-tab')) tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
     for (const sash of this.root.querySelectorAll<HTMLElement>('.dv-sash')) {
-      if (sash.tabIndex === 0) continue;
-      sash.tabIndex = 0;
-      sash.setAttribute('role', 'separator');
-      sash.setAttribute('aria-label', t.sash);
-      const horizontal = sash.parentElement?.parentElement?.classList.contains('dv-horizontal') ?? false;
-      sash.setAttribute('aria-orientation', horizontal ? 'vertical' : 'horizontal');
+      if (sash.tabIndex !== 0) {
+        sash.tabIndex = 0;
+        sash.setAttribute('role', 'separator');
+        sash.setAttribute('aria-label', t.sash);
+        sash.setAttribute('aria-valuemin', '0');
+        sash.setAttribute('aria-valuemax', '100');
+        const horizontal = sash.parentElement?.parentElement?.classList.contains('dv-horizontal') ?? false;
+        sash.setAttribute('aria-orientation', horizontal ? 'vertical' : 'horizontal');
+      }
+      sashValue(sash);
     }
   }
 
-  private focusTab(panel: IDockviewPanel): void {
-    requestAnimationFrame(() => panel.group.element.querySelector<HTMLElement>(`[data-tab-panel-id="${panel.id}"]`)?.focus());
+  private focusTab(panel: IDockviewPanel, now = false): void {
+    const go = () => panel.group.element.querySelector<HTMLElement>(`[data-tab-panel-id="${panel.id}"]`)?.focus();
+    if (now) {
+      this.refresh();
+      go();
+    }
+    requestAnimationFrame(go);
   }
 
   private groupOrder(): DockviewGroupPanel[] {
@@ -366,6 +386,23 @@ export class DockShell {
     const at = horizontal ? { clientX: x + step, clientY: y } : { clientX: x, clientY: y + step };
     document.dispatchEvent(new PointerEvent('pointermove', { ...init, ...at }));
     document.dispatchEvent(new PointerEvent('pointerup', { ...init, ...at, buttons: 0 }));
+    sashValue(sash);
     sash.focus();
   }
+}
+
+/** A focusable splitter says where it is: the share of its split before it, in percent. */
+function sashValue(sash: HTMLElement): void {
+  const split = sash.parentElement?.parentElement;
+  if (!split) return;
+  const box = split.getBoundingClientRect();
+  const r = sash.getBoundingClientRect();
+  const across = sash.getAttribute('aria-orientation') === 'vertical';
+  const size = across ? box.width : box.height;
+  if (size <= 0) return;
+  const at = across ? r.left + r.width / 2 - box.left : r.top + r.height / 2 - box.top;
+  const value = String(Math.round(Math.min(100, Math.max(0, (at / size) * 100))));
+  if (sash.getAttribute('aria-valuenow') === value) return;
+  sash.setAttribute('aria-valuenow', value);
+  sash.setAttribute('aria-valuetext', `${value} %`);
 }

@@ -12,7 +12,7 @@ Free software under the GPL. No accounts, no server and no data collection: proj
 
 ## Try it
 
-[PENDIENTE: address of the published site]
+https://memoriainfinita.github.io/simulacrum/
 
 1. On a PC, open the site in Chrome. Home lists the example project; open it in the editor.
 2. In the editor, open **Project › Pair devices…**. It shows a QR code.

@@ -429,6 +429,19 @@ body,
   border-radius: 4px;
   overflow: hidden;
 }
+.sim-preview figcaption button:disabled {
+  color: var(--sim-muted);
+  cursor: default;
+}
+/* Touches and keys go to the device while it takes input; the focus ring says which preview has the keyboard. */
+.sim-preview-screen[data-takes-input] {
+  cursor: pointer;
+}
+.sim-preview-screen:focus-visible,
+.sim-preview-screen[data-takes-input]:focus {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: 1px;
+}
 
 /* Phone */
 .sim-phone {

@@ -28,7 +28,9 @@ The panels: **Stage** (a live preview of every device), **Map**, **Screen**, **I
 
 On the **Timeline**, **Start** runs the scene clock and every preview on the Stage plays its flow: the time signals fire, messages arrive, overlays appear. **Stop** pauses it, **Restart** goes back to 00:00, and **Jump to** puts the previews at an instant (also by tapping the ruler).
 
-The previews in the editor do not take touches or keys: they show what the flow does over time. To be the actor yourself, on one device and with no operator, use **Play here…** from the project's menu on Home: choose the scene and the device, go through the checks, and **Enter the simulation**. The clock starts on entering.
+Once the clock has started, the previews take touches and keys, as the device would: with the mouse, a tap, a long press (held) or a swipe (dragged) on a phone or a tablet, and clicks, the wheel and the pointer on a PC. Keys go to the preview you pressed last, which shows a ring; Tab leaves it. **Back**, above a phone or a tablet, is the system's Back button. At 00:00, before **Start**, they take nothing: each attempt begins at the take's initial state. While an attempt is recorded, what you do there goes into it (see [Timeline and takes](timeline-and-takes.md)).
+
+To be the actor at full screen on one device, with no operator, use **Play here…** from the project's menu on Home: choose the scene and the device, go through the checks, and **Enter the simulation**. The clock starts on entering.
 
 To go further:
 

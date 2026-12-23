@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ReadonlySignal, Signal } from '@preact/signals';
 import type { Device, SystemPack } from '@simulacrum/core';
 import type { ActorHost } from '../actor/host.ts';
+import { InputController } from '../actor/input.ts';
 import { Stage } from '../actor/stage.tsx';
 import type { MediaStore } from '../ports/mediaFiles.ts';
 import { MediaPanel } from './MediaPanel.tsx';
@@ -192,15 +193,56 @@ function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProp
     host?.setDrawing(active);
     return () => host?.setDrawing(false);
   }, [host, active]);
+  // Touches and keys on the preview go to its device, as the actor's would (design of 2026-12-23).
+  const screen = useRef<HTMLDivElement>(null);
+  const [input, setInput] = useState<InputController | null>(null);
+  useEffect(() => {
+    if (!host || !screen.current) return;
+    const enabled = () => !ctx.live.replicas.peek().has(device.id) && ctx.rehearsal.replaying.peek() === null && !ctx.rehearsal.atStart.peek();
+    const c = new InputController(host, screen.current, { enabled });
+    setInput(c);
+    return () => {
+      c.dispose();
+      setInput(null);
+    };
+  }, [host]);
+  const waiting = ctx.rehearsal.atStart.value && !replica;
+  const takes = !replica && ctx.rehearsal.replaying.value === null && !waiting;
+  const hasBack = device.type === 'phone' || device.type === 'tablet';
   return (
     <figure class="sim-preview" data-preview={device.id} data-live={replica ? '' : undefined} data-enlarged={enlarged || undefined} style={{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }}>
       <figcaption>
         <span title={device.name}>{device.name}</span>
+        {hasBack && (
+          <button type="button" disabled={!takes} title={t.previewBackHint} onClick={() => input?.back()}>
+            {t.previewBack}
+          </button>
+        )}
         <button type="button" aria-pressed={enlarged} aria-label={enlarged ? t.shrinkPreview(device.name) : t.enlargePreview(device.name)} onClick={onToggle}>
           {enlarged ? t.shrink : t.enlarge}
         </button>
       </figcaption>
-      <div class="sim-preview-screen">{host && active && <Stage host={host} pack={ctx.packFor(device.profile.systemId, device.type)} files={ctx.files} contained />}</div>
+      <div
+        ref={screen}
+        class="sim-preview-screen"
+        tabIndex={host && !replica ? 0 : -1}
+        role="application"
+        aria-label={t.previewInput(device.name)}
+        title={waiting ? t.previewStartFirst : undefined}
+        data-takes-input={takes || undefined}
+      >
+        {host && active && (
+          <Stage
+            host={host}
+            pack={ctx.packFor(device.profile.systemId, device.type)}
+            files={ctx.files}
+            contained
+            pressed={input?.pressed.value ?? null}
+            pressedKey={input?.pressedKey.value ?? null}
+            notificationPressed={input?.notificationPressed.value ?? false}
+          />
+        )}
+      </div>
     </figure>
   );
 }

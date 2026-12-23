@@ -4,6 +4,11 @@
 // clicks, the wheel and hover from the mouse, and touch gestures from touch
 // only if it has a touchscreen. Also: the Back trap, the emulated keyboard and
 // the hidden gesture that opens the actor's menu.
+//
+// In the editor's previews (design of 2026-12-23) it runs in preview mode: the
+// device's place comes from its element on the page, keys come only while the
+// preview has the focus and never reach the editor's shortcuts (Tab and F6
+// still move the focus away), and there is no Back trap and no hidden gesture.
 import { signal } from '@preact/signals';
 import type { InputBody, PointerTarget } from '@simulacrum/core';
 import { TouchGestures, THRESHOLDS, type Gesture } from './gestures.ts';
@@ -20,6 +25,12 @@ type Hit =
   | { kind: 'key'; id: string; value: string | null }
   | { kind: 'screen' }
   | { kind: 'outside' };
+
+/** The editor's preview: where it may take input, and nothing of the actor's own page. */
+export interface PreviewMode {
+  /** False while it must not take input (00:00 before Start, an attempt playing back, a real device's replica). */
+  enabled: () => boolean;
+}
 
 const timers = { set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (id: unknown) => clearTimeout(id as number) };
 
@@ -54,6 +65,7 @@ export class InputController {
   constructor(
     private readonly host: ActorHost,
     private readonly root: HTMLElement,
+    private readonly preview: PreviewMode | null = null,
   ) {
     this.touch = new TouchGestures((g) => this.gesture(g), timers);
     this.bind();
@@ -67,8 +79,17 @@ export class InputController {
   }
 
   private send(body: InputBody): void {
-    if (this.menuOpen.value) return;
+    if (this.menuOpen.value || !this.enabled()) return;
     this.host.input(body);
+  }
+
+  private enabled(): boolean {
+    return this.preview === null || this.preview.enabled();
+  }
+
+  /** The system's Back, from the preview's own button: a preview has no Back of the browser's. */
+  back(): void {
+    this.send({ type: 'back' });
   }
 
   // ------------------------------------------------------------ geometry
@@ -85,6 +106,10 @@ export class InputController {
 
   /** The stage's own fit (actor/stage.tsx), inside the safe areas when the device asks for it. */
   private fit(): { scale: number; x: number; y: number } {
+    if (this.preview) {
+      const el = this.root.querySelector<HTMLElement>('[data-device]');
+      return el ? rectFit(el.getBoundingClientRect(), this.host.ctx.device.profile.width) : { scale: 1, x: 0, y: 0 };
+    }
     const { width, height, fitSafeArea } = this.host.ctx.device.profile;
     return stageFit(width, height, innerWidth, innerHeight, insets.peek(), fitSafeArea === true);
   }
@@ -109,6 +134,7 @@ export class InputController {
   }
 
   private inCorner(p: { x: number; y: number }): boolean {
+    if (this.preview) return false;
     const { width, height } = this.host.ctx.device.profile;
     const c = this.host.ctx.device.simulation.hiddenGesture.corner;
     const left = c === 'topLeft' || c === 'bottomLeft';
@@ -138,10 +164,24 @@ export class InputController {
     this.on(r, 'pointercancel', () => this.pointerCancel());
     this.on(r, 'contextmenu', (e) => this.contextMenu(e));
     this.on(r, 'wheel', (e) => this.wheel(e), { passive: false });
+    if (this.preview) {
+      this.on(r, 'keydown', (e) => this.previewKeyDown(e));
+      this.on(r, 'keyup', (e) => this.keyUp(e));
+      this.on(r, 'blur', () => this.held.clear());
+      return;
+    }
     this.on(window, 'keydown', (e) => this.keyDown(e));
     this.on(window, 'keyup', (e) => this.keyUp(e));
     this.on(window, 'blur', () => this.held.clear());
     this.trapBack();
+  }
+
+  /** A key on the focused preview: the flow's, not the editor's; Tab and F6 leave it, so the keyboard is never caught. */
+  private previewKeyDown(e: KeyboardEvent): void {
+    if (e.key === 'Tab' || e.key === 'F6') return;
+    if (!this.enabled()) return;
+    e.stopPropagation();
+    this.keyDown(e);
   }
 
   /**
@@ -198,6 +238,11 @@ export class InputController {
   private pointerDown(e: PointerEvent): void {
     if (this.menuOpen.value) return;
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (this.preview) {
+      // Pressing a preview gives it the keyboard; preventDefault below would not.
+      this.root.focus({ preventScroll: true });
+      if (!this.enabled()) return;
+    }
     e.preventDefault();
     this.root.setPointerCapture?.(e.pointerId);
     const hit = this.hitAt(e.clientX, e.clientY);
@@ -290,9 +335,11 @@ export class InputController {
   }
 
   private wheel(e: WheelEvent): void {
+    const hit = this.hitAt(e.clientX, e.clientY);
+    // A preview lets the panel scroll unless the wheel is the flow's: a PC's, or over a list.
+    if (this.preview && (!this.enabled() || (this.host.ctx.device.type !== 'pc' && !this.scrolls(hit)))) return;
     e.preventDefault();
     if (e.deltaY === 0) return;
-    const hit = this.hitAt(e.clientX, e.clientY);
     const p = this.toDevice(e.clientX, e.clientY);
     if (hit.kind === 'element' && this.scrolls(hit)) {
       this.prepareScroll(hit);
@@ -420,6 +467,7 @@ export class InputController {
   }
 
   private checkKeysGesture(): void {
+    if (this.preview) return;
     const keys = this.host.ctx.device.simulation.hiddenGesture.keys;
     const all = keys.length > 0 && keys.every((k) => this.held.has(k));
     if (all && !this.keysTimer) {
@@ -443,6 +491,11 @@ export class InputController {
   closeMenu(): void {
     this.menuOpen.value = false;
   }
+}
+
+/** Where a device's screen is on the page, from its drawn box: the place and scale of a contained stage. */
+export function rectFit(rect: Pick<DOMRect, 'left' | 'top' | 'width'>, deviceWidth: number): { scale: number; x: number; y: number } {
+  return { scale: deviceWidth > 0 ? rect.width / deviceWidth : 1, x: rect.left, y: rect.top };
 }
 
 /** Held keys that repeat in a text: letters, Backspace, arrows. Modifiers alone do not. */

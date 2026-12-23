@@ -26,7 +26,7 @@ The take the clock runs is the one chosen on the Timeline.
 
 ## Attempts
 
-With **Record what the actor does** on (it is on in the example), each **Start** from 00:00 records an attempt at the take, numbered. "Recording attempt 1" shows on the Timeline while it lasts; **Stop** pauses the clock and **Restart** closes the attempt. Each attempt is marked **Editor** (recorded in the editor) or **Device** (recorded on a real device that played it whole from 00:00).
+With **Record what the actor does** on (it is on in the example), each **Start** from 00:00 records an attempt at the take, numbered, with what you do on the previews. "Recording attempt 1" shows on the Timeline while it lasts; **Stop** pauses the clock and **Restart** closes the attempt. Each attempt is marked **Editor** (recorded in the editor) or **Device** (recorded on a real device that played it whole from 00:00).
 
 For each attempt:
 

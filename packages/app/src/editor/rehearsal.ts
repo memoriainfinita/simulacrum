@@ -133,8 +133,18 @@ export class Rehearsal {
   /** Devices that played on real hardware in this attempt: the attempt's log of each is theirs, not their preview's. */
   private silenced = new Set<string>();
   private readonly listeners = new Set<(e: NetEvent) => void>();
-  /** At 00:00 since the last restart or jump there: Iniciar begins a new attempt. */
-  private pristine = true;
+  /**
+   * At 00:00 since the last restart or jump there: Iniciar begins a new attempt.
+   * The previews take no input meanwhile (design of 2026-12-23): Iniciar would
+   * build them again at the take's start, and what was touched would be lost.
+   */
+  readonly atStart = signal(true);
+  private get pristine(): boolean {
+    return this.atStart.peek();
+  }
+  private set pristine(value: boolean) {
+    this.atStart.value = value;
+  }
   private generation = 0;
   /** The project the previews were last built from: a later notice of an older change has nothing to redo. */
   private builtFrom: Project | null = null;

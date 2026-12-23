@@ -1,20 +1,20 @@
 {
- "fecha": "2026-12-23T15:46:14.711Z",
+ "fecha": "2026-12-23T16:11:54.195Z",
  "motor": "chrome",
  "navegador": "159.0.8154.113",
  "pasos": [
   {
    "nombre": "pestaña",
-   "t0": 60318474,
-   "t1": 60320283,
+   "t0": 61880087,
+   "t1": 61881907,
    "activa": "True",
    "foco": "div tab Mapa",
    "habla": []
   },
   {
    "nombre": "flecha",
-   "t0": 60321838,
-   "t1": 60323649,
+   "t0": 61882637,
+   "t1": 61884481,
    "activa": "True",
    "foco": "div tab Pantalla",
    "habla": [
@@ -24,8 +24,8 @@
   },
   {
    "nombre": "f6",
-   "t0": 60325161,
-   "t1": 60326981,
+   "t0": 61885211,
+   "t1": 61887019,
    "activa": "True",
    "foco": "div tab Inspector",
    "habla": [
@@ -36,8 +36,8 @@
   },
   {
    "nombre": "menu",
-   "t0": 60330842,
-   "t1": 60332650,
+   "t0": 61887752,
+   "t1": 61889571,
    "activa": "True",
    "foco": "button menuitem Mover junto a Escenario",
    "habla": [
@@ -46,8 +46,8 @@
   },
   {
    "nombre": "menu-abajo",
-   "t0": 60334847,
-   "t1": 60336693,
+   "t0": 61890302,
+   "t1": 61892109,
    "activa": "True",
    "foco": "button menuitem Mover junto a Línea de tiempo",
    "habla": [
@@ -56,8 +56,8 @@
   },
   {
    "nombre": "menu-escape",
-   "t0": 60338192,
-   "t1": 60339996,
+   "t0": 61892828,
+   "t1": 61894647,
    "activa": "True",
    "foco": "div tab Inspector",
    "habla": [
@@ -68,24 +68,27 @@
   },
   {
    "nombre": "ocultar",
-   "t0": 60340938,
-   "t1": 60342770,
+   "t0": 61895383,
+   "t1": 61897267,
    "activa": "True",
-   "foco": "body  simulacrumEscena 1Móvil de AnaPortátil d",
+   "foco": "div tab Línea de tiempo",
    "habla": [
+    "Speaking [LangChangeCommand ('en'), 'menu item', CancellableSpeech (still valid)]\r",
     "Speaking [LangChangeCommand ('en'), 'Inspector oculto ']\r",
-    "Speaking [LangChangeCommand ('en'), '47 % ']\r",
-    "Speaking [LangChangeCommand ('en'), 'Llamada de Marta · simulacrum', 'document', CancellableSpeech (still valid), 'Español (not supported)', LangChangeCommand ('es'), '￼']\r"
+    "Speaking [LangChangeCommand ('en'), 'Llamada de Marta · simulacrum', 'document', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Línea de tiempo', 'region', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'tab control', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Línea de tiempo', 'tab', 'selected', '1 of 1', CancellableSpeech (still valid)]\r"
    ]
   },
   {
    "nombre": "paneles",
-   "t0": 60343934,
-   "t1": 60345751,
+   "t0": 61897985,
+   "t1": 61899819,
    "activa": "True",
    "foco": "input  ",
    "habla": [
-    "Speaking [LangChangeCommand ('en'), 'banner landmark', LangChangeCommand ('es'), 'Paneles', LangChangeCommand ('en'), 'button', 'expanded', 'opens dialog']\r",
+    "Speaking [LangChangeCommand ('en'), 'banner landmark', 'Español (not supported)', LangChangeCommand ('es'), 'Paneles', LangChangeCommand ('en'), 'button', 'expanded', 'opens dialog']\r",
     "Speaking [LangChangeCommand ('en'), 'Browse mode']\r",
     "Speaking [LangChangeCommand ('en'), 'Paneles', 'dialog', CancellableSpeech (still valid)]\r",
     "Speaking [LangChangeCommand ('en'), 'Paneles', 'grouping', CancellableSpeech (still valid)]\r",
@@ -105,8 +108,8 @@
   },
   {
    "nombre": "mostrar",
-   "t0": 60348475,
-   "t1": 60350306,
+   "t0": 61900560,
+   "t1": 61902389,
    "activa": "True",
    "foco": "input  ",
    "habla": [
@@ -116,8 +119,8 @@
   },
   {
    "nombre": "paneles-escape",
-   "t0": 60353773,
-   "t1": 60355579,
+   "t0": 61903100,
+   "t1": 61904907,
    "activa": "True",
    "foco": "button  Paneles",
    "habla": [
@@ -127,21 +130,41 @@
   },
   {
    "nombre": "separador",
-   "t0": 60358282,
-   "t1": 60360107,
+   "t0": 61905625,
+   "t1": 61907439,
    "activa": "True",
    "foco": "div separator Separador entre paneles",
    "habla": [
-    "Speaking [LangChangeCommand ('en'), '50', 'Separador entre paneles', 'separator']\r"
+    "Speaking [LangChangeCommand ('en'), '72 %', 'Separador entre paneles', 'separator']\r"
    ]
   },
   {
    "nombre": "separador-mover",
-   "t0": 60364381,
-   "t1": 60366187,
+   "t0": 61908153,
+   "t1": 61909996,
    "activa": "True",
    "foco": "div separator Separador entre paneles",
-   "habla": []
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), '73 %']\r"
+   ]
+  },
+  {
+   "nombre": "zoom",
+   "t0": 61910718,
+   "t1": 61912594,
+   "activa": "True",
+   "foco": "button  Acercar",
+   "habla": [
+    "Speaking [LangChangeCommand ('en'), 'Pantalla', 'region', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'tab control', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Pantalla', 'tab', 'selected', '2 of 3', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), '59 % ']\r",
+    "Speaking [LangChangeCommand ('en'), 'Focus mode']\r",
+    "Speaking [LangChangeCommand ('en'), 'Pantalla: Bloqueo', 'region', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Herramientas de la pantalla', 'tool bar', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Zoom', 'grouping', CancellableSpeech (still valid)]\r",
+    "Speaking [LangChangeCommand ('en'), 'Acercar', 'button', CancellableSpeech (still valid)]\r"
+   ]
   }
  ]
 }

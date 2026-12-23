@@ -75,6 +75,11 @@ try {
   await paso('paneles-escape', () => page.keyboard.press('Escape'));
   await paso('separador', () => page.locator('.dv-sash[aria-orientation="vertical"]').first().focus());
   await paso('separador-mover', () => page.keyboard.press('ArrowRight'));
+  await paso('zoom', async () => {
+    await page.locator('.dv-tab', { hasText: 'Pantalla' }).first().click();
+    await page.locator('.sim-zoom').getByRole('button').nth(1).focus();
+    await page.keyboard.press('Enter');
+  });
 } finally {
   await browser?.close();
   pararNvda(NVDA);

@@ -1,32 +1,38 @@
 # simulacrum
 
-A web app (and installable PWA) that emulates a customisable operating system on phones, tablets, TVs and PCs, for film and video shoots. Instead of a green screen with tracking marks, or a phone left switched off, the screen is filmed switched on, in camera, while it plays the scene.
+[![Live demo](https://img.shields.io/badge/demo-live-b48cf2?style=flat)](https://memoriainfinita.github.io/simulacrum/)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat)](tsconfig.base.json)
 
-- Design the system's look (from an LCARS panel to a current phone) and each screen's flow in the editor
+A web app (and installable PWA) that emulates a customisable operating system on phones, tablets, PCs and monitors, for film and video shoots. Instead of a green screen with tracking marks, or a phone left switched off, the screen is filmed switched on, in camera, while it plays the scene.
+
+![simulacrum's editor with the example scene at 00:08: the phone shows Marta's incoming call, the laptop its desktop; the map of the phone's screens, the inspector and the timeline with its signals](docs/simulacrum-demo.png)
+
+- Design the emulated system's look (from an angular console to a current phone) and what each screen does, in the editor
+- Time the scene, plan its takes and record attempts
 - Pair the devices of a scene with a QR code and run it on them: the actor uses the device as a real one, and an operator drives it from another device
-- Export a clean video of a take for post-production
+- Export a clean video of an attempt for post-production, and a scene sheet in PDF
 
 Free software under the GPL. No accounts, no server and no data collection: projects stay in the browser, and devices connect to each other directly on the local network.
 
 **Status: draft.** It works and is tested on a PC (Chrome and Firefox) and on one Android phone, but many device tests are still to do. Expect rough edges and please report them.
 
+How to use it: [the guide](docs/guide/README.md).
+
 ## Try it
 
-https://memoriainfinita.github.io/simulacrum/
+https://memoriainfinita.github.io/simulacrum/, in Chrome on a PC.
 
-1. On a PC, open the site in Chrome. Home lists the example project; open it in the editor.
-2. In the editor, open **Project › Pair devices…**. It shows a QR code.
-3. On a phone or tablet on the same network, scan the code with the camera. The device joins the scene, says which device of the scene it is, and checks what it needs (full screen, screen kept on, sound).
-4. Back in the editor, enter the simulation from the **Operator** panel and press **Start** on the timeline.
+1. On Home, **Open as a copy** the example. **Start** on the Timeline plays it in the previews.
+2. To touch it yourself on one device: back on Home, the project's menu, **Play here…**.
+3. With a phone on the same Wi-Fi: **Project › Pair devices…** in the editor, and scan the QR code with the phone's camera. The phone shows its answer: read it with **Read with camera** or paste it in **Device's code**, then **Connect**. On the phone, choose its device and go through the checks.
+4. **Project › Send to devices…**, **Send to all**; then **Activate** the scene in the scene menu, and **Enter the simulation** on the phone.
 
-To leave a simulation on the device, use the hidden gesture (a corner held down); on a PC, hold Ctrl+Alt+Shift for two seconds.
+Step by step, with screenshots: [On set](docs/guide/on-set.md).
 
 ## Browsers
 
-- Chrome on a PC and on Android is the main target
-- Firefox works, with limits: no keyboard lock on a PC, so Esc and system shortcuts can leave the simulation; pairing Firefox for Android by hand does not work yet
-- Clean video export needs Chrome (HTML-in-Canvas), on a PC or on Android from Chrome 158
-- On Windows, the Windows key still opens Start during a simulation, whatever the browser
+Made for Chrome, on a PC and on Android; Firefox works with limits (no keyboard lock, no clean video). The clean video needs Chrome, on a PC or on Android from Chrome 158. Details: [docs/guide/browsers.md](docs/guide/browsers.md).
 
 ## Run it locally
 
@@ -54,8 +60,13 @@ The browser tests need the development server running, Chrome installed and Play
 - `packages/core`: the engine, with no user interface (model, rules, clock, protocol)
 - `packages/app`: the web app (editor, actor, operator, export)
 - `spikes`: feasibility tests and their results
+- `docs/guide`: the user guide
 - `docs`: specification and design records, in Spanish
 
-## Licence
+## License
 
 GPL-3.0-or-later (see `LICENSE`). The bundled fonts are under the SIL Open Font License; the ProRes encoder core is FFmpeg built as LGPL only, with its recipe in `packages/app/build/ffmpeg`.
+
+## Credits
+
+Developed by [@memoriainfinita](https://github.com/memoriainfinita) with the assistance of Claude (Anthropic).

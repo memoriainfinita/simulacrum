@@ -266,6 +266,15 @@ async function run(name) {
     assert.equal(await page.locator('.sim-map-counts').textContent(), '4 pantallas · 6 conexiones');
     step('map: nodes with thumbnails, arrows, start and overlay marked');
 
+    // The map's zoom is said when its buttons change it (2026-12-23).
+    const mapBar = page.locator('.sim-map-bar');
+    assert.equal(await mapBar.locator('.sim-visually-hidden[role="status"]').textContent(), '');
+    await mapBar.getByRole('button', { name: 'Acercar' }).click();
+    await page.waitForFunction(() => /^\d+ %$/.test(document.querySelector('.sim-map-bar .sim-visually-hidden[role="status"]')?.textContent ?? ''), null, { timeout: 3000 });
+    await mapBar.getByRole('button', { name: 'Ajustar' }).click();
+    await page.waitForTimeout(300);
+    step('map zoom said when its buttons change it');
+
     // Moving a node is one step; undo puts it back.
     const hostsBefore = await store(() => (globalThis.__mapHosts = [...globalThis.simEditor.previews.values()]).length);
     const n0 = await node('s-chat').boundingBox();

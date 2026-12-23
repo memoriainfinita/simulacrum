@@ -280,6 +280,9 @@ function MapView({ ctx }: { ctx: EditorContext }) {
   const { store } = ctx;
   const rf = useReactFlow<FlowNode, Edge>();
   const zoom = useStore(zoomOf);
+  // The zoom is said when the buttons change it, once the move ends; not on the wheel or a pinch (2026-12-23).
+  const [zoomSaid, setZoomSaid] = useState('');
+  const sayZoom = (move: Promise<unknown>) => void move.then(() => setZoomSaid(`${Math.round(rf.getZoom() * 100)} %`));
   const project = store.project.value;
   const scene = store.scene.value;
   const participant = store.participant.value;
@@ -581,16 +584,19 @@ function MapView({ ctx }: { ctx: EditorContext }) {
           {t.mapCounts(screens, links)}
         </span>
         <span class="sim-spacer" />
-        <button type="button" class="sim-button" aria-label={t.zoomOut} onClick={() => void rf.zoomOut({ duration: 150 })}>
+        <button type="button" class="sim-button" aria-label={t.zoomOut} onClick={() => sayZoom(rf.zoomOut({ duration: 150 }))}>
           −
         </button>
         <span class="sim-map-zoom" aria-live="off">
           {Math.round(zoom * 100)} %
         </span>
-        <button type="button" class="sim-button" aria-label={t.zoomIn} onClick={() => void rf.zoomIn({ duration: 150 })}>
+        <span class="sim-visually-hidden" role="status">
+          {zoomSaid}
+        </span>
+        <button type="button" class="sim-button" aria-label={t.zoomIn} onClick={() => sayZoom(rf.zoomIn({ duration: 150 }))}>
           +
         </button>
-        <button type="button" class="sim-button" onClick={() => void rf.fitView({ ...FIT, duration: 200 })}>
+        <button type="button" class="sim-button" onClick={() => sayZoom(rf.fitView({ ...FIT, duration: 200 }))}>
           {t.fitView}
         </button>
       </div>

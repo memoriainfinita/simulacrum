@@ -13,4 +13,4 @@ How to use simulacrum on a shoot. Each page is a short walk through; the [README
 
 Everything happens in the browser: projects are saved in it, and devices connect to each other directly on the local network, with no server in between. simulacrum is in English and Spanish and follows the language of the browser (Settings changes it).
 
-The example project, "This Is Not a Test", is the opening of a post-apocalyptic film: two phones and a TV, a chat, a call that drops and an emergency alert. The screenshots show it. What a project contains (screen names, texts) is never translated, only the app around it; the names of the built-in system packs are still in Spanish.
+The example project, "This Is Not a Test", is the opening of a post-apocalyptic film: two phones and a TV, a chat, a call that drops and an emergency alert. The screenshots show it. What a project contains (screen names, texts) is never translated, only the app around it.

@@ -38,7 +38,7 @@ The editor only offers the events of the device's type. Vibrate does nothing on 
 
 ![The System panel: the four built-in packs and the components](img/system.png)
 
-A system pack is the look of the emulated system: colour, type, shape and motion by role, and components by role (status bar, navigation, app icon, notification, dialog, keyboard, call, lock screen; on a PC, window, menu, desktop, taskbar and cursor). Four come built in, **Móvil oscuro**, **Móvil claro**, **Escritorio oscuro** and **Consola angular**, each for the device types it names. **Import** adds a pack from a file: a pack is only data, and any executable file in it is refused.
+A system pack is the look of the emulated system: colour, type, shape and motion by role, and components by role (status bar, navigation, app icon, notification, dialog, keyboard, call, lock screen; on a PC, window, menu, desktop, taskbar and cursor). Four come built in, **Dark phone**, **Light phone**, **Dark desktop** and **Angular console**, each for the device types it names. A pack may carry its name in other languages (`localizedNames`); the built-in ones show theirs in the interface's language. **Import** adds a pack from a file: a pack is only data, and any executable file in it is refused.
 
 ## Media and Variables
 

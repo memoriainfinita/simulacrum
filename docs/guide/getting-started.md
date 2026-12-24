@@ -22,7 +22,7 @@ Along the top:
 - **Project**: Home, new, open, duplicate, export and import, trash, settings, and the shoot: **Pair devices…**, **Send to devices…**, **Scene sheet…**, **Export clean video…**
 - **Panels**: which panels are shown, the previews of each device, and the layouts (**Scene**, **Editing**, **Operator**, plus any saved with **Save current layout…**)
 
-The panels: **Stage** (a live preview of every device), **Map**, **Screen**, **Inspector**, **Timeline**, **System**, **Operator**, **Takes**, **Media**, **Variables** and **Tracking**. Each can be moved, grouped with others or hidden from its tab's menu. The layout belongs to you, not to the project.
+The panels: **Stage** (a live preview of every device, in rows where each takes the width its screen's shape asks), **Map**, **Screen**, **Inspector**, **Timeline**, **System**, **Operator**, **Takes**, **Media**, **Variables** and **Tracking**. Each can be moved, grouped with others or hidden from its tab's menu. The layout belongs to you, not to the project.
 
 ## Play the flow
 

@@ -1,6 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Writes the built-in example, src/example/this-is-not-a-test.json, from its
+media (make-media.py, run first) and the scene described below: sizes, hashes
+and durations are read from the files. Run from anywhere:
+
+    python packages/app/build/example/build-example.py
+"""
 import json, subprocess, hashlib
 from pathlib import Path
-APP = Path(r'D:/DOCS/CODELAB/0_draft/simulacrum/packages/app')
+APP = Path(__file__).resolve().parents[2]
 A = APP / 'public/example/assets'
 T = lambda s: [{'text': s}]
 

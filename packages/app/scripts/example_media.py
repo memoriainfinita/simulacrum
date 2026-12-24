@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generates the media of the built-in example (La llamada de Marta).
+"""Generates the media of the test fixture "La llamada de Marta" (core/fixtures/v1),
+the built-in example until 2026-12-24.
 
 Everything is synthesised here, so the example carries no third-party
 material: a ring tone and a notice sound from sine waves, a portrait drawn
@@ -14,7 +15,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "public" / "example" / "assets"
+OUT = pathlib.Path(__file__).resolve().parents[2] / "core" / "fixtures" / "v1" / "assets"
 
 
 def ffmpeg(*args: str) -> None:

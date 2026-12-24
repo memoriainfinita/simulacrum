@@ -12,7 +12,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
     "e2e": "node e2e/actor.e2e.mjs && node e2e/editor.e2e.mjs && node e2e/data.e2e.mjs && node e2e/rules.e2e.mjs && node e2e/screen.e2e.mjs && node e2e/scenes.e2e.mjs && node e2e/timeline.e2e.mjs && node e2e/previewInput.e2e.mjs && node e2e/example.e2e.mjs && node e2e/project.e2e.mjs && node e2e/shoot.e2e.mjs && node e2e/pair.e2e.mjs && node e2e/export.e2e.mjs",
-    "media": "python -I scripts/example_media.py",
+    "media": "python -I build/example/make-media.py && python -I build/example/build-example.py",
+    "media:marta": "python -I scripts/example_media.py",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

@@ -113,7 +113,10 @@ async function run(name) {
       return b.width * b.height;
     };
     const [a0, b0] = [await area(0), await area(1)];
-    assert.ok(Math.abs(a0 - b0) / Math.max(a0, b0) < 0.05, 'grid: tiles of the same size');
+    // A row: the phone and the laptop side by side, as tall as each other, each as wide as its screen asks.
+    const [r0, r1] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
+    assert.ok(Math.abs(r0.y - r1.y) < 1 && Math.abs(r0.height - r1.height) < 1, 'row: tiles side by side, alike in height');
+    assert.ok(r1.width > r0.width * 1.5, 'row: the laptop wider than the phone');
     const second = await tiles.nth(1).getAttribute('data-preview');
     await tiles.nth(1).getByRole('button', { name: /^Ampliar / }).click();
     await page.waitForFunction((id) => document.querySelector(`[data-preview="${id}"][data-enlarged]`) !== null, second);

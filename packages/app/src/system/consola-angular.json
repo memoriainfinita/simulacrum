@@ -2,6 +2,10 @@
  "formatVersion": 2,
  "id": "builtin-consola-angular",
  "name": "Consola angular",
+ "localizedNames": {
+  "en": "Angular console",
+  "es": "Consola angular"
+ },
  "author": "simulacrum",
  "license": "GPL-3.0-or-later",
  "deviceTypes": [

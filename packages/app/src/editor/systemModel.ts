@@ -4,10 +4,19 @@
 // the copy that "Duplicar para editar" makes. A copy of a built-in pack keeps
 // pointing to the app's fonts (`app:`); a copy of the project's own pack
 // carries its files, copied to the new folder.
-import { APP_FILE, create, isAppFile, packFiles, replacePack, uniqueName, type ComponentRole, type Device, type EditResult, type IdSource, type Part, type Project, type SystemPack } from '@simulacrum/core';
+import { APP_FILE, create, isAppFile, packFiles, packName, replacePack, uniqueName, type ComponentRole, type Device, type EditResult, type IdSource, type Part, type Project, type SystemPack } from '@simulacrum/core';
 import { missingScripts } from '../system/fonts.ts';
 import { BUILTIN_PATHS, builtinPack, expectedRoles, packOfRef, systemFolder } from '../system/packs.ts';
 import type { MediaStore } from '../ports/mediaFiles.ts';
+import { lang } from '../i18n.ts';
+
+/**
+ * The name a system shows: a built-in pack's in the interface's language
+ * (the name the project keeps for it is only a record); an own pack's, the
+ * one the project gave it.
+ */
+export const shownName = (ref: Pick<SystemRef, 'name' | 'pack'>, builtIn: SystemPack | null, locale: string = lang): string =>
+  !ref.pack && builtIn ? packName(builtIn, locale) : ref.name;
 
 type SystemRef = Project['systems'][number];
 
@@ -37,7 +46,7 @@ export function packEntries(project: Project): PackEntry[] {
     const pack = own ?? (built?.status === 'ok' ? built.value : null);
     const located = packOfRef(ref);
     if (!pack || !located) continue;
-    out.push({ key: ref.id, name: ref.name, ref, pack, located, editable: own !== undefined, uses: project.devices.filter((d) => d.profile.systemId === ref.id).length });
+    out.push({ key: ref.id, name: shownName(ref, own ? null : pack), ref, pack, located, editable: own !== undefined, uses: project.devices.filter((d) => d.profile.systemId === ref.id).length });
   }
   const usedPaths = new Set(project.systems.filter((s) => !s.pack).map(systemFolder));
   for (const path of BUILTIN_PATHS) {
@@ -45,7 +54,7 @@ export function packEntries(project: Project): PackEntry[] {
     const r = builtinPack(path);
     if (r?.status !== 'ok') continue;
     const located = packOfRef({ id: '', name: r.value.name, path });
-    if (located) out.push({ key: `${BUILTIN_KEY}${path}`, name: r.value.name, ref: null, pack: r.value, located, editable: false, uses: 0 });
+    if (located) out.push({ key: `${BUILTIN_KEY}${path}`, name: packName(r.value, lang), ref: null, pack: r.value, located, editable: false, uses: 0 });
   }
   return out;
 }
@@ -68,7 +77,7 @@ export function systemChoices(project: Pick<Project, 'systems'>): SystemChoice[]
       const r = builtinPack(ref.path);
       return r?.status === 'ok' ? r.value : null;
     })();
-    out.push({ id: ref.id, name: ref.name, types: pack?.deviceTypes ?? [] });
+    out.push({ id: ref.id, name: shownName(ref, ref.pack ? null : pack), types: pack?.deviceTypes ?? [] });
   }
   const usedPaths = new Set(project.systems.filter((s) => !s.pack).map(systemFolder));
   const taken = new Set(project.systems.map((s) => s.id));
@@ -79,7 +88,7 @@ export function systemChoices(project: Pick<Project, 'systems'>): SystemChoice[]
     const base = `sys-${path.split('/').pop()}`;
     let id = base;
     for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
-    out.push({ id, name: r.value.name, types: r.value.deviceTypes, ref: { id, name: r.value.name, path } });
+    out.push({ id, name: packName(r.value, lang), types: r.value.deviceTypes, ref: { id, name: r.value.name, path } });
   }
   return out;
 }
@@ -141,7 +150,9 @@ export function copyOf(project: Project, entry: PackEntry, copyName: string, ids
   const pack = entry.ref?.pack ? entry.ref.pack : mapFiles(entry.pack, (f) => (isAppFile(f) ? f : `${APP_FILE}${f}`));
   const from = entry.ref ? systemFolder(entry.ref) : null;
   const files: [string, string][] = from && entry.ref?.pack ? packFiles(entry.ref.pack).map((f) => [`${from}/${f}`, `${path}/${f}`]) : [];
-  return { ref: { id, name, path, pack: { ...pack, id: ids.next(), name } }, files };
+  // The copy is the project's own, named by it: the built-in pack's names in other languages do not go along.
+  const { localizedNames: _, ...rest } = pack;
+  return { ref: { id, name, path, pack: { ...rest, id: ids.next(), name } }, files };
 }
 
 /** Copies the files, then adds the system: one step of the history. */

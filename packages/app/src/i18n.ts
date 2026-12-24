@@ -2901,4 +2901,6 @@ export const en: Texts = {
 };
 
 /** Chosen in Settings, or the browser's; a change applies on the next load. */
-export const t: Texts = languageOf(settings.peek(), navigator.language) === 'es' ? es : en;
+/** The interface language, fixed at start as the texts are. */
+export const lang = languageOf(settings.peek(), navigator.language);
+export const t: Texts = lang === 'es' ? es : en;

@@ -144,10 +144,29 @@ export function componentClash(components: readonly { id: string; role: string; 
   return null;
 }
 
+/**
+ * A pack's name for an interface in `locale`: the exact tag, then its
+ * language alone, then any tag of that language, then `name`.
+ */
+export function packName(pack: Pick<SystemPack, 'name' | 'localizedNames'>, locale: string): string {
+  const names = pack.localizedNames;
+  if (!names) return pack.name;
+  const tag = locale.toLowerCase();
+  const lang = tag.split('-')[0]!;
+  const keys = Object.keys(names);
+  const key = keys.find((k) => k.toLowerCase() === tag) ?? keys.find((k) => k.toLowerCase() === lang) ?? keys.find((k) => k.toLowerCase().split('-')[0] === lang);
+  return key ? names[key]! : pack.name;
+}
+
 export const SystemPackSchema = v.pipe(v.strictObject({
   formatVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
   id: IdSchema,
   name: v.string(),
+  /**
+   * The name in other languages, by BCP 47 tag ("en", "es", "pt-BR"): what an
+   * interface in that language shows instead of `name` (2026-12-24).
+   */
+  localizedNames: v.exactOptional(v.record(v.pipe(v.string(), v.regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)), v.string())),
   author: v.string(),
   license: v.string(),
   deviceTypes: v.array(DeviceTypeSchema),

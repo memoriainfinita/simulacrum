@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { packOfRef } from '../src/system/packs.ts';
-import { componentsOf, copyOf, duplicatePack, freeFolder, importPack, packEntries, packWarnings, sameName, statesOf } from '../src/editor/systemModel.ts';
+import { componentsOf, copyOf, duplicatePack, freeFolder, importPack, packEntries, packWarnings, sameName, shownName, statesOf } from '../src/editor/systemModel.ts';
+import { builtinPack } from '../src/system/packs.ts';
 
 const project = (): Project => {
   const r = loadProject(example);
@@ -47,6 +48,8 @@ describe('Duplicar para editar', () => {
     expect(copy.files).toEqual([]);
     expect(copy.ref.pack!.fonts.map((f) => f.file)).toEqual(entry.pack.fonts.map((f) => `app:${f.file}`));
     expect(copy.ref.pack!.name).toBe('Móvil oscuro (copia)');
+    // The copy is named by the project: the built-in names in other languages stay behind.
+    expect(copy.ref.pack!.localizedNames).toBeUndefined();
     // Located in the project, the fonts stay the app's: packFileUrl resolves them next to the app.
     expect(packOfRef(copy.ref)!.fonts.map((f) => f.file)).toEqual(copy.ref.pack!.fonts.map((f) => f.file));
   });
@@ -114,5 +117,27 @@ describe('importing a pack', () => {
     const { result, id } = await importPack(p, { ...p.systems[0]!.pack!, name: 'Otro', author: 'Arte' }, new Map([['fonts/mine.ttf', new Blob(['y'])]]), p.systems[0]!, ids, files);
     expect(id).toBe(p.systems[0]!.id);
     expect(result.status === 'ok' && result.change.project.systems[0]).toMatchObject({ name: 'Mío', path: 'systems/mio-2', pack: { author: 'Arte', name: 'Mío' } });
+  });
+});
+
+describe('names of the systems', () => {
+  const built = builtinPack('systems/movil-claro');
+  const pack = built?.status === 'ok' ? built.value : null;
+  it('a built-in pack shows its name in the interface language, whatever the project recorded', () => {
+    expect(pack).not.toBeNull();
+    const ref = { name: 'Móvil claro' };
+    expect(shownName(ref, pack, 'en-US')).toBe('Light phone');
+    expect(shownName(ref, pack, 'es')).toBe('Móvil claro');
+    expect(shownName(ref, pack, 'fr')).toBe('Móvil claro');
+  });
+  it('an own pack shows the name the project gave it', () => {
+    expect(shownName({ name: 'Mi móvil', pack: { ...pack!, name: 'Mi móvil' } }, null, 'en')).toBe('Mi móvil');
+  });
+  it('every built-in pack has its English and Spanish names', () => {
+    for (const path of ['systems/movil-claro', 'systems/movil-oscuro', 'systems/escritorio-oscuro', 'systems/consola-angular']) {
+      const r = builtinPack(path);
+      expect(r?.status).toBe('ok');
+      if (r?.status === 'ok') expect(Object.keys(r.value.localizedNames ?? {}).sort()).toEqual(['en', 'es']);
+    }
   });
 });

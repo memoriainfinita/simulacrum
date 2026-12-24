@@ -2,7 +2,7 @@
 // Sample sheet of the built-in system packs: each component of a pack drawn
 // with example slots, for reviewing a pack. Development page, not in the build.
 import { render } from 'preact';
-import type { SystemPack } from '@simulacrum/core';
+import { packName, type SystemPack } from '@simulacrum/core';
 import { BUILTIN_PATHS, builtinPack } from './system/packs.ts';
 import { componentFor, PartView, type PartContext, type Slots } from './system/part.tsx';
 import { KeyboardView } from './system/keyboard.tsx';
@@ -58,7 +58,7 @@ function Gallery() {
         const base: Slots = { time: '9:41', date: 'jueves, 26 de noviembre', battery: 82, signal: 3, wifi: 2, app: 'Mensajes', title: 'Lucía', text: '¿Llegas a tiempo? Te espero en la puerta del teatro.' };
         return (
           <section key={path}>
-            <h2 style={{ fontWeight: 500 }}>{pack.name}</h2>
+            <h2 style={{ fontWeight: 500 }}>{packName(pack, navigator.language)}</h2>
             <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
               <Phone pack={pack} slots={base} notification="shown" keyboard={false} label="Barra de estado, notificación, navegación" />
               <Phone pack={pack} slots={{ ...base, battery: 12, signal: 1, wifi: 0 }} notification="pressed" pressed="1:3" keyboard label="Notificación pulsada, teclado con tecla pulsada, batería baja" />

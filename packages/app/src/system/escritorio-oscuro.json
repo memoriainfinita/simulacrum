@@ -2,6 +2,10 @@
  "formatVersion": 2,
  "id": "builtin-escritorio-oscuro",
  "name": "Escritorio oscuro",
+ "localizedNames": {
+  "en": "Dark desktop",
+  "es": "Escritorio oscuro"
+ },
  "author": "simulacrum",
  "license": "GPL-3.0-or-later",
  "deviceTypes": [

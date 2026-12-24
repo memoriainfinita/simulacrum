@@ -9,15 +9,15 @@ Open https://memoriainfinita.github.io/simulacrum/ in Chrome on a PC. Home lists
 - **Recent**: the projects kept in this browser. Each card has a menu (**Actions for…**) with **Play here…**, among others
 - **New project**, **Open file** (a `.simulacrum` file) and **Import** (brings one or more `.simulacrum` files into the list without opening them)
 - **Join a scene**: how a phone, a tablet or another PC joins a scene that is running on the central device (see [On set](on-set.md))
-- **Examples**: "Llamada de Marta", a scene with a phone and a laptop. **Open as a copy** makes a copy in this browser; the example stays as it is
+- **Examples**: "This Is Not a Test", a scene with two phones and a TV: Leo texts his sister Maya, calls her, the network drops and an emergency alert takes over the phones and the TV. **Open as a copy** makes a copy in this browser; the example stays as it is
 
 ## The editor
 
-![The editor with the example at 00:08: the stage with both devices, the map, the inspector and the timeline](img/editor.png)
+![The editor with the example playing: the chat between the two phones and the TV on the stage, the map, the inspector and the timeline](img/editor.png)
 
 Along the top:
 
-- The scene (**Escena 1** in the example), the devices of the scene as tabs, and **+ Device**
+- The scene (**Scene 1** in the example), the devices of the scene as tabs, and **+ Device**
 - **Undo**, **Redo** and **History**
 - **Project**: Home, new, open, duplicate, export and import, trash, settings, and the shoot: **Pair devices…**, **Send to devices…**, **Scene sheet…**, **Export clean video…**
 - **Panels**: which panels are shown, the previews of each device, and the layouts (**Scene**, **Editing**, **Operator**, plus any saved with **Save current layout…**)

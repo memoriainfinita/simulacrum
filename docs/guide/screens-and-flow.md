@@ -8,7 +8,7 @@ A scene has devices; each device has screens; rules say what moves from one scre
 
 ## Map
 
-![The Map of the phone: Bloqueo, Llamada, Chat and Batería baja, and Any screen](img/map.png)
+![The Map of Maya's phone: Lock screen, Chat, the call screens and Emergency alert, and Any screen](img/map.png)
 
 The **Map** shows the device's screens and the links between them. **+ Screen** adds one; **−**, **+** and **Fit** zoom. A link comes from a rule: the event on it, and **Go to** the screen it points at. **Any screen** is where the device's own rules start: they apply on whatever screen it is on.
 
@@ -16,7 +16,7 @@ Select a screen to edit it in the **Inspector**: its name, its kind (**Normal**,
 
 ## Screen
 
-![The Screen panel on Llamada: Build and Over an image, the elements, Show zones and Safe areas](img/screen.png)
+![The Screen panel on Chat: Build and Over an image, the elements, Show zones and Safe areas](img/screen.png)
 
 The **Screen** panel edits one screen, chosen in its list (**+** adds one). Two ways to make it:
 

@@ -6,7 +6,7 @@
 
 A web app (and installable PWA) that emulates a customisable operating system on phones, tablets, PCs and monitors, for film and video shoots. Instead of a green screen with tracking marks, or a phone left switched off, the screen is filmed switched on, in camera, while it plays the scene.
 
-![simulacrum's editor with the example scene at 00:08: the phone shows Marta's incoming call, the laptop its desktop; the map of the phone's screens, the inspector and the timeline with its signals](docs/simulacrum-demo.png)
+![simulacrum's editor with the example scene, This Is Not a Test: both phones show the emergency alert and the TV the emergency broadcast; the map of the phone's screens, the inspector and the timeline](docs/simulacrum-demo.png)
 
 - Design the emulated system's look (from an angular console to a current phone) and what each screen does, in the editor
 - Time the scene, plan its takes and record attempts

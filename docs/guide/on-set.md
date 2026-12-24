@@ -23,7 +23,7 @@ The dialog lists the paired devices with their latency and shows a fresh offer f
 <p>
 <img src="img/phone-device.png" alt="Which device are you? The devices of the scene, free or assigned" width="260">
 <img src="img/phone-checks.png" alt="The checks of a phone: installed as an app, full screen, keep on, screen fit, fixed orientation, sound, persistent storage, calibration, works offline" width="260">
-<img src="img/phone-ready.png" alt="The phone ready as Móvil de Ana, waiting for the central's scene" width="260">
+<img src="img/phone-ready.png" alt="The phone ready as Maya's phone, waiting for the central's scene" width="260">
 </p>
 
 On the device:
@@ -37,7 +37,7 @@ On a PC that joins as actor the checks are those of a PC: the pointer and keyboa
 
 ## Send the scene and make it active
 
-![Send to devices: Escena 1 sent to Móvil de Ana; Portátil de Marta offline](img/send.png)
+![Send to devices: Scene 1 sent to Maya's phone; Leo's phone and the TV offline](img/send.png)
 
 1. **Project › Send to devices…**, then **Send to all**. Each actor gets only its part of the scene (its screens, media and pack); each operator gets the whole project. **Send only what changed** skips the files a device already has. A device keeps what it got and plays it without the network.
 2. In the scene menu at the top left, **Activate** the scene. If a device of the scene is missing, **Activate anyway** lets it go on as a preview in the editor.
@@ -45,18 +45,18 @@ On a PC that joins as actor the checks are those of a PC: the pointer and keyboa
 
 ## Drive the scene
 
-![The Operator layout: the phone in simulation on Llamada, its preview on the Stage, the Operator panel and the Timeline](img/operator.png)
+![The Operator layout: Maya's phone in simulation on its lock screen, the previews on the Stage, the Operator panel and the Timeline](img/operator.png)
 
 **Panels › Operator** is the layout for the shoot. The **Operator** panel lists the devices of the active scene: connected or not, the screen each one is on, battery and latency. For the device selected:
 
 - **Enter simulation** / **Leave the simulation**, **Restart take**, **Calibrate**, **Show slate**
-- **Fire**: launch one of the device's commands (in the example, "Colgar", hang up)
+- **Fire**: launch one of the device's commands; a command goes to that device only
 - **Image**: colour temperature and tracking mode
-- **Variables**: change them live, on every device of the scene
+- **Variables**: change them live, on every device of the scene. The example drives its two big moments this way: **network up** off drops the call on both phones, **emergency alert** on brings up the alert on the phones and cuts the TV to bars
 
 **Start**, **Stop** and **Restart** on the Timeline now run the real devices too. The preview of a device in simulation is what that device shows; one that is not connected keeps playing its flow in the preview.
 
-<img src="img/phone-simulation.png" alt="The phone in simulation: the incoming call from Marta, full screen, with nothing of simulacrum's own on it" width="260">
+<img src="img/phone-simulation.png" alt="The phone in simulation: Leo's message on the lock screen, full screen, with nothing of simulacrum's own on it" width="260">
 
 On the actor's device there is nothing of simulacrum's own: only the emulated system. To leave, or restart the take, use the **hidden gesture**: hold a corner for 2 seconds (top right on a phone or tablet), or on a PC hold Ctrl+Alt+Shift for 2 seconds. Corner, length and keys are set per device in the Inspector.
 

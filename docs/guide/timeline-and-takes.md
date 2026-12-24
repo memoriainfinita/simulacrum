@@ -2,9 +2,9 @@
 
 ## Timeline
 
-![The Timeline at 00:08: the clock with the time of the fiction, Start, Stop, Restart, the take, Jump to, and a lane per device and one for variables](img/timeline.png)
+![The Timeline a few seconds in: the clock with the time of the fiction, Start, Stop, Restart, the take, Jump to, and a lane per device and one for variables](img/timeline.png)
 
-The **Timeline** runs the scene clock. Under the clock is the time of the fiction at that instant (21:47 in the example); tap the clock to type an exact instant. **Start**, **Stop** and **Restart** run every preview together; **Jump to** and the ruler move them to an instant. Keyboard, with the focus on the panel: **K** starts and stops the clock, **G** goes to **Jump to**.
+The **Timeline** runs the scene clock. Under the clock is the time of the fiction at that instant (11:47 PM in the example); tap the clock to type an exact instant. **Start**, **Stop** and **Restart** run every preview together; **Jump to** and the ruler move them to an instant. Keyboard, with the focus on the panel: **K** starts and stops the clock, **G** goes to **Jump to**.
 
 Each device has a lane with the screens it shows and when, and the variables have one of their own:
 
@@ -14,7 +14,7 @@ Each device has a lane with the screens it shows and when, and the variables hav
 
 ## Takes
 
-![The Takes panel: the attempts of Toma 1, with Record what the actor does on and attempt 1 marked Editor](img/takes.png)
+![The Takes panel: the attempts of Take 1, with Record what the actor does on and attempt 1 marked Editor](img/takes.png)
 
 The **Takes** panel (open it from **Panels**) lists the takes of the scene; **+ Take** adds one. Each take has:
 

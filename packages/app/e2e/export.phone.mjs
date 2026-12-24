@@ -20,7 +20,7 @@ const step = (label, data) => console.log(`  ${label}${data === undefined ? '' :
 
 adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
 adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
-const url = `http://localhost:${PORT}/?editor&mute&t=${Date.now()}`;
+const url = `http://localhost:${PORT}/?example=marta&editor&mute&t=${Date.now()}`;
 adb('shell', `am start -a android.intent.action.VIEW -d '${url}' com.android.chrome`);
 
 /** Catches the next download of the page instead of letting Chrome save it on the phone. */

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
-const EDITOR = `${BASE}?editor&mute`;
+const EDITOR = `${BASE}?example=marta&editor&mute`;
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 function firefoxPath() {

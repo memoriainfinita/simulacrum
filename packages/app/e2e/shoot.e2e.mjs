@@ -43,7 +43,7 @@ async function run(name) {
   const step = (label) => console.log(`  ${name}: ${label}`);
   const ed = (fn, arg) => page.evaluate(fn, arg);
   try {
-    await page.goto(`${BASE}?editor&mute`);
+    await page.goto(`${BASE}?example=marta&editor&mute`);
     await page.waitForFunction(() => globalThis.simEditor?.dock.value && document.querySelector('.dv-tab') !== null, null, { timeout: 20000 });
 
     // Slate (AP): on, in the corner, at 30 %; one step each.

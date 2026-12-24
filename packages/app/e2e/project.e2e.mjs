@@ -55,7 +55,7 @@ async function run(name, downloads) {
   const step = (label) => console.log(`  ${name}: ${label}`);
   try {
     // Inicio is the app's first screen.
-    await page.goto(BASE);
+    await page.goto(`${BASE}?example=marta`);
     await homeReady(page);
     assert.equal(await cards(page).count(), 0);
     await page.getByText('Todavía no hay proyectos en este navegador.').waitFor();
@@ -130,7 +130,7 @@ async function run(name, downloads) {
     step('the imported project opens with its media and the change');
 
     // Rename and delete from Inicio.
-    await page.goto(BASE);
+    await page.goto(`${BASE}?example=marta`);
     await homeReady(page);
     await cardMenu(page, 'Llamada de Marta (3)', 'Cambiar nombre');
     await page.getByLabel('Nombre del proyecto').fill('Ensayo');
@@ -157,7 +157,7 @@ async function run(name, downloads) {
     step('Nuevo proyecto: one scene, the device chosen, an empty map');
 
     // A backup of how it was on opening, recovered as a project of its own.
-    await page.goto(`${BASE}?editor&project=${first}`);
+    await page.goto(`${BASE}?example=marta&editor&project=${first}`);
     await editorReady(page);
     await menu(page, 'Ajustes');
     const settings = page.getByRole('dialog', { name: 'Ajustes' });
@@ -204,10 +204,10 @@ async function run(name, downloads) {
       await saveProjectAndMeta(p.id, p);
       return p.id;
     });
-    await page.goto(`${BASE}?editor&project=${newer}`);
+    await page.goto(`${BASE}?example=marta&editor&project=${newer}`);
     await page.getByRole('heading', { name: 'Proyecto de una versión más nueva' }).waitFor();
     await page.getByRole('button', { name: 'Buscar actualización' }).waitFor();
-    await page.goto(`${BASE}?editor&project=p-nothing`);
+    await page.goto(`${BASE}?example=marta&editor&project=p-nothing`);
     await page.getByRole('heading', { name: 'No existe ese proyecto' }).waitFor();
     step('a later format and a missing project do not open, and say why');
 

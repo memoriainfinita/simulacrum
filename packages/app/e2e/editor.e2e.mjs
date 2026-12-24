@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
-const EDITOR = `${BASE}?editor&mute`;
+const EDITOR = `${BASE}?example=marta&editor&mute`;
 
 function firefoxPath() {
   if (process.env.FIREFOX_PATH) return process.env.FIREFOX_PATH;
@@ -50,7 +50,7 @@ async function run(name) {
   const step = (label) => console.log(`  ${name}: ${label}`);
   try {
     // The actor does not load the dock.
-    await page.goto(`${BASE}?actor&mute`);
+    await page.goto(`${BASE}?example=marta&actor&mute`);
     await page.waitForSelector('[data-device]');
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.dv-tab'))), false, 'actor without dock styles');
     step('actor page without the dock');

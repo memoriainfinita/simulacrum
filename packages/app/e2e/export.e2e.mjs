@@ -14,7 +14,7 @@ import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny'
 import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
-const EDITOR = `${BASE}?editor&mute`;
+const EDITOR = `${BASE}?example=marta&editor&mute`;
 
 function firefoxPath() {
   if (process.env.FIREFOX_PATH) return process.env.FIREFOX_PATH;

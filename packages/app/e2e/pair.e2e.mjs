@@ -42,7 +42,7 @@ function watch(page, errors, who) {
 async function openCentral(browser, errors) {
   const page = await (await browser.newContext({ locale: 'es-ES' })).newPage();
   watch(page, errors, 'central');
-  await page.goto(`${BASE}?editor&mute`);
+  await page.goto(`${BASE}?example=marta&editor&mute`);
   await page.waitForFunction(() => globalThis.simEditor?.dock.value && document.querySelector('.dv-tab') !== null, null, { timeout: 20000 });
   await page.getByRole('button', { name: 'Proyecto', exact: true }).click();
   await page.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();
@@ -102,7 +102,7 @@ async function pair(centralName, joinerName) {
     assert.notEqual(second, offer, 'a fresh offer for the next device');
     const other = await (await b.newContext({ locale: 'es-ES' })).newPage();
     watch(other, errors, 'operator');
-    await other.goto(BASE);
+    await other.goto(`${BASE}?example=marta`);
     const card = other.locator('.sim-join-card');
     await card.getByLabel('Código de la oferta').fill(`${BASE}?join#${second}`);
     await card.getByLabel('Código de la oferta').press('Tab');
@@ -1219,10 +1219,10 @@ async function solo() {
     const page = await (await browser.newContext({ locale: 'es-ES' })).newPage();
     watch(page, errors, 'solo');
     // The editor keeps a copy of the example in this browser.
-    await page.goto(`${BASE}?editor&mute`);
+    await page.goto(`${BASE}?example=marta&editor&mute`);
     await page.waitForFunction(() => globalThis.simEditor?.dock.value, null, { timeout: 20000 });
     const id = await page.evaluate(() => globalThis.simEditor.store.project.value.id);
-    await page.goto(BASE);
+    await page.goto(`${BASE}?example=marta`);
     await page.locator('.sim-card-menu-button').first().click();
     await page.getByRole('menuitem', { name: 'Reproducir aquí…' }).click();
     await page.waitForURL(new RegExp(`\\?play&project=${id}$`));
@@ -1298,7 +1298,7 @@ async function resize(name) {
   try {
     const page = await (await browser.newContext({ locale: 'es-ES', viewport: { width: 1280, height: 800 } })).newPage();
     watch(page, errors, 'editor');
-    await page.goto(`${BASE}?editor&mute`);
+    await page.goto(`${BASE}?example=marta&editor&mute`);
     await page.waitForFunction(() => globalThis.simEditor?.dock.value && document.querySelector('.dv-tab') !== null, null, { timeout: 20000 });
     // Each waits until the editor has redrawn in that layout, not only until the window has its size.
     const wide = () => page.setViewportSize({ width: 1280, height: 800 }).then(() => page.locator('.sim-phone').waitFor({ state: 'detached', timeout: 5000 }));

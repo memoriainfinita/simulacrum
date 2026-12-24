@@ -1,0 +1,2341 @@
+{
+ "formatVersion": 5,
+ "id": "example-this-is-not-a-test",
+ "name": "This Is Not a Test",
+ "systems": [
+  {
+   "id": "sys-light",
+   "name": "Móvil claro",
+   "path": "systems/movil-claro"
+  },
+  {
+   "id": "sys-dark",
+   "name": "Móvil oscuro",
+   "path": "systems/movil-oscuro"
+  },
+  {
+   "id": "sys-desktop",
+   "name": "Escritorio oscuro",
+   "path": "systems/escritorio-oscuro"
+  }
+ ],
+ "media": [
+  {
+   "id": "m-leo",
+   "name": "Leo",
+   "kind": "image",
+   "file": "assets/leo.png",
+   "width": 512,
+   "height": 512,
+   "bytes": 1531,
+   "hash": "49f1532e02c03ebd09721f1d35279e051de036602813791cde47d2f8094cb8cd"
+  },
+  {
+   "id": "m-maya",
+   "name": "Maya",
+   "kind": "image",
+   "file": "assets/maya.png",
+   "width": 512,
+   "height": 512,
+   "bytes": 5210,
+   "hash": "7ac33d083b155d358683f55fd653f938b9771bdf904b532f504d79580d68b22f"
+  },
+  {
+   "id": "m-show",
+   "name": "Night Waters",
+   "kind": "video",
+   "file": "assets/show.webm",
+   "durationUs": 8000000,
+   "width": 1920,
+   "height": 1080,
+   "bytes": 132349,
+   "hash": "32e8a03d267f357428e2662c8b2c85392f44588d1fa9e36ab901a4edbce385b5"
+  },
+  {
+   "id": "m-bars",
+   "name": "Colour bars",
+   "kind": "image",
+   "file": "assets/bars.png",
+   "width": 1920,
+   "height": 1080,
+   "bytes": 18875,
+   "hash": "214037180d062d6960585e0b3fe4a44543c232cec86df9f729a993be269c096a"
+  },
+  {
+   "id": "m-emergency",
+   "name": "Emergency broadcast",
+   "kind": "image",
+   "file": "assets/emergency.png",
+   "width": 1920,
+   "height": 1080,
+   "bytes": 63231,
+   "hash": "2c934f9e77b8c9a4967753b2b250bc3da01493876705e69328bfdf255cc9f2ed"
+  },
+  {
+   "id": "m-ring",
+   "name": "Ringtone",
+   "kind": "sound",
+   "file": "assets/ring.ogg",
+   "durationUs": 4006500,
+   "bytes": 26303,
+   "hash": "659ccc3ac1408afb241abc3db059b7de47f6e7b89cd4ba5f81ee8ec6bcbb035e"
+  },
+  {
+   "id": "m-ping",
+   "name": "Message",
+   "kind": "sound",
+   "file": "assets/ping.ogg",
+   "durationUs": 506500,
+   "bytes": 6266,
+   "hash": "02e5fa3c7c576ad29b90ebaf91b3d225d25d3210af4c3fb34e0a74c47755586c"
+  },
+  {
+   "id": "m-alert",
+   "name": "Alert tone",
+   "kind": "sound",
+   "file": "assets/alert.ogg",
+   "durationUs": 4006500,
+   "bytes": 24152,
+   "hash": "6346c5ecf15142a4302fd33a3418ca3fa35f1d24ca5b0e189e4493b73e2cd9c8"
+  },
+  {
+   "id": "m-tone",
+   "name": "Test tone",
+   "kind": "sound",
+   "file": "assets/test-tone.ogg",
+   "durationUs": 6006500,
+   "bytes": 77288,
+   "hash": "d831725e42728bbd9d48e2b867e5f665b03061fec18b0f300fe899d27c0db1f5"
+  },
+  {
+   "id": "m-ended",
+   "name": "Call ended",
+   "kind": "sound",
+   "file": "assets/call-ended.ogg",
+   "durationUs": 906500,
+   "bytes": 9526,
+   "hash": "8335b6a60e2c4777eaf93428f5a5199efc3896abac7a067381811bca21c2eacd"
+  }
+ ],
+ "devices": [
+  {
+   "id": "dev-maya",
+   "name": "Maya's phone",
+   "type": "phone",
+   "touchscreen": true,
+   "profile": {
+    "width": 390,
+    "height": 844,
+    "orientation": "portrait",
+    "safeArea": {
+     "top": 47,
+     "right": 0,
+     "bottom": 34,
+     "left": 0
+    },
+    "letterbox": "black",
+    "systemId": "sys-light"
+   },
+   "idleScreen": "black",
+   "simulation": {
+    "hiddenGesture": {
+     "corner": "topRight",
+     "holdUs": 2000000,
+     "sizePx": 64,
+     "keys": []
+    },
+    "undefinedTap": "flash",
+    "flashUs": 120000,
+    "scripted": true,
+    "scriptedTyping": "letter",
+    "emulatedKeyboard": true,
+    "autoStartDelayUs": 0
+   }
+  },
+  {
+   "id": "dev-leo",
+   "name": "Leo's phone",
+   "type": "phone",
+   "touchscreen": true,
+   "profile": {
+    "width": 390,
+    "height": 844,
+    "orientation": "portrait",
+    "safeArea": {
+     "top": 47,
+     "right": 0,
+     "bottom": 34,
+     "left": 0
+    },
+    "letterbox": "black",
+    "systemId": "sys-dark"
+   },
+   "idleScreen": "black",
+   "simulation": {
+    "hiddenGesture": {
+     "corner": "topRight",
+     "holdUs": 2000000,
+     "sizePx": 64,
+     "keys": []
+    },
+    "undefinedTap": "flash",
+    "flashUs": 120000,
+    "scripted": true,
+    "scriptedTyping": "letter",
+    "emulatedKeyboard": true,
+    "autoStartDelayUs": 0
+   }
+  },
+  {
+   "id": "dev-tv",
+   "name": "Living room TV",
+   "type": "monitor",
+   "touchscreen": false,
+   "profile": {
+    "width": 1920,
+    "height": 1080,
+    "orientation": "landscape",
+    "safeArea": {
+     "top": 0,
+     "right": 0,
+     "bottom": 0,
+     "left": 0
+    },
+    "letterbox": "black",
+    "systemId": "sys-desktop"
+   },
+   "idleScreen": "black",
+   "simulation": {
+    "hiddenGesture": {
+     "corner": "topLeft",
+     "holdUs": 2000000,
+     "sizePx": 64,
+     "keys": [
+      "Control",
+      "Alt",
+      "Shift"
+     ]
+    },
+    "undefinedTap": "none",
+    "flashUs": 120000,
+    "scripted": true,
+    "scriptedTyping": "word",
+    "emulatedKeyboard": false,
+    "autoStartDelayUs": 0
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "id": "scene-1",
+   "name": "Scene 1",
+   "locale": "en-US",
+   "fiction": {
+    "mode": "running",
+    "start": "2026-11-07T23:47:00",
+    "battery": 38,
+    "signal": 4,
+    "wifi": 0,
+    "carrier": "Meridian"
+   },
+   "participants": [
+    {
+     "deviceId": "dev-maya",
+     "startScreenId": "s-maya-lock",
+     "screens": [
+      {
+       "id": "s-maya-lock",
+       "name": "Lock screen",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-lock",
+         "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 844
+         },
+         "rules": [],
+         "type": "system",
+         "role": "lockScreen",
+         "texts": {}
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-maya-unlock",
+         "event": {
+          "type": "swipe",
+          "direction": "up"
+         },
+         "actions": [
+          {
+           "type": "goTo",
+           "screenId": "s-maya-chat"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "s-maya-chat",
+       "name": "Chat",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-bar",
+         "frame": {
+          "x": 0,
+          "y": 47,
+          "w": 390,
+          "h": 64
+         },
+         "rules": [],
+         "type": "shape",
+         "style": {
+          "background": "color.surface"
+         }
+        },
+        {
+         "id": "e-maya-avatar",
+         "frame": {
+          "x": 16,
+          "y": 57,
+          "w": 44,
+          "h": 44
+         },
+         "rules": [],
+         "type": "image",
+         "mediaId": "m-leo",
+         "style": {
+          "radius": "22"
+         }
+        },
+        {
+         "id": "e-maya-name",
+         "frame": {
+          "x": 72,
+          "y": 67,
+          "w": 200,
+          "h": 28
+         },
+         "rules": [],
+         "type": "text",
+         "content": [
+          {
+           "text": "Leo"
+          }
+         ],
+         "style": {
+          "font": "typography.heading",
+          "color": "color.text"
+         }
+        },
+        {
+         "id": "e-maya-call",
+         "frame": {
+          "x": 296,
+          "y": 59,
+          "w": 78,
+          "h": 40
+         },
+         "rules": [
+          {
+           "id": "r-maya-call",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "if",
+             "condition": {
+              "type": "compare",
+              "variableId": "v-network",
+              "op": "eq",
+              "value": true
+             },
+             "then": [
+              {
+               "type": "goTo",
+               "screenId": "s-maya-calling"
+              },
+              {
+               "type": "sendMessage",
+               "messageId": "msg-maya-calls"
+              }
+             ],
+             "else": [
+              {
+               "type": "goTo",
+               "screenId": "s-maya-noservice"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "Call"
+          }
+         ],
+         "style": {
+          "background": "color.success",
+          "color": "#ffffff",
+          "radius": "20"
+         }
+        },
+        {
+         "id": "e-maya-conv",
+         "frame": {
+          "x": 0,
+          "y": 111,
+          "w": 390,
+          "h": 699
+         },
+         "rules": [
+          {
+           "id": "r-maya-sent",
+           "event": {
+            "type": "textSent"
+           },
+           "actions": [
+            {
+             "type": "if",
+             "condition": {
+              "type": "compare",
+              "variableId": "v-maya-sent",
+              "op": "eq",
+              "value": 0
+             },
+             "then": [
+              {
+               "type": "sendMessage",
+               "messageId": "msg-maya-1"
+              }
+             ],
+             "else": [
+              {
+               "type": "sendMessage",
+               "messageId": "msg-maya-2"
+              }
+             ]
+            },
+            {
+             "type": "incrementVariable",
+             "variableId": "v-maya-sent",
+             "by": 1
+            }
+           ]
+          }
+         ],
+         "type": "conversation",
+         "contact": "Leo",
+         "readWhen": "reply",
+         "items": [
+          {
+           "id": "m1",
+           "from": "contact",
+           "text": "You up?",
+           "arrival": {
+            "after": "message",
+            "messageId": "msg-leo-1"
+           },
+           "typingUs": 0
+          },
+          {
+           "id": "m2",
+           "from": "actor",
+           "text": "Yeah, why?",
+           "arrival": {
+            "after": "textSent"
+           },
+           "typingUs": 0
+          },
+          {
+           "id": "m3",
+           "from": "contact",
+           "text": "Turn on the news.",
+           "arrival": {
+            "after": "message",
+            "messageId": "msg-leo-2"
+           },
+           "typingUs": 1200000
+          },
+          {
+           "id": "m4",
+           "from": "contact",
+           "text": "Any channel. Now.",
+           "arrival": {
+            "after": "message",
+            "messageId": "msg-leo-3"
+           },
+           "typingUs": 1000000
+          },
+          {
+           "id": "m5",
+           "from": "actor",
+           "text": "What's going on? You're scaring me",
+           "arrival": {
+            "after": "textSent"
+           },
+           "typingUs": 0
+          }
+         ]
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-maya-calling",
+       "name": "Calling",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-calling-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Leo"
+           }
+          ],
+          "text": [
+           {
+            "text": "Calling…"
+           }
+          ]
+         },
+         "iconMediaId": "m-leo"
+        },
+        {
+         "id": "e-maya-calling-end",
+         "frame": {
+          "x": 150,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-maya-calling-end",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "playSound",
+             "mediaId": "m-ended",
+             "loop": false
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-maya-chat"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-maya-hangs-up"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "End"
+          }
+         ],
+         "style": {
+          "background": "color.danger",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-maya-incoming",
+       "name": "Incoming call",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-incoming-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Leo"
+           }
+          ],
+          "text": [
+           {
+            "text": "Incoming call"
+           }
+          ]
+         },
+         "iconMediaId": "m-leo"
+        },
+        {
+         "id": "e-maya-decline",
+         "frame": {
+          "x": 60,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-maya-decline",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-maya-chat"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-maya-hangs-up"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "Decline"
+          }
+         ],
+         "style": {
+          "background": "color.danger",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        },
+        {
+         "id": "e-maya-accept",
+         "frame": {
+          "x": 240,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-maya-accept",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-maya-oncall"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-maya-answers"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "Accept"
+          }
+         ],
+         "style": {
+          "background": "color.success",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-maya-oncall",
+       "name": "In call",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-oncall-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Leo"
+           }
+          ],
+          "text": [
+           {
+            "marker": "screenTime"
+           }
+          ]
+         },
+         "iconMediaId": "m-leo"
+        },
+        {
+         "id": "e-maya-oncall-end",
+         "frame": {
+          "x": 150,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-maya-oncall-end",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "playSound",
+             "mediaId": "m-ended",
+             "loop": false
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-maya-chat"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-maya-hangs-up"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "End"
+          }
+         ],
+         "style": {
+          "background": "color.danger",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-maya-failed",
+       "name": "Call failed",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-failed-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Leo"
+           }
+          ],
+          "text": [
+           {
+            "text": "Call failed"
+           }
+          ]
+         },
+         "iconMediaId": "m-leo"
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-maya-failed-back",
+         "event": {
+          "type": "tap"
+         },
+         "actions": [
+          {
+           "type": "goTo",
+           "screenId": "s-maya-chat"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "s-maya-noservice",
+       "name": "No service",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-noservice-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Leo"
+           }
+          ],
+          "text": [
+           {
+            "text": "No service"
+           }
+          ]
+         },
+         "iconMediaId": "m-leo"
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-maya-noservice-back",
+         "event": {
+          "type": "screenTime",
+          "atUs": 3000000
+         },
+         "actions": [
+          {
+           "type": "goTo",
+           "screenId": "s-maya-chat"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "s-maya-alert",
+       "name": "Emergency alert",
+       "kind": "overlay",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-maya-alert",
+         "frame": {
+          "x": 20,
+          "y": 230,
+          "w": 350,
+          "h": 180
+         },
+         "rules": [],
+         "type": "system",
+         "role": "dialog",
+         "texts": {
+          "title": [
+           {
+            "text": "Emergency Alert"
+           }
+          ],
+          "text": [
+           {
+            "text": "Civil Alert Network: shelter in place now. Stay indoors, away from doors and windows. This is not a test."
+           }
+          ]
+         }
+        },
+        {
+         "id": "e-maya-alert-ok",
+         "frame": {
+          "x": 238,
+          "y": 357,
+          "w": 112,
+          "h": 36
+         },
+         "rules": [
+          {
+           "id": "r-maya-alert-ok",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound",
+             "mediaId": "m-alert"
+            },
+            {
+             "type": "closePopup"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "OK"
+          }
+         ],
+         "style": {
+          "background": "color.accent",
+          "color": "#ffffff",
+          "radius": "20"
+         }
+        }
+       ],
+       "rules": []
+      }
+     ],
+     "rules": [
+      {
+       "id": "r-maya-first",
+       "name": "First message, on the lock screen",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-leo-1"
+       },
+       "condition": {
+        "type": "onScreen",
+        "screenId": "s-maya-lock"
+       },
+       "actions": [
+        {
+         "type": "playSound",
+         "mediaId": "m-ping",
+         "loop": false
+        },
+        {
+         "type": "notify",
+         "app": "Messages",
+         "title": [
+          {
+           "text": "Leo"
+          }
+         ],
+         "text": [
+          {
+           "text": "You up?"
+          }
+         ],
+         "iconMediaId": "m-leo",
+         "onTap": [
+          {
+           "type": "goTo",
+           "screenId": "s-maya-chat"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "r-maya-ping-1",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-leo-2"
+       },
+       "actions": [
+        {
+         "type": "playSound",
+         "mediaId": "m-ping",
+         "loop": false
+        }
+       ]
+      },
+      {
+       "id": "r-maya-ping-2",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-leo-3"
+       },
+       "actions": [
+        {
+         "type": "playSound",
+         "mediaId": "m-ping",
+         "loop": false
+        }
+       ]
+      },
+      {
+       "id": "r-maya-rings",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-leo-calls"
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-maya-incoming"
+        },
+        {
+         "type": "playSound",
+         "mediaId": "m-ring",
+         "loop": true
+        }
+       ]
+      },
+      {
+       "id": "r-maya-answered",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-leo-answers"
+       },
+       "condition": {
+        "type": "onScreen",
+        "screenId": "s-maya-calling"
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-maya-oncall"
+        }
+       ]
+      },
+      {
+       "id": "r-maya-hung-up",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-leo-hangs-up"
+       },
+       "condition": {
+        "type": "any",
+        "of": [
+         {
+          "type": "onScreen",
+          "screenId": "s-maya-calling"
+         },
+         {
+          "type": "onScreen",
+          "screenId": "s-maya-incoming"
+         },
+         {
+          "type": "onScreen",
+          "screenId": "s-maya-oncall"
+         }
+        ]
+       },
+       "actions": [
+        {
+         "type": "stopSound"
+        },
+        {
+         "type": "playSound",
+         "mediaId": "m-ended",
+         "loop": false
+        },
+        {
+         "type": "goTo",
+         "screenId": "s-maya-chat"
+        }
+       ]
+      },
+      {
+       "id": "r-maya-cut",
+       "name": "The network goes down",
+       "event": {
+        "type": "variableChanged",
+        "variableId": "v-network"
+       },
+       "condition": {
+        "type": "compare",
+        "variableId": "v-network",
+        "op": "eq",
+        "value": false
+       },
+       "actions": [
+        {
+         "type": "setVariable",
+         "variableId": "system:signal",
+         "value": 0
+        },
+        {
+         "type": "if",
+         "condition": {
+          "type": "any",
+          "of": [
+           {
+            "type": "onScreen",
+            "screenId": "s-maya-calling"
+           },
+           {
+            "type": "onScreen",
+            "screenId": "s-maya-incoming"
+           },
+           {
+            "type": "onScreen",
+            "screenId": "s-maya-oncall"
+           }
+          ]
+         },
+         "then": [
+          {
+           "type": "stopSound"
+          },
+          {
+           "type": "playSound",
+           "mediaId": "m-ended",
+           "loop": false
+          },
+          {
+           "type": "goTo",
+           "screenId": "s-maya-failed"
+          }
+         ],
+         "else": []
+        }
+       ]
+      },
+      {
+       "id": "r-maya-alert",
+       "name": "Emergency alert",
+       "event": {
+        "type": "variableChanged",
+        "variableId": "v-alert"
+       },
+       "condition": {
+        "type": "compare",
+        "variableId": "v-alert",
+        "op": "eq",
+        "value": true
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-maya-alert"
+        },
+        {
+         "type": "playSound",
+         "mediaId": "m-alert",
+         "loop": true
+        },
+        {
+         "type": "vibrate",
+         "patternUs": [
+          1000000,
+          300000,
+          1000000,
+          300000,
+          1000000
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "deviceId": "dev-leo",
+     "system": {
+      "battery": 21
+     },
+     "startScreenId": "s-leo-chat",
+     "screens": [
+      {
+       "id": "s-leo-chat",
+       "name": "Chat",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-bar",
+         "frame": {
+          "x": 0,
+          "y": 47,
+          "w": 390,
+          "h": 64
+         },
+         "rules": [],
+         "type": "shape",
+         "style": {
+          "background": "color.surface"
+         }
+        },
+        {
+         "id": "e-leo-avatar",
+         "frame": {
+          "x": 16,
+          "y": 57,
+          "w": 44,
+          "h": 44
+         },
+         "rules": [],
+         "type": "image",
+         "mediaId": "m-maya",
+         "style": {
+          "radius": "22"
+         }
+        },
+        {
+         "id": "e-leo-name",
+         "frame": {
+          "x": 72,
+          "y": 67,
+          "w": 200,
+          "h": 28
+         },
+         "rules": [],
+         "type": "text",
+         "content": [
+          {
+           "text": "Maya"
+          }
+         ],
+         "style": {
+          "font": "typography.heading",
+          "color": "color.text"
+         }
+        },
+        {
+         "id": "e-leo-call",
+         "frame": {
+          "x": 296,
+          "y": 59,
+          "w": 78,
+          "h": 40
+         },
+         "rules": [
+          {
+           "id": "r-leo-call",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "if",
+             "condition": {
+              "type": "compare",
+              "variableId": "v-network",
+              "op": "eq",
+              "value": true
+             },
+             "then": [
+              {
+               "type": "goTo",
+               "screenId": "s-leo-calling"
+              },
+              {
+               "type": "sendMessage",
+               "messageId": "msg-leo-calls"
+              }
+             ],
+             "else": [
+              {
+               "type": "goTo",
+               "screenId": "s-leo-noservice"
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "Call"
+          }
+         ],
+         "style": {
+          "background": "color.success",
+          "color": "#ffffff",
+          "radius": "20"
+         }
+        },
+        {
+         "id": "e-leo-conv",
+         "frame": {
+          "x": 0,
+          "y": 111,
+          "w": 390,
+          "h": 699
+         },
+         "rules": [
+          {
+           "id": "r-leo-sent",
+           "event": {
+            "type": "textSent"
+           },
+           "actions": [
+            {
+             "type": "if",
+             "condition": {
+              "type": "compare",
+              "variableId": "v-leo-sent",
+              "op": "eq",
+              "value": 0
+             },
+             "then": [
+              {
+               "type": "sendMessage",
+               "messageId": "msg-leo-1"
+              }
+             ],
+             "else": [
+              {
+               "type": "if",
+               "condition": {
+                "type": "compare",
+                "variableId": "v-leo-sent",
+                "op": "eq",
+                "value": 1
+               },
+               "then": [
+                {
+                 "type": "sendMessage",
+                 "messageId": "msg-leo-2"
+                }
+               ],
+               "else": [
+                {
+                 "type": "sendMessage",
+                 "messageId": "msg-leo-3"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "incrementVariable",
+             "variableId": "v-leo-sent",
+             "by": 1
+            }
+           ]
+          }
+         ],
+         "type": "conversation",
+         "contact": "Maya",
+         "readWhen": "reply",
+         "items": [
+          {
+           "id": "l1",
+           "from": "actor",
+           "text": "You up?",
+           "arrival": {
+            "after": "textSent"
+           },
+           "typingUs": 0
+          },
+          {
+           "id": "l2",
+           "from": "contact",
+           "text": "Yeah, why?",
+           "arrival": {
+            "after": "message",
+            "messageId": "msg-maya-1"
+           },
+           "typingUs": 1500000
+          },
+          {
+           "id": "l3",
+           "from": "actor",
+           "text": "Turn on the news.",
+           "arrival": {
+            "after": "textSent"
+           },
+           "typingUs": 0
+          },
+          {
+           "id": "l4",
+           "from": "actor",
+           "text": "Any channel. Now.",
+           "arrival": {
+            "after": "textSent"
+           },
+           "typingUs": 0
+          },
+          {
+           "id": "l5",
+           "from": "contact",
+           "text": "What's going on? You're scaring me",
+           "arrival": {
+            "after": "message",
+            "messageId": "msg-maya-2"
+           },
+           "typingUs": 2000000
+          }
+         ]
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-leo-calling",
+       "name": "Calling",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-calling-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Maya"
+           }
+          ],
+          "text": [
+           {
+            "text": "Calling…"
+           }
+          ]
+         },
+         "iconMediaId": "m-maya"
+        },
+        {
+         "id": "e-leo-calling-end",
+         "frame": {
+          "x": 150,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-leo-calling-end",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "playSound",
+             "mediaId": "m-ended",
+             "loop": false
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-leo-chat"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-leo-hangs-up"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "End"
+          }
+         ],
+         "style": {
+          "background": "color.danger",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-leo-incoming",
+       "name": "Incoming call",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-incoming-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Maya"
+           }
+          ],
+          "text": [
+           {
+            "text": "Incoming call"
+           }
+          ]
+         },
+         "iconMediaId": "m-maya"
+        },
+        {
+         "id": "e-leo-decline",
+         "frame": {
+          "x": 60,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-leo-decline",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-leo-chat"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-leo-hangs-up"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "Decline"
+          }
+         ],
+         "style": {
+          "background": "color.danger",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        },
+        {
+         "id": "e-leo-accept",
+         "frame": {
+          "x": 240,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-leo-accept",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-leo-oncall"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-leo-answers"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "Accept"
+          }
+         ],
+         "style": {
+          "background": "color.success",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-leo-oncall",
+       "name": "In call",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-oncall-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Maya"
+           }
+          ],
+          "text": [
+           {
+            "marker": "screenTime"
+           }
+          ]
+         },
+         "iconMediaId": "m-maya"
+        },
+        {
+         "id": "e-leo-oncall-end",
+         "frame": {
+          "x": 150,
+          "y": 700,
+          "w": 90,
+          "h": 90
+         },
+         "rules": [
+          {
+           "id": "r-leo-oncall-end",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound"
+            },
+            {
+             "type": "playSound",
+             "mediaId": "m-ended",
+             "loop": false
+            },
+            {
+             "type": "goTo",
+             "screenId": "s-leo-chat"
+            },
+            {
+             "type": "sendMessage",
+             "messageId": "msg-leo-hangs-up"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "End"
+          }
+         ],
+         "style": {
+          "background": "color.danger",
+          "color": "#ffffff",
+          "radius": "45"
+         }
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-leo-failed",
+       "name": "Call failed",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-failed-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Maya"
+           }
+          ],
+          "text": [
+           {
+            "text": "Call failed"
+           }
+          ]
+         },
+         "iconMediaId": "m-maya"
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-leo-failed-back",
+         "event": {
+          "type": "tap"
+         },
+         "actions": [
+          {
+           "type": "goTo",
+           "screenId": "s-leo-chat"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "s-leo-noservice",
+       "name": "No service",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-noservice-call",
+         "frame": {
+          "x": 0,
+          "y": 110,
+          "w": 390,
+          "h": 360
+         },
+         "rules": [],
+         "type": "system",
+         "role": "call",
+         "texts": {
+          "title": [
+           {
+            "text": "Maya"
+           }
+          ],
+          "text": [
+           {
+            "text": "No service"
+           }
+          ]
+         },
+         "iconMediaId": "m-maya"
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-leo-noservice-back",
+         "event": {
+          "type": "screenTime",
+          "atUs": 3000000
+         },
+         "actions": [
+          {
+           "type": "goTo",
+           "screenId": "s-leo-chat"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "s-leo-alert",
+       "name": "Emergency alert",
+       "kind": "overlay",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-leo-alert",
+         "frame": {
+          "x": 20,
+          "y": 230,
+          "w": 350,
+          "h": 180
+         },
+         "rules": [],
+         "type": "system",
+         "role": "dialog",
+         "texts": {
+          "title": [
+           {
+            "text": "Emergency Alert"
+           }
+          ],
+          "text": [
+           {
+            "text": "Civil Alert Network: shelter in place now. Stay indoors, away from doors and windows. This is not a test."
+           }
+          ]
+         }
+        },
+        {
+         "id": "e-leo-alert-ok",
+         "frame": {
+          "x": 238,
+          "y": 357,
+          "w": 112,
+          "h": 36
+         },
+         "rules": [
+          {
+           "id": "r-leo-alert-ok",
+           "event": {
+            "type": "tap"
+           },
+           "actions": [
+            {
+             "type": "stopSound",
+             "mediaId": "m-alert"
+            },
+            {
+             "type": "closePopup"
+            }
+           ]
+          }
+         ],
+         "type": "button",
+         "label": [
+          {
+           "text": "OK"
+          }
+         ],
+         "style": {
+          "background": "color.accent",
+          "color": "#ffffff",
+          "radius": "20"
+         }
+        }
+       ],
+       "rules": []
+      }
+     ],
+     "rules": [
+      {
+       "id": "r-leo-ping-1",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-maya-1"
+       },
+       "actions": [
+        {
+         "type": "playSound",
+         "mediaId": "m-ping",
+         "loop": false
+        }
+       ]
+      },
+      {
+       "id": "r-leo-ping-2",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-maya-2"
+       },
+       "actions": [
+        {
+         "type": "playSound",
+         "mediaId": "m-ping",
+         "loop": false
+        }
+       ]
+      },
+      {
+       "id": "r-leo-rings",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-maya-calls"
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-leo-incoming"
+        },
+        {
+         "type": "playSound",
+         "mediaId": "m-ring",
+         "loop": true
+        }
+       ]
+      },
+      {
+       "id": "r-leo-answered",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-maya-answers"
+       },
+       "condition": {
+        "type": "onScreen",
+        "screenId": "s-leo-calling"
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-leo-oncall"
+        }
+       ]
+      },
+      {
+       "id": "r-leo-hung-up",
+       "event": {
+        "type": "messageReceived",
+        "messageId": "msg-maya-hangs-up"
+       },
+       "condition": {
+        "type": "any",
+        "of": [
+         {
+          "type": "onScreen",
+          "screenId": "s-leo-calling"
+         },
+         {
+          "type": "onScreen",
+          "screenId": "s-leo-incoming"
+         },
+         {
+          "type": "onScreen",
+          "screenId": "s-leo-oncall"
+         }
+        ]
+       },
+       "actions": [
+        {
+         "type": "stopSound"
+        },
+        {
+         "type": "playSound",
+         "mediaId": "m-ended",
+         "loop": false
+        },
+        {
+         "type": "goTo",
+         "screenId": "s-leo-chat"
+        }
+       ]
+      },
+      {
+       "id": "r-leo-cut",
+       "name": "The network goes down",
+       "event": {
+        "type": "variableChanged",
+        "variableId": "v-network"
+       },
+       "condition": {
+        "type": "compare",
+        "variableId": "v-network",
+        "op": "eq",
+        "value": false
+       },
+       "actions": [
+        {
+         "type": "setVariable",
+         "variableId": "system:signal",
+         "value": 0
+        },
+        {
+         "type": "if",
+         "condition": {
+          "type": "any",
+          "of": [
+           {
+            "type": "onScreen",
+            "screenId": "s-leo-calling"
+           },
+           {
+            "type": "onScreen",
+            "screenId": "s-leo-incoming"
+           },
+           {
+            "type": "onScreen",
+            "screenId": "s-leo-oncall"
+           }
+          ]
+         },
+         "then": [
+          {
+           "type": "stopSound"
+          },
+          {
+           "type": "playSound",
+           "mediaId": "m-ended",
+           "loop": false
+          },
+          {
+           "type": "goTo",
+           "screenId": "s-leo-failed"
+          }
+         ],
+         "else": []
+        }
+       ]
+      },
+      {
+       "id": "r-leo-alert",
+       "name": "Emergency alert",
+       "event": {
+        "type": "variableChanged",
+        "variableId": "v-alert"
+       },
+       "condition": {
+        "type": "compare",
+        "variableId": "v-alert",
+        "op": "eq",
+        "value": true
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-leo-alert"
+        },
+        {
+         "type": "playSound",
+         "mediaId": "m-alert",
+         "loop": true
+        },
+        {
+         "type": "vibrate",
+         "patternUs": [
+          1000000,
+          300000,
+          1000000,
+          300000,
+          1000000
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "deviceId": "dev-tv",
+     "startScreenId": "s-tv-show",
+     "screens": [
+      {
+       "id": "s-tv-show",
+       "name": "Night Waters",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-tv-show",
+         "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+         },
+         "rules": [],
+         "type": "video",
+         "mediaId": "m-show",
+         "loop": true,
+         "autoplay": true
+        }
+       ],
+       "rules": []
+      },
+      {
+       "id": "s-tv-bars",
+       "name": "Colour bars",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-tv-bars",
+         "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+         },
+         "rules": [],
+         "type": "image",
+         "mediaId": "m-bars"
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-tv-tone",
+         "event": {
+          "type": "screenShown"
+         },
+         "actions": [
+          {
+           "type": "playSound",
+           "mediaId": "m-tone",
+           "loop": true
+          }
+         ]
+        },
+        {
+         "id": "r-tv-broadcast",
+         "event": {
+          "type": "screenTime",
+          "atUs": 6000000
+         },
+         "actions": [
+          {
+           "type": "stopSound"
+          },
+          {
+           "type": "goTo",
+           "screenId": "s-tv-emergency",
+           "transition": {
+            "type": "none"
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "s-tv-emergency",
+       "name": "Emergency broadcast",
+       "kind": "normal",
+       "mode": "build",
+       "elements": [
+        {
+         "id": "e-tv-emergency",
+         "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 1080
+         },
+         "rules": [],
+         "type": "image",
+         "mediaId": "m-emergency"
+        }
+       ],
+       "rules": [
+        {
+         "id": "r-tv-alert",
+         "event": {
+          "type": "screenShown"
+         },
+         "actions": [
+          {
+           "type": "playSound",
+           "mediaId": "m-alert",
+           "loop": false
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "rules": [
+      {
+       "id": "r-tv-cut",
+       "name": "The broadcast is cut",
+       "event": {
+        "type": "variableChanged",
+        "variableId": "v-alert"
+       },
+       "condition": {
+        "type": "compare",
+        "variableId": "v-alert",
+        "op": "eq",
+        "value": true
+       },
+       "actions": [
+        {
+         "type": "goTo",
+         "screenId": "s-tv-bars",
+         "transition": {
+          "type": "none"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "variables": [
+    {
+     "id": "v-network",
+     "name": "network up",
+     "type": "boolean",
+     "initial": true,
+     "showInOperator": true
+    },
+    {
+     "id": "v-alert",
+     "name": "emergency alert",
+     "type": "boolean",
+     "initial": false,
+     "showInOperator": true
+    },
+    {
+     "id": "v-leo-sent",
+     "name": "Leo sent",
+     "type": "number",
+     "initial": 0,
+     "showInOperator": false
+    },
+    {
+     "id": "v-maya-sent",
+     "name": "Maya sent",
+     "type": "number",
+     "initial": 0,
+     "showInOperator": false
+    }
+   ],
+   "messages": [
+    {
+     "id": "msg-leo-1",
+     "name": "Leo: You up?",
+     "from": "dev-leo",
+     "to": "dev-maya"
+    },
+    {
+     "id": "msg-leo-2",
+     "name": "Leo: Turn on the news",
+     "from": "dev-leo",
+     "to": "dev-maya"
+    },
+    {
+     "id": "msg-leo-3",
+     "name": "Leo: Any channel",
+     "from": "dev-leo",
+     "to": "dev-maya"
+    },
+    {
+     "id": "msg-maya-1",
+     "name": "Maya: Yeah, why?",
+     "from": "dev-maya",
+     "to": "dev-leo"
+    },
+    {
+     "id": "msg-maya-2",
+     "name": "Maya: What's going on?",
+     "from": "dev-maya",
+     "to": "dev-leo"
+    },
+    {
+     "id": "msg-leo-calls",
+     "name": "Leo calls",
+     "from": "dev-leo",
+     "to": "dev-maya"
+    },
+    {
+     "id": "msg-leo-answers",
+     "name": "Leo answers",
+     "from": "dev-leo",
+     "to": "dev-maya"
+    },
+    {
+     "id": "msg-leo-hangs-up",
+     "name": "Leo hangs up",
+     "from": "dev-leo",
+     "to": "dev-maya"
+    },
+    {
+     "id": "msg-maya-calls",
+     "name": "Maya calls",
+     "from": "dev-maya",
+     "to": "dev-leo"
+    },
+    {
+     "id": "msg-maya-answers",
+     "name": "Maya answers",
+     "from": "dev-maya",
+     "to": "dev-leo"
+    },
+    {
+     "id": "msg-maya-hangs-up",
+     "name": "Maya hangs up",
+     "from": "dev-maya",
+     "to": "dev-leo"
+    }
+   ],
+   "commands": [],
+   "takes": [
+    {
+     "id": "take-1",
+     "name": "Take 1",
+     "durationUs": 120000000,
+     "notes": "The whole scene. Leo types first, on action. He calls once Maya asks what is going on. On the director's cue, switch “network up” off mid-sentence: the call drops on both phones. Switch “emergency alert” on when Maya turns to the TV. Maya tries to call back: no service.",
+     "initial": {
+      "variables": {},
+      "startScreens": {}
+     },
+     "recordings": []
+    },
+    {
+     "id": "take-2",
+     "name": "Alert insert",
+     "durationUs": 20000000,
+     "notes": "Insert on Maya's phone, on the lock screen with the network already down. Switch “emergency alert” on after a beat.",
+     "initial": {
+      "variables": {
+       "v-network": false,
+       "system:signal": 0
+      },
+      "startScreens": {
+       "dev-maya": "s-maya-lock"
+      }
+     },
+     "recordings": []
+    },
+    {
+     "id": "take-3",
+     "name": "TV insert",
+     "durationUs": 20000000,
+     "notes": "Insert on the TV. Switch “emergency alert” on: the colour bars hold 6 s before the emergency broadcast.",
+     "initial": {
+      "variables": {},
+      "startScreens": {
+       "dev-tv": "s-tv-show"
+      }
+     },
+     "recordings": []
+    }
+   ],
+   "recordInputs": true,
+   "slate": {
+    "enabled": true,
+    "durationUs": 500000,
+    "layout": "full",
+    "size": 0.25,
+    "deviceIds": [
+     "dev-maya",
+     "dev-leo",
+     "dev-tv"
+    ]
+   }
+  }
+ ],
+ "trash": []
+}

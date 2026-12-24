@@ -41,7 +41,7 @@ try {
   const central = await (await pc.newContext({ locale: 'es-ES' })).newPage();
   const errors = [];
   central.on('pageerror', (e) => errors.push(`pc: ${e}`));
-  await central.goto(`${BASE}?editor&mute`);
+  await central.goto(`${BASE}?example=marta&editor&mute`);
   await central.waitForFunction(() => globalThis.simEditor?.dock.value && document.querySelector('.dv-tab') !== null, null, { timeout: 20000 });
   await central.getByRole('button', { name: 'Proyecto', exact: true }).click();
   await central.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();

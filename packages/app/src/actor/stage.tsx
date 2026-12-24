@@ -233,14 +233,18 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
   const focus = state.focus === null ? undefined : ctx.elements.get(state.focus);
   const showKeyboard = device.simulation.emulatedKeyboard && focus !== undefined && isTypingElement(focus.element) && !view.preRoll;
   // As a phone resizes the app above its keyboard: the screens move up just
-  // enough for the focused element to end above the keyboard.
+  // enough for the focused element to end above the keyboard. A conversation
+  // is the app's own chat: it gets shorter instead, and its header stays.
   const kbRef = useRef<HTMLDivElement>(null);
   const [kbHeight, setKbHeight] = useState(0);
   useLayoutEffect(() => {
     const h = showKeyboard ? (kbRef.current?.offsetHeight ?? 0) : 0;
     if (h !== kbHeight) setKbHeight(h);
   });
-  const lift = showKeyboard && focus ? Math.max(0, focus.element.frame.y + focus.element.frame.h + 8 - (H - safeArea.bottom - kbHeight)) : 0;
+  const over = showKeyboard && focus ? Math.max(0, focus.element.frame.y + focus.element.frame.h + 8 - (H - safeArea.bottom - kbHeight)) : 0;
+  const shrinks = focus?.element.type === 'conversation';
+  const lift = shrinks ? 0 : over;
+  const dk: DrawContext = shrinks && over > 0 ? { ...d, keyboardCover: { elementId: focus.element.id, px: over } } : d;
 
   if (view.preRoll) {
     return view.slate ? <Slate host={host} frame={frame} d={d} /> : <IdleScreen host={host} frame={frame} pack={pack} files={files} />;
@@ -250,10 +254,10 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
   return (
     <>
       <div data-screens style={{ position: 'absolute', inset: 0, transform: lift ? `translateY(${-lift}px)` : undefined }}>
-      {under && <ScreenView screen={under} d={d} />}
-      {base && <ScreenView screen={base} d={d} style={enterCss} />}
-      {leaving && <ScreenView screen={leaving} d={d} style={leavingCss} />}
-      {popup && <ScreenView screen={popup} d={d} style={popupCss} />}
+      {under && <ScreenView screen={under} d={dk} />}
+      {base && <ScreenView screen={base} d={dk} style={enterCss} />}
+      {leaving && <ScreenView screen={leaving} d={dk} style={leavingCss} />}
+      {popup && <ScreenView screen={popup} d={dk} style={popupCss} />}
       </div>
       {bar && partCtx && (
         <div

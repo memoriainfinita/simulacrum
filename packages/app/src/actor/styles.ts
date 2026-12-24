@@ -55,3 +55,21 @@ export function elementCss(pack: SystemPack | null, style: Record<string, string
 export function role(pack: SystemPack | null, ref: string, fallback: string): string {
   return (pack && resolveToken(pack, ref)) ?? fallback;
 }
+
+/**
+ * Black or white, whichever reads better on a colour given as #rgb or
+ * #rrggbb (WCAG relative luminance); undefined for any other form, which
+ * keeps the inherited colour.
+ */
+export function readableOn(colour: string): string | undefined {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim());
+  if (!m) return undefined;
+  const hex = m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join('') : m[1]!;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  // Contrast with white is (1.05)/(L+0.05), with black (L+0.05)/0.05: equal at L ≈ 0.179.
+  return lum > 0.179 ? '#000000' : '#ffffff';
+}

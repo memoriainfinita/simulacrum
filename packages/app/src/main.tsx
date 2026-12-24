@@ -8,11 +8,14 @@
 // ?actor&scene=<id>&device=<id>&take=<id>&operator (waits for the operator
 // instead of starting the clock by itself) &resume (from the saved snapshot)
 // &mute (no sound at all: tests, rehearsing on a shared machine)
+// The example is "This Is Not a Test" (src/example). On the development server
+// only, &example=marta puts the engine's test project in its place, for the
+// browser tests (dev/marta.ts).
 import { render } from 'preact';
 import { listenForInstall } from './system/install.ts';
 import type { BecomeCentral } from './net/handoff.ts';
 import { loadProject, type Project } from '@simulacrum/core';
-import example from '../../core/fixtures/v1/llamada-de-marta.json';
+import builtIn from './example/this-is-not-a-test.json';
 import { ActorHost } from './actor/host.ts';
 import { ActorApp } from './actor/ActorApp.tsx';
 import { browserClock } from './ports/clock.ts';
@@ -32,15 +35,22 @@ void startServiceWorker((apply) => (update.value = apply)).catch(() => {});
 // Chrome's install prompt comes early: kept for Preparar's "Instalar".
 listenForInstall();
 
+async function exampleSource(q: URLSearchParams): Promise<{ doc: unknown; base: string }> {
+  // Gone from the build: import.meta.env.DEV is false there, and the branch with its import goes with it.
+  if (import.meta.env.DEV && q.get('example') === 'marta') return (await import('./dev/marta.ts')).marta();
+  return { doc: builtIn, base: new URL('example/', location.href).href };
+}
+
 async function main() {
-  const loaded = loadProject(example);
+  const q = new URLSearchParams(location.search);
+  const source = await exampleSource(q);
+  const loaded = loadProject(source.doc);
   if (loaded.status !== 'ok') {
     render(<pre style={{ color: '#fff' }}>{JSON.stringify(loaded, null, 2)}</pre>, root);
     return;
   }
   const project = loaded.value;
-  const q = new URLSearchParams(location.search);
-  const exampleBase = new URL('example/', location.href).href;
+  const exampleBase = source.base;
   if (!q.has('actor')) {
     // Before anything of the actor's: no full screen, wake lock or Back trap in the editor or Inicio.
     applySettings(settings.peek());

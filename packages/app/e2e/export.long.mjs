@@ -114,7 +114,7 @@ async function pullExport(page, ext, to) {
 // SIM_LONG_PHONE: the Chrome of the phone on adb instead, unlocked and with Chrome open, the dock forced at a tablet's width.
 const PHONE = Boolean(process.env.SIM_LONG_PHONE);
 // A new tab of its own each run (the editor adds the project to this address).
-const PHONE_URL = `${BASE}?editor&mute&t=${Date.now()}`;
+const PHONE_URL = `${BASE}?example=marta&editor&mute&t=${Date.now()}`;
 // Recording in the editor keeps no wake lock: a null key each minute resets the phone's screen timeout
 // without touching anything on screen. The export keeps the screen on by itself, so the keys stop there.
 const awake = PHONE ? setInterval(() => adb('shell', 'input', 'keyevent', '0'), 60000) : null;
@@ -160,7 +160,7 @@ try {
     void (arg ? arg.evaluate((e) => (e instanceof Error ? `${e.name}: ${e.message}\n${e.stack}` : String(e))).catch(() => m.text()) : Promise.resolve(m.text())).then((t) => errors.push(t));
   });
   page.on('worker', (w) => w.on('console', (m) => m.type() === 'error' && errors.push(`worker: ${m.text()}`)));
-  if (!PHONE) await page.goto(`${BASE}?editor&mute`);
+  if (!PHONE) await page.goto(`${BASE}?example=marta&editor&mute`);
   await page.waitForFunction(() => globalThis.simEditor?.dock.value && globalThis.simEditor.previews.size > 0, null, { timeout: 15000 });
 
   const bar = page.locator('.sim-tl-bar');

@@ -46,7 +46,7 @@ const restoreRotation = () => {
 
 adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
 adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
-const url = `http://localhost:${PORT}/?actor&mute&t=${Date.now()}`;
+const url = `http://localhost:${PORT}/?example=marta&actor&mute&t=${Date.now()}`;
 adb('shell', `am start -a android.intent.action.VIEW -d '${url}' com.android.chrome`);
 
 /** What the page sees: services, orientation, viewport, insets and where the device's screen falls. */

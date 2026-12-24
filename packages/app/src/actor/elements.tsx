@@ -20,7 +20,7 @@ import { componentFor, PartView, type Slots } from '../system/part.tsx';
 import { packFileUrl } from '../system/fonts.ts';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import { useMediaUrl } from './media.ts';
-import { elementCss, role } from './styles.ts';
+import { elementCss, readableOn, role } from './styles.ts';
 
 export interface DrawContext {
   ctx: EngineContext;
@@ -45,6 +45,12 @@ export interface DrawContext {
    * and adds the wait for that picture here.
    */
   seeks?: Set<Promise<void>>;
+  /**
+   * The focused conversation and how much of its bottom the emulated keyboard
+   * covers: it gets shorter by that much, so its composer stays above the
+   * keyboard and the rest of the screen does not move (2026-12-24).
+   */
+  keyboardCover?: { elementId: string; px: number };
 }
 
 const frameCss = (el: Element): CSSProperties => ({
@@ -249,8 +255,12 @@ function ConversationElement({ el, d, style, common }: { el: Extract<Element, { 
   const surface = role(d.pack, 'color.surface', '#1f2a44');
   const accent = role(d.pack, 'color.accent', '#4a5a8f');
   const muted = role(d.pack, 'color.muted', '#a3aab6');
+  // The actor's bubbles are the accent colour: their text reads on it, whatever the pack's text colour is.
+  const onAccent = readableOn(accent);
   const radius = role(d.pack, 'shape.card', '16') + 'px';
   const listRef = useRef<HTMLDivElement>(null);
+  const cover = d.keyboardCover?.elementId === el.id ? d.keyboardCover.px : 0;
+  if (cover > 0) style = { ...style, height: `${Math.max(0, el.frame.h - cover)}px` };
   // The scroll counts from the end: new messages keep the end in view, as a messaging app does.
   const fromEnd = view?.scroll ?? 0;
   useEffect(() => {
@@ -263,7 +273,7 @@ function ConversationElement({ el, d, style, common }: { el: Extract<Element, { 
         <div style={{ flex: 1 }} />
         {view?.items.map((i) => (
           <div key={i.id} style={{ alignSelf: i.from === 'actor' ? 'flex-end' : 'flex-start', maxWidth: '78%', display: 'flex', flexDirection: 'column', alignItems: i.from === 'actor' ? 'flex-end' : 'flex-start' }}>
-            <div style={{ padding: '10px 14px', borderRadius: radius, background: i.from === 'actor' ? accent : surface, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{i.text}</div>
+            <div style={{ padding: '10px 14px', borderRadius: radius, background: i.from === 'actor' ? accent : surface, color: i.from === 'actor' ? onAccent : undefined, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{i.text}</div>
             {i.from === 'actor' && i.read && <span style={{ font: role(d.pack, 'typography.small', '12px system-ui'), color: muted, marginTop: '2px' }}>✓✓</span>}
           </div>
         ))}

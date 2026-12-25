@@ -9,6 +9,7 @@ import { rebaseState, replicaUpdate, resumeFrom, sceneTimeAt, seek, shiftCentral
 import type { ActorHost } from '../actor/host.ts';
 import { noStorage } from '../ports/storage.ts';
 import type { CentralLink } from './centralLink.ts';
+import { trace } from '../dev/trace.ts';
 
 /** What reaches the engine from the central. */
 const INPUTS = new Set<Wire['type']>(['clock', 'message', 'variableOp', 'command', 'restartTake']);
@@ -193,6 +194,7 @@ export class DeviceLink {
       this.host.setShoot(patch);
       return;
     }
+    if (m.type === 'variableOp') trace('device.variableOp', { op: m.op, joined: this.joined, handlers: this.handlers.size, run: this.host?.state.run ?? null });
     if (!this.joined || !INPUTS.has(m.type)) return;
     for (const h of this.handlers) h(m);
   }

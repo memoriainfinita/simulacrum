@@ -15,6 +15,7 @@ import { latencyMs } from '../net/liveStage.ts';
 import type { EditorContext } from './panels.tsx';
 import { centralNet } from '../net/central.ts';
 import { rePairing, type RePairTarget } from './PairDialog.tsx';
+import { trace } from '../dev/trace.ts';
 
 const VALUES_EVERY_MS = 500;
 
@@ -407,6 +408,7 @@ function VarControl({ def, value, onSet }: { def: VariableDef; value: Value; onS
         data-variable={def.id}
         onChange={(e) => {
           const raw = (e.target as HTMLInputElement).value;
+          trace('panel.change', { id: def.id, raw, shown: String(value) });
           if (def.type !== 'number') return onSet(raw);
           const n = Number(raw);
           if (raw.trim() !== '' && Number.isFinite(n)) onSet(n);

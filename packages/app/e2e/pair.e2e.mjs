@@ -462,6 +462,22 @@ async function sceneForPhone(browser, errors, phoneBrowser = browser) {
   return { central, c, phone };
 }
 
+/** The intermittent failure of the operator test (state.md TODO): where the panel's variable stopped. */
+async function dumpVariableTrace(c, phone, detail) {
+  const central = await c.evaluate(() => ({
+    trace: (globalThis.simTrace ?? []).filter((e) => e.tag.startsWith('panel.') || e.tag.startsWith('central.')),
+    run: globalThis.simEditor.ctx.rehearsal.point().run,
+    notices: globalThis.simEditor.live.devices?.peek()['dev-phone']?.notices?.slice(-10) ?? null,
+    focused: document.activeElement?.getAttribute('data-variable') ?? document.activeElement?.tagName ?? null,
+  }));
+  const field = await detail.locator('[data-variable="v-count"]').inputValue().catch((e) => `unreadable: ${e.message}`);
+  const device = await phone.evaluate(() => {
+    const s = globalThis.simHost.state;
+    return { trace: globalThis.simTrace ?? [], run: s.run, started: s.started, value: s.vars.values['v-count'], ops: s.vars.ops['v-count'] };
+  });
+  console.log('VARIABLE TRACE', JSON.stringify({ field, central, device }, null, 1));
+}
+
 async function operatorRun(c, phone, panel, phoneRow, errors) {
   {
 
@@ -499,7 +515,12 @@ async function operatorRun(c, phone, panel, phoneRow, errors) {
     await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-lock', null, { timeout: 3000 });
     await detail.locator('[data-variable="v-count"]').fill('7');
     await detail.locator('[data-variable="v-count"]').press('Enter');
-    await phone.waitForFunction(() => globalThis.simHost.state.vars.values['v-count'] === 7, null, { timeout: 3000 });
+    try {
+      await phone.waitForFunction(() => globalThis.simHost.state.vars.values['v-count'] === 7, null, { timeout: 3000 });
+    } catch (err) {
+      await dumpVariableTrace(c, phone, detail).catch((e) => console.log('VARIABLE TRACE unavailable:', e.message));
+      throw err;
+    }
     const laptopCount = await c.evaluate(() => globalThis.simEditor.ctx.rehearsal.hosts.value.get('dev-laptop').state.vars.values['v-count']);
     assert.equal(laptopCount, 7, 'the preview of the laptop too');
     step('Colgar and intentos = 7 reached the phone');

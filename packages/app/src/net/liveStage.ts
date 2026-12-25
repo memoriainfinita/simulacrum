@@ -19,6 +19,7 @@ import { noTransport } from '../ports/transport.ts';
 import type { CentralNet } from './central.ts';
 import type { Deliveries } from './delivery.ts';
 import type { PeerSession } from './peer.ts';
+import { trace } from '../dev/trace.ts';
 
 export type DeviceStatus = Extract<Wire, { type: 'status' }>;
 
@@ -181,6 +182,7 @@ export class LiveStage {
   setVariable(variableId: string, value: Value): void {
     const op = { variableId, deviceId: 'operator', atUs: browserClock.monotonic(), seq: ++this.opSeq, run: this.rehearsal.point().run, kind: 'set' as const, value };
     this.rehearsal.bus.broadcast({ type: 'variableOp', op });
+    trace('central.setVariable', { op, live: [...this.live.peek()].map((id) => ({ id, session: !!this.deliveries.sessionOf(id), open: this.deliveries.sessionOf(id)?.open.peek() ?? null })) });
     this.toLive({ type: 'variableOp', op }, null);
   }
 

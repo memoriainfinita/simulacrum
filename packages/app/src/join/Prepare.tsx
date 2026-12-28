@@ -524,13 +524,20 @@ function Ready({ actor, device, returning = false, onBack, onEnter }: { actor: P
   const active = actor.active.value;
   const receiving = actor.receiving.value;
   const ready = actor.ready.value;
+  // Three waits, each said (2026-12-28): the scene to arrive, then to be activated, then free to enter.
+  const sceneId = active?.sceneId ?? actor.roster.value?.scene.id;
+  const holds = sceneId !== undefined && actor.held.value[sceneId] !== undefined;
   const status = receiving
     ? t.net.receiving(receiving.total > 0 ? Math.floor((receiving.sent / receiving.total) * 100) : 0)
     : !ready
-      ? t.net.waitingScene
+      ? holds && !active
+        ? t.net.waitingActivation
+        : t.net.waitingScene
       : active && !actor.plays.value
         ? t.net.notInScene(active.name)
-        : null;
+        : actor.solo
+          ? null
+          : t.net.readyToEnter;
   return (
     <section class="sim-prep sim-prep-ready" aria-labelledby="sim-prep-title">
       <span class="sim-peer-dot" data-state="open" aria-hidden="true" />

@@ -418,6 +418,17 @@ body,
   outline: 2px solid var(--sim-accent);
   outline-offset: 1px;
 }
+.sim-preview-waits {
+  flex: none;
+  height: 18px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sim-muted);
+  font-size: calc(11px * var(--sim-text-scale, 1));
+  line-height: 18px;
+}
 .sim-preview[data-enlarged] figcaption {
   color: var(--sim-text);
 }
@@ -2717,7 +2728,7 @@ button.sim-place:hover {
 }
 .sim-tl-rec {
   font-size: calc(12px * var(--sim-text-scale, 1));
-  color: var(--sim-danger-text);
+  color: var(--sim-muted);
 }
 .sim-tl-rec::before {
   content: '';
@@ -2725,8 +2736,35 @@ button.sim-place:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #e5484d;
+  background: var(--sim-accent);
   margin-right: 6px;
+}
+/* The take's notes beside its selector (2026-12-28), read only */
+.sim-tl-notes {
+  position: relative;
+}
+.sim-tl-notes summary {
+  cursor: pointer;
+  color: var(--sim-muted);
+  font-size: calc(12px * var(--sim-text-scale, 1));
+}
+.sim-tl-notes[open] p {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(420px, 70vw);
+  max-height: 40vh;
+  overflow: auto;
+  margin: 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  background: var(--sim-surface);
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  color: var(--sim-text);
+  font-size: calc(12px * var(--sim-text-scale, 1));
 }
 .sim-tl-chips {
   display: flex;
@@ -3091,7 +3129,8 @@ button.sim-place:hover {
   font-size: calc(17px * var(--sim-text-scale, 1));
 }
 .sim-op-scene {
-  max-width: 60%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Operador (boards E, R): list beside the chosen device; narrow, one above the other */
@@ -3111,6 +3150,80 @@ button.sim-place:hover {
 .sim-op-list {
   border-inline-end: 1px solid var(--sim-line);
   min-width: 0;
+}
+/* Above the devices, what is the whole scene's (2026-12-28) */
+.sim-op-scene-block {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--sim-line);
+}
+.sim-op-scene-block .sim-op-head {
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+.sim-op-scene-block > :not(.sim-op-head) {
+  margin-inline: 12px;
+}
+.sim-op-scene-block h3 {
+  margin: 4px 0 6px;
+  font-size: calc(12px * var(--sim-text-scale, 1));
+}
+.sim-op-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sim-op-pick > span {
+  white-space: nowrap;
+}
+.sim-op-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-block: 4px 0;
+  color: var(--sim-muted);
+  font-size: calc(12px * var(--sim-text-scale, 1));
+}
+.sim-operator[data-mode='rehearsal'] .sim-op-count {
+  color: var(--sim-blue);
+}
+.sim-op-notes p {
+  margin: 0;
+  font-size: calc(12px * var(--sim-text-scale, 1));
+  white-space: pre-wrap;
+  max-height: 8lh;
+  overflow: auto;
+}
+.sim-op-purpose {
+  display: block;
+  margin-top: 2px;
+  color: var(--sim-muted);
+  font-size: calc(11px * var(--sim-text-scale, 1));
+  font-weight: 400;
+}
+.sim-op-vars .sim-op-purpose {
+  margin-inline-start: 24px;
+}
+/* Why a control is disabled, seen where it is (2026-12-28) */
+.sim-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--sim-muted);
+  font-size: calc(12px * var(--sim-text-scale, 1));
+}
+[data-elsewhere] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .sim-op-list ul {
   list-style: none;
@@ -3853,5 +3966,79 @@ button.sim-place:hover {
   .sim-scenesheet-paper {
     padding: 12px;
     overflow-x: auto;
+  }
+}
+
+/* Dispositivos (2026-12-28): the scene, pairing in steps, one row per device with its next step */
+.sim-devices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sim-devices > p,
+.sim-devices section > p {
+  margin: 0;
+}
+.sim-devices section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-devices-scene .sim-row {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.sim-devices-pick {
+  min-width: 180px;
+}
+.sim-devices-active {
+  padding-bottom: 8px;
+  color: var(--sim-muted);
+}
+.sim-devices-active[data-active] {
+  color: var(--sim-ok);
+}
+.sim-pair-step {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+.sim-pair-next {
+  margin-top: 8px;
+}
+.sim-devices-others {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  color: var(--sim-muted);
+}
+.sim-send-row [data-step-text] {
+  color: var(--sim-text);
+}
+.sim-devices .sim-send-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.sim-devices .sim-send-bar {
+  width: 120px;
+}
+.sim-devices {
+  width: min(760px, calc(100vw - 32px));
+}
+
+/* The layouts in the top bar (2026-12-28): buttons with room, a list without */
+.sim-layout-pick {
+  display: none;
+}
+@media (max-width: 1439px) {
+  .sim-layout-switch {
+    display: none;
+  }
+  .sim-layout-pick {
+    display: block;
+  }
+}
+@media (max-width: 1199px) {
+  [data-devices-button] {
+    display: none;
   }
 }

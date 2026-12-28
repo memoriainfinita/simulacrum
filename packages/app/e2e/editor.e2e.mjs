@@ -57,6 +57,8 @@ async function run(name) {
 
     await page.goto(EDITOR);
     await ready(page);
+    // The example's media are copied behind the drawn editor, and the previews are built again once they are in (2026-12-28).
+    await page.waitForFunction(() => globalThis.simEditor.ctx.session.copying.value === null, null, { timeout: 30000 });
     assert.deepEqual(await groups(page), [['stage'], ['timeline'], ['map', 'screen', 'system'], ['inspector']]);
     assert.equal(await page.locator('.dv-tab [class*="close"], .dv-default-tab-action').count(), 0, 'no close buttons');
     await page.waitForFunction(() => globalThis.simEditor.previews.size === 2);

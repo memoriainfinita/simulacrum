@@ -25,7 +25,8 @@ export interface PreviewLayout {
 }
 
 export const GAP = 8;
-export const CAPTION = 24;
+/** A tile's own lines: its caption above (24 px) and, below, what it waits for (18 px, 2026-12-28). */
+export const CAPTION = 42;
 /** The smallest screen a tile shows before the panel scrolls instead. */
 export const MIN_SCREEN: Size = { w: 120, h: 90 };
 /** A tile is never narrower than this: its caption holds the name and its buttons. */

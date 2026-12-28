@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// "Emparejar dispositivos" (board F) on the central device: the offer as a QR
-// and as a code to copy; the answer of the joining device, read with the
-// camera or pasted; and the devices paired so far with their round trip.
+// Pairing on the central device (board F), in numbered steps (2026-12-28): the
+// code for the device, as a QR and as text to copy; the device's own code,
+// read with the camera or pasted; and what comes next. Drawn by Dispositivos
+// and, for a device that went, by Reemparejar with the devices paired so far.
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n.ts';
@@ -38,7 +39,27 @@ export interface RePairTarget {
 /** "Reemparejar" from the operator's panel: a device that went, to bring back as itself (boards AV, AW). */
 export const rePairing = signal<RePairTarget | null>(null);
 
-export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: RePairTarget }) {
+export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair: RePairTarget }) {
+  return (
+    <Modal label={t.net.rePairTitle(rePair.name)} onClose={onClose} wide>
+      <div class="sim-modal-form sim-pair" data-repair={rePair.deviceId}>
+        <h2>{t.net.rePairTitle(rePair.name)}</h2>
+        <p>{t.net.rePairText(rePair.screen)}</p>
+        <PairSteps rePair={rePair} onPaired={onClose} />
+        <h3 class="sim-form-subhead">{t.net.devices}</h3>
+        <PeerList />
+        <div class="sim-modal-actions">
+          <button type="button" class="sim-button" onClick={onClose}>
+            {t.settings.close}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** The two codes, numbered: the one this central gives and the one the device gives back. */
+export function PairSteps({ rePair, onPaired }: { rePair?: RePairTarget; onPaired?: () => void }) {
   const net = centralNet();
   const offer = net.offer.value;
   const [answer, setAnswer] = useState('');
@@ -48,6 +69,8 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
   const [blocked, setBlocked] = useState(false);
   /** Board AW: a central without a camera, or a link that did not open (told only as far as ICE showed, net/linkDiagnosis.ts). */
   const [problem, setProblem] = useState<'noCamera' | 'unreachable' | 'contacted' | null>(null);
+  /** A device was paired from here: what comes next is said (2026-12-28). */
+  const [paired, setPaired] = useState(false);
   useEffect(() => void net.ensureOffer(), []);
   const connect = async (text: string) => {
     setError(null);
@@ -61,8 +84,11 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
     }
     const message = describeAccept(r);
     if (message) setError(message);
-    else if (rePair) onClose();
-    else setAnswer('');
+    else {
+      setAnswer('');
+      setPaired(true);
+      onPaired?.();
+    }
   };
   const paste = () =>
     void navigator.clipboard.readText().then(
@@ -73,13 +99,10 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
       () => setError(t.net.pasteDenied),
     );
   return (
-    <Modal label={rePair ? t.net.rePairTitle(rePair.name) : t.net.pairTitle} onClose={onClose} wide>
-      <div class="sim-modal-form sim-pair" data-repair={rePair?.deviceId}>
-        <h2>{rePair ? t.net.rePairTitle(rePair.name) : t.net.pairTitle}</h2>
-        {rePair && <p>{t.net.rePairText(rePair.screen)}</p>}
         <div class="sim-pair-cols">
           <section class="sim-pair-offer" aria-labelledby="sim-pair-offer">
-            <h3 id="sim-pair-offer" class="sim-form-subhead">{t.net.offer}</h3>
+            <h3 id="sim-pair-offer" class="sim-form-subhead">{t.net.pairStep1}</h3>
+            <p class="sim-muted-text sim-pair-step">{rePair ? t.net.pairStep1Again : t.net.pairStep1Text}</p>
             {offer.status === 'ready' ? (
               <>
                 <QrCode text={offer.url} label={t.net.offerQr} />
@@ -116,7 +139,8 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
             )}
           </section>
           <section class="sim-pair-answer" aria-labelledby="sim-pair-answer">
-            <h3 id="sim-pair-answer" class="sim-form-subhead">{t.net.answer}</h3>
+            <h3 id="sim-pair-answer" class="sim-form-subhead">{t.net.pairStep2}</h3>
+            <p class="sim-muted-text sim-pair-step">{t.net.pairStep2Text}</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -183,17 +207,13 @@ export function PairDialog({ onClose, rePair }: { onClose: () => void; rePair?: 
                 {error}
               </p>
             )}
-            <h3 class="sim-form-subhead">{t.net.devices}</h3>
-            <PeerList />
+            {paired && !rePair && (
+              <p role="status" class="sim-notice sim-pair-next" data-paired>
+                {t.net.pairedNext}
+              </p>
+            )}
           </section>
         </div>
-        <div class="sim-modal-actions">
-          <button type="button" class="sim-button" onClick={onClose}>
-            {t.settings.close}
-          </button>
-        </div>
-      </div>
-    </Modal>
   );
 }
 

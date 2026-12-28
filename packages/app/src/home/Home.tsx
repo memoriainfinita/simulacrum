@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Inicio (boards O and M6): the projects kept in this browser, most recently
-// opened first, each with its devices' start screens drawn small; "Nuevo
-// proyecto", "Abrir archivo" and "Importar"; the examples, opened as a copy;
-// and Settings. On a phone, one column and a bar at the bottom.
+// Inicio (boards O and M6): what the app is for, in a line; the projects kept
+// in this browser, most recently opened first, each with its devices' start
+// screens drawn small; "Nuevo proyecto", "Abrir archivo" and "Importar"; the
+// examples, opened as a copy or played on this device; joining a scene; and
+// Settings. On a phone or a tablet, joining comes first: it is what such a
+// device mostly does (2026-12-28). On a phone, one column and a bar at the
+// bottom.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import { t } from '../i18n.ts';
@@ -28,8 +31,12 @@ const editorUrl = (id: string) => `?editor&project=${encodeURIComponent(id)}`;
 
 type View = 'projects' | 'settings';
 
+/** A touch screen, phone or tablet: where joining a scene comes first. */
+const touchFirst = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 export function Home({ options }: { options: HomeOptions }) {
   const phone = usePhone();
+  const joinFirst = phone || touchFirst();
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).has('settings') ? 'settings' : 'projects'));
   const [projects, setProjects] = useState<ProjectMeta[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -109,6 +116,7 @@ export function Home({ options }: { options: HomeOptions }) {
                 </button>
               </div>
             </header>
+            <p class="sim-home-lead">{t.home.lead}</p>
             {failed && (
               <p role="alert" class="sim-notice">
                 {t.home.noStorage}
@@ -128,6 +136,7 @@ export function Home({ options }: { options: HomeOptions }) {
                 </button>
               </div>
             )}
+            {joinFirst && <JoinCard phone={phone} first />}
             <section aria-labelledby="sim-recent">
               <h2 id="sim-recent">{t.home.recent}</h2>
               {projects === null ? null : projects.length === 0 ? (
@@ -140,13 +149,13 @@ export function Home({ options }: { options: HomeOptions }) {
                 </ul>
               )}
             </section>
-            <JoinCard phone={phone} />
             <section aria-labelledby="sim-examples">
               <h2 id="sim-examples">{t.home.examples}</h2>
               <ul class="sim-cards">
                 <ExampleCard options={options} disabled={failed} />
               </ul>
             </section>
+            {!joinFirst && <JoinCard phone={phone} first={false} />}
           </>
         )}
       </main>
@@ -165,22 +174,36 @@ export function Home({ options }: { options: HomeOptions }) {
   );
 }
 
-/** "Unirse a una escena" (boards O and M6): on a phone the two ways in; elsewhere also the code, read or pasted. */
-function JoinCard({ phone }: { phone: boolean }) {
+/**
+ * "Unirse a una escena" (boards O and M6): the role chosen first, each with
+ * what it does, and one "Unirse" (2026-12-28); on a computer also the
+ * central's code, read or pasted. On a computer it is asked as a question
+ * after the projects: there it is the exception.
+ */
+function JoinCard({ phone, first }: { phone: boolean; first: boolean }) {
   const [code, setCode] = useState<string | null>(null);
-  const go = (role: 'actor' | 'operator') => location.assign(`?join&as=${role}${code ? '#' + code : ''}`);
+  const [role, setRole] = useState<'actor' | 'operator'>('actor');
+  const go = () => location.assign(`?join&as=${role}${code ? '#' + code : ''}`);
   return (
-    <section class="sim-join-card" aria-labelledby="sim-join-title">
-      <h2 id="sim-join-title">{t.net.joinTitle}</h2>
+    <section class="sim-join-card" aria-labelledby="sim-join-title" data-first={first ? '' : undefined}>
+      <h2 id="sim-join-title">{first ? t.net.joinTitle : t.net.joinQuestion}</h2>
+      <p class="sim-muted-text">{t.net.joinLead}</p>
+      <fieldset class="sim-join-roles">
+        <legend class="sim-visually-hidden">{t.net.joinRole}</legend>
+        {(['actor', 'operator'] as const).map((r) => (
+          <label key={r} class="sim-join-role">
+            <input type="radio" name="sim-join-role" value={r} checked={role === r} onChange={() => setRole(r)} />
+            <span>
+              <strong>{r === 'actor' ? t.net.roleActor : t.net.roleOperator}</strong>
+              <small>{r === 'actor' ? t.net.roleActorText : t.net.roleOperatorText}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       {!phone && <OfferField onOffer={(_, text) => setCode(text.slice(text.lastIndexOf('#') + 1).replace(/\s+/g, ''))} />}
-      <div class="sim-row">
-        <button type="button" class="sim-button sim-primary" onClick={() => go('actor')}>
-          {t.net.asActor}
-        </button>
-        <button type="button" class="sim-button" onClick={() => go('operator')}>
-          {t.net.asOperator}
-        </button>
-      </div>
+      <button type="button" class="sim-button sim-primary" data-join onClick={go}>
+        {t.net.join}
+      </button>
     </section>
   );
 }
@@ -206,7 +229,8 @@ function Thumbnail({ project, packFor, files }: { project: Project | null; packF
   if (!project || !scene) return <div class="sim-card-thumb" aria-hidden="true" />;
   const parts = scene.participants.slice(0, 3);
   return (
-    <div class="sim-card-thumb" aria-hidden="true">
+    // A picture of the screens: nothing in it is reached by Tab or by a screen reader.
+    <div class="sim-card-thumb" aria-hidden="true" inert>
       {parts.map((p) => {
         const device = project.devices.find((d) => d.id === p.deviceId);
         const screen = p.screens.find((s) => s.id === p.startScreenId) ?? p.screens[0];
@@ -276,6 +300,9 @@ function ProjectCard({ meta, options, onChanged, onReport }: { meta: ProjectMeta
           {t.home.scenes(meta.scenes)} · {t.home.modified(when(meta.modified))}
         </span>
       </a>
+      <a class="sim-card-play" href={`?play&project=${encodeURIComponent(meta.id)}`} title={t.net.playHint}>
+        {t.net.playHere}
+      </a>
       <button ref={menuButton} type="button" class="sim-button sim-card-menu-button" aria-haspopup="menu" aria-expanded={menu} aria-label={t.home.cardMenu(meta.name)} title={t.home.cardMenu(meta.name)} onClick={openMenu}>
         ⋯
       </button>
@@ -288,9 +315,6 @@ function ProjectCard({ meta, options, onChanged, onReport }: { meta: ProjectMeta
         >
           <button type="button" role="menuitem" class="sim-menu-item" onClick={() => void act('open')}>
             {t.home.open}
-          </button>
-          <button type="button" role="menuitem" class="sim-menu-item" title={t.net.playHint} onClick={() => location.assign(`?play&project=${encodeURIComponent(meta.id)}`)}>
-            {t.net.playHere}
           </button>
           <button type="button" role="menuitem" class="sim-menu-item" onClick={() => void act('duplicate')}>
             {t.proj.items.duplicate}
@@ -401,25 +425,40 @@ function DeleteDialog({ meta, onClose, onDone, onExport }: { meta: ProjectMeta; 
 function ExampleCard({ options, disabled }: { options: HomeOptions; disabled: boolean }) {
   const [busy, setBusy] = useState(false);
   const example = options.example;
+  const devices = example.devices.map((d) => d.name);
+  const [copying, setCopying] = useState<{ done: number; of: number } | null>(null);
+  // In development another example can stand in (?example=…): the editor has to know which, to fetch its media.
+  const which = new URLSearchParams(location.search).get('example');
+  const withExample = (u: string) => (which ? `${u}&example=${encodeURIComponent(which)}` : u);
+  const copyAnd = (url: (id: string) => string, media: boolean) => {
+    setBusy(true);
+    void createExampleCopy(example, options.exampleBase, media ? (done, of) => setCopying({ done, of }) : undefined).then(
+      (id) => location.assign(withExample(url(id))),
+      () => (setBusy(false), setCopying(null)),
+    );
+  };
   return (
-    <li class="sim-card">
+    <li class="sim-card sim-example-card">
       <div class="sim-card-open">
         <Thumbnail project={example} packFor={options.packFor} files={{ url: async (path) => new URL(path, options.exampleBase).href }} />
         <span class="sim-card-name">{example.name}</span>
-        <span class="sim-card-facts">{t.home.scenes(example.scenes.length)}</span>
+        <span class="sim-card-facts">
+          {t.home.scenes(example.scenes.length)} · {t.home.devices(devices)}
+        </span>
+        <span class="sim-card-about">{t.home.exampleAbout}</span>
       </div>
-      <button
-        type="button"
-        class="sim-button sim-card-action"
-        disabled={busy || disabled}
-        title={t.home.openCopyHint}
-        onClick={() => {
-          setBusy(true);
-          void createExampleCopy(example, options.exampleBase).then((id) => location.assign(editorUrl(id)), () => setBusy(false));
-        }}
-      >
+      <button type="button" class="sim-button sim-primary sim-card-action" disabled={busy || disabled} title={t.home.openCopyHint} onClick={() => copyAnd(editorUrl, false)}>
         {t.home.openCopy}
       </button>
+      <button type="button" class="sim-button sim-card-action" disabled={busy || disabled} title={t.net.playHint} onClick={() => copyAnd((id) => `?play&project=${encodeURIComponent(id)}`, true)}>
+        {t.net.playHere}
+      </button>
+      {copying && (
+        <p class="sim-card-copying" role="status">
+          <span>{t.home.copyingToPlay(copying.done, copying.of)}</span>
+          <progress max={copying.of} value={copying.done} aria-label={t.home.copyingToPlay(copying.done, copying.of)} />
+        </p>
+      )}
     </li>
   );
 }

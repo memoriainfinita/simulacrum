@@ -69,7 +69,7 @@ async function run(name) {
     assert.equal(c.running, true);
     assert.equal(c.run, 1, 'Iniciar from 00:00 records attempt 1');
     assert.equal(await phoneScreen(page), 's-call', 'the call rings at 3 s');
-    await expectText(bar, 'Registrando');
+    await expectText(bar, 'Se guarda como intento');
     await bar.getByRole('button', { name: 'Parar', exact: true }).click();
     c = await clock(page);
     assert.equal(c.running, false);

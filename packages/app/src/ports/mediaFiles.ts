@@ -165,10 +165,12 @@ const cacheSource = (path: string) => path.slice('cache/'.length).replace(/\.(th
  * served at `base` (the example's copy, the first time it is opened, or a
  * copy saved before media lived in OPFS). Returns the paths copied.
  */
-export async function copyMissing(store: MediaStore, project: Project, base: string): Promise<string[]> {
+export async function copyMissing(store: MediaStore, project: Project, base: string, onProgress?: (done: number, of: number) => void): Promise<string[]> {
   const copied: string[] = [];
-  for (const path of filesInUse(project)) {
-    if (await store.has(path)) continue;
+  const wanted: string[] = [];
+  for (const path of filesInUse(project)) if (!(await store.has(path))) wanted.push(path);
+  for (const [i, path] of wanted.entries()) {
+    onProgress?.(i, wanted.length);
     try {
       const res = await fetch(new URL(path, base));
       // A server that answers every path with the app's page is not serving the file.
@@ -179,5 +181,6 @@ export async function copyMissing(store: MediaStore, project: Project, base: str
       // Not served there: the medium shows as missing.
     }
   }
+  if (wanted.length > 0) onProgress?.(wanted.length, wanted.length);
   return copied;
 }

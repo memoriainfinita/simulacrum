@@ -10,7 +10,7 @@ import type { EditorContext } from './panels.tsx';
 import { focusAfterModal, Modal, usePopover } from './popover.tsx';
 import { useDeviceFields } from './DeviceFields.tsx';
 import { systemChoices } from './systemModel.ts';
-import { SendDialog } from './SendDialog.tsx';
+import { devicesScene, projectDialog } from './ProjectMenu.tsx';
 
 type Dialog = 'new' | 'arrange' | 'addTo' | 'device' | null;
 
@@ -20,7 +20,6 @@ const now = () => new Date().toISOString();
 export function SceneMenu({ ctx }: { ctx: EditorContext }) {
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [sendScene, setSendScene] = useState<string | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const back = () => {
     setOpen(false);
@@ -42,7 +41,9 @@ export function SceneMenu({ ctx }: { ctx: EditorContext }) {
           }}
           onSend={(sceneId) => {
             setOpen(false);
-            setSendScene(sceneId);
+            // Sending is done in Dispositivos, opened on that scene (2026-12-28).
+            devicesScene.value = sceneId;
+            projectDialog.value = 'devices';
           }}
         />
       )}
@@ -50,16 +51,6 @@ export function SceneMenu({ ctx }: { ctx: EditorContext }) {
       {dialog === 'arrange' && <ArrangeDialog ctx={ctx} onClose={back} />}
       {dialog === 'addTo' && <AddToSceneDialog ctx={ctx} onClose={back} />}
       {dialog === 'device' && <AddDeviceDialog ctx={ctx} onClose={back} />}
-      {sendScene && (
-        <SendDialog
-          ctx={ctx}
-          sceneIds={[sendScene]}
-          onClose={() => {
-            setSendScene(null);
-            button.current?.focus();
-          }}
-        />
-      )}
     </>
   );
 }
@@ -77,7 +68,8 @@ function ActiveScene({ ctx, onSend }: { ctx: EditorContext; onSend: (sceneId: st
   const [warning, setWarning] = useState<string | null>(null);
   const names = (ids: string[]) => ids.map((id) => project.devices.find((d) => d.id === id)?.name ?? id);
   const activate = (sceneId: string, anyway = false) => {
-    const lacking = deliveries.lacking(sceneId);
+    // Only a connected device can be sent the scene: one not connected is simulated in the editor (2026-12-28).
+    const lacking = deliveries.lacking(sceneId).filter((d) => deliveries.sessionOf(d) !== null);
     if (!anyway && lacking.length > 0) return setWarning(sceneId);
     setWarning(null);
     // The editor's clock drives the active scene: it opens here too.
@@ -90,8 +82,11 @@ function ActiveScene({ ctx, onSend }: { ctx: EditorContext; onSend: (sceneId: st
         {t.net.activeScene.heading}
       </h2>
       {running && (
-        <p role="status" class="sim-notice sim-caution">
-          {t.net.send.clockRunning}
+        <p role="status" class="sim-notice sim-caution sim-why">
+          <span>{t.net.send.clockRunning}</span>
+          <button type="button" class="sim-button" onClick={() => ctx.rehearsal.pause()}>
+            {t.operatorPanel.pause}
+          </button>
         </p>
       )}
       <ul class="sim-active-list">
@@ -99,12 +94,15 @@ function ActiveScene({ ctx, onSend }: { ctx: EditorContext; onSend: (sceneId: st
           const st = status[s.id];
           const text =
             st?.sending != null ? t.net.activeScene.sending(st.sending) : st && st.held > 0 ? t.net.activeScene.held(st.held, st.of) : t.net.activeScene.missing;
+          // With none active, the scene open here is only open: the devices follow none (2026-12-28).
+          const openOnly = active === null && s.id === ctx.store.scene.value.id;
           return (
             <li key={s.id} class="sim-active-row" data-scene={s.id} data-active={s.id === active || undefined}>
               <span class="sim-active-name">
                 <span>{s.name}</span>
                 <small>
                   {s.id === active && <strong>{t.net.activeScene.active} · </strong>}
+                  {openOnly && <span data-open-only>{t.net.activeScene.openOnly} · </span>}
                   {text}
                 </small>
               </span>
@@ -120,7 +118,10 @@ function ActiveScene({ ctx, onSend }: { ctx: EditorContext; onSend: (sceneId: st
       </ul>
       {warned && (
         <div role="alertdialog" aria-label={warned.name} class="sim-confirm">
-          <p>{t.net.activeScene.lacks(names(deliveries.lacking(warned.id)), warned.name)}</p>
+          <p>{t.net.activeScene.lacks(names(deliveries.lacking(warned.id).filter((d) => deliveries.sessionOf(d) !== null)), warned.name)}</p>
+          {deliveries.lacking(warned.id).some((d) => deliveries.sessionOf(d) === null) && (
+            <p class="sim-muted-text">{t.net.activeScene.offlineSimulated(names(deliveries.lacking(warned.id).filter((d) => deliveries.sessionOf(d) === null)))}</p>
+          )}
           <div class="sim-inspector-actions">
             <button type="button" class="sim-button" disabled={running} onClick={() => activate(warned.id, true)}>
               {t.net.activeScene.activateAnyway}

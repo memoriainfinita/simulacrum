@@ -168,6 +168,67 @@
   margin: 0 12px 12px;
   justify-content: center;
 }
+.sim-card-about {
+  padding: 4px 12px 0;
+  color: var(--sim-muted);
+  font-size: calc(12px * var(--sim-text-scale, 1));
+  line-height: 1.45;
+}
+.sim-example-card .sim-card-action + .sim-card-action {
+  margin-top: -4px;
+}
+/* "Reproducir en este aparato" (2026-12-28): one device, no operator, in sight on the card */
+.sim-card-play {
+  align-self: flex-start;
+  margin: -4px 12px 12px;
+  color: var(--sim-accent-text, var(--sim-accent));
+  font-size: calc(12px * var(--sim-text-scale, 1));
+}
+.sim-card-play:focus-visible {
+  outline: 2px solid var(--sim-accent);
+  outline-offset: 2px;
+}
+.sim-home-lead {
+  max-width: 68ch;
+  margin: -8px 0 20px;
+  color: var(--sim-muted);
+  line-height: 1.5;
+}
+.sim-join-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sim-join-role {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--sim-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.sim-join-role:has(input:checked) {
+  border-color: var(--sim-accent);
+  background: var(--sim-selected);
+}
+.sim-join-role input {
+  margin-top: 3px;
+}
+.sim-join-role small {
+  display: block;
+  margin-top: 2px;
+  color: var(--sim-muted);
+}
+.sim-join-card [data-join] {
+  justify-content: center;
+}
+.sim-join-card > p {
+  margin: -4px 0 0;
+}
 .sim-card-menu {
   position: absolute;
   top: 48px;
@@ -841,4 +902,17 @@
   margin: 0;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+/* Copying the example's media before playing it (2026-12-28) */
+.sim-card-copying {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: calc(12px * var(--sim-text-scale, 1));
+  color: var(--sim-muted);
+}
+.sim-card-copying progress {
+  width: 100%;
 }

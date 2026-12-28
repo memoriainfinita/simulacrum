@@ -29,6 +29,7 @@ export const es = {
   // Editor
   panels: { stage: 'Escenario', map: 'Mapa', screen: 'Pantalla', inspector: 'Inspector', timeline: 'Línea de tiempo', system: 'Sistema', operator: 'Operador', takes: 'Tomas', media: 'Medios', variables: 'Variables', tracking: 'Tracking' },
   layouts: { scene: 'Escena', edit: 'Edición', operator: 'Operador' },
+  layoutTips: { scene: 'Para ver la escena: los dispositivos, la línea de tiempo y el mapa', edit: 'Para construir el flujo: el mapa en grande', operator: 'Para rodar: los dispositivos, el reloj, el panel Operator y las tomas' },
   panelsButton: 'Paneles',
   panelsHeading: 'Paneles',
   previewsHeading: 'Vistas previas',
@@ -55,6 +56,21 @@ export const es = {
   previewBack: 'Atrás',
   previewBackHint: 'El botón Atrás del sistema, en este dispositivo',
   previewInput: (name: string) => `Vista previa de ${name}: los toques y las teclas van al dispositivo`,
+  waits: {
+    none: 'No espera nada: sigue con el reloj',
+    list: (items: string[]) => `Espera ${items.join(' · ')}`,
+    one: (w: { kind: string; target?: string; script?: string | null; combo?: string; name?: string }): string =>
+      ({
+        touch: w.target ? `un toque en ${w.target}` : 'un toque en la pantalla',
+        typing: w.script ? `que escriban «${w.script}» (cualquier tecla) y Intro` : 'que escriban (cualquier tecla) y Intro',
+        key: `la tecla ${w.combo ?? ''}`,
+        command: `la orden ${w.name ?? ''} del operador`,
+        variable: `que cambie ${w.name ?? ''}`,
+        message: `el mensaje ${w.name ?? ''}`,
+        media: 'que acabe un medio',
+        notification: 'un toque en la notificación',
+      })[w.kind] ?? w.kind,
+  },
   previewStartFirst: 'Pulsa Iniciar para tocar la vista previa: cada intento empieza en el estado inicial de la toma',
   shrink: 'Ver todos',
   enlargePreview: (device: string) => `Ampliar ${device}`,
@@ -297,9 +313,31 @@ export const es = {
     noDevice: 'La escena no tiene dispositivos',
   },
   operatorPanel: {
-    noScene: 'Sin escena activa. Elige una arriba.',
+    noScene: (linked: number) =>
+      linked === 1
+        ? 'Hay 1 dispositivo conectado. Activa una escena para que la siga: es la que reciben los dispositivos y la que controla este panel.'
+        : `Hay ${linked} dispositivos conectados. Activa una escena para que la sigan: es la que reciben los dispositivos y la que controla este panel.`,
     noSceneOption: 'Sin escena activa',
     activeScene: 'Escena activa',
+    openScene: 'Escena abierta',
+    sceneBlock: 'Toda la escena',
+    rehearsal: 'Ensayo en el editor',
+    connectDevices: 'Conectar los aparatos reales…',
+    rehearsalText: 'No hay dispositivos conectados: las vistas previas del editor hacen de dispositivos y este panel las controla. Pulsa Iniciar en la línea de tiempo y prueba las variables y las órdenes.',
+    activeText: 'La escena activa es la que reciben y siguen los dispositivos conectados.',
+    openElsewhere: (open: string, active: string) => `En el editor está abierta ${open}, no ${active}: el reloj no llega a los dispositivos.`,
+    openActive: (name: string) => `Abrir ${name}`,
+    takeNotes: (take: string) => `Notas de ${take}`,
+    noNotes: 'Sin notas. Se escriben en el panel Tomas.',
+    offlineWhy: (simulated: boolean): string =>
+      simulated ? 'Sin conectar: su vista previa lo simula en el editor. Entrar y Calibrar necesitan el aparato real.' : 'Sin conectar. Entrar y Calibrar necesitan el aparato real.',
+    enterBlocked: (p: string) =>
+      ({
+        preparing: 'Entrará cuando el aparato acabe sus comprobaciones y quede listo.',
+        rest: 'El aparato no tiene esta escena: envíasela desde Dispositivos.',
+        linked: 'El aparato está conectado pero aún no ha dicho que está listo.',
+      })[p] ?? 'El aparato tiene que estar listo.',
+    needsSimulation: 'Reiniciar toma y Mostrar claqueta, con el aparato en simulación.',
     clockRunning: 'Reloj en marcha. Páralo para cambiar de escena.',
     start: 'Iniciar',
     pause: 'Parar',
@@ -327,20 +365,19 @@ export const es = {
     demoted: (name: string) => `${name} es ahora el central. Este dispositivo pasa a operador.`,
     devices: 'Dispositivos',
     inSimulation: (n: number) => (n === 1 ? '1 en simulación' : `${n} en simulación`),
-    presence: (p: string, screen: string | null) =>
+    presence: (p: string, screen: string | null, simulated = false) =>
       ({
         simulation: screen ? `En simulación · ${screen}` : 'En simulación',
-        ready: 'Conectado · Listo',
-        preparing: 'Conectado · Preparando',
-        rest: 'Conectado · Reposo',
+        ready: 'Conectado · listo para entrar',
+        preparing: 'Conectado · en comprobaciones',
+        rest: 'En simulación · sin esta escena, en reposo',
         linked: 'Conectado',
-        offline: 'Sin conexión · Sigue su flujo',
+        offline: simulated ? 'Sin conectar · se simula en el editor' : 'Sin conectar',
       })[p] ?? p,
     batteryTitle: 'Batería del aparato',
     latencyTitle: 'Latencia con el central',
     unavailable: 'no disponible',
     enter: 'Entrar en simulación',
-    enterNeedsReady: 'El aparato tiene que estar en Listo',
     leave: 'Salir de la simulación',
     restartTake: 'Reiniciar toma',
     calibrate: 'Calibrar',
@@ -388,6 +425,8 @@ export const es = {
   removeOptionUsed: (name: string, n: number) => `${name} está escrita en ${n === 1 ? '1 sitio' : `${n} sitios`}; quedarán marcados para revisar.`,
   initialEachTake: 'Valor inicial en cada toma',
   showInOperator: 'Visible en el operador',
+  purpose: 'Para qué sirve',
+  purposePlaceholder: 'Lo que el operador ve junto a ella en su panel',
   typeChangeUsed: (n: number) => `Hay ${n === 1 ? '1 uso escrito' : `${n} usos escritos`} para el tipo actual; quedarán marcados para revisar.`,
   changeType: 'Cambiar el tipo',
   remove: 'Quitar',
@@ -686,8 +725,9 @@ export const es = {
     clockJump: (now: string) => `Reloj ${now}: saltar a un instante`,
     fiction: 'Hora de la ficción',
     overrun: 'La toma pasa de su duración prevista: sigue hasta que la pares',
-    recording: (run: number) => `Registrando el intento ${run}`,
-    recordingTip: 'Lo que hagas en las vistas previas se registra como un intento de la toma, marcado Editor',
+    recording: (run: number) => `Se guarda como intento ${run}`,
+    recordingTip: 'Lo que hagas en las vistas previas se guarda como un intento de la toma, marcado Editor, para reproducirlo o exportar vídeo limpio desde Tomas. Se apaga en el panel Tomas: Registrar lo que hace el actor.',
+    notes: 'Notas',
     addSignal: '+ Señal',
     addSignalTip: 'Una señal de tiempo de escena en el instante del reloj, en el dispositivo que editas',
     fit: 'Ajustar',
@@ -706,6 +746,10 @@ export const es = {
     home: 'Inicio',
     recent: 'Recientes',
     examples: 'Ejemplos',
+    lead: 'Pantallas de móvil, tableta, ordenador o tele que hacen su papel en cámara: se diseñan aquí, se ensayan en el editor y se juegan en los aparatos reales del rodaje, unidos por la wifi.',
+    devices: (names: string[]) => names.join(', '),
+    copyingToPlay: (done: number, of: number) => `Copiando los medios del ejemplo para reproducirlo: ${done} de ${of}.`,
+    exampleAbout: 'Una noche cualquiera: Leo escribe a Maya, se cae la red y salta una alerta de emergencia en los móviles y en la tele. Ábrelo y ensaya sin conectar nada: Iniciar, y el panel Operador.',
     noProjects: 'Todavía no hay proyectos en este navegador.',
     noStorage: 'Este navegador no deja guardar proyectos (quizá es una ventana privada). El editor abre el ejemplo sin guardarlo.',
     newProject: 'Nuevo proyecto',
@@ -751,8 +795,7 @@ export const es = {
       import: 'Importar…',
       trash: 'Papelera',
       settings: 'Ajustes',
-      pair: 'Emparejar dispositivos…',
-      send: 'Enviar a dispositivos…',
+      devices: 'Dispositivos…',
       sheet: 'Hoja de escena…',
       video: 'Exportar vídeo limpio…',
     },
@@ -763,6 +806,8 @@ export const es = {
     editHere: 'Editar aquí',
     migrated: (n: number) => `Venía del formato ${n}.`,
     migratedBanner: (n: number) => `Este proyecto venía del formato ${n} y se ha pasado al actual. La versión anterior queda en las copias de seguridad.`,
+    copiedExample: 'Medios del ejemplo copiados: las vistas previas los muestran tras Reiniciar.',
+    copyingExample: (done: number, of: number) => `Copiando los medios del ejemplo en este navegador: ${done} de ${of}. Se puede ir mirando mientras.`,
     missingMedia: (names: string[]) => `${names.length === 1 ? 'Un medio no se carga' : `${names.length} medios no se cargan`}: ${names.join(', ')}.`,
     retry: 'Reintentar',
     removeMissing: 'Quitar',
@@ -872,6 +917,13 @@ export const es = {
   },
   net: {
     pairTitle: 'Emparejar dispositivos',
+    pairStep1: '1. Código para el dispositivo',
+    pairStep1Text: 'En el otro aparato abre simulacrum (Inicio › Unirse a una escena) y lee este QR con su cámara, o copia el código y pégalo allí. Con la cámara del móvil, el QR abre simulacrum directamente.',
+    pairStep1Again: 'Lee este QR con el aparato, o pega allí el código.',
+    pairStep2: '2. Código del dispositivo',
+    pairStep2Text: 'El aparato muestra entonces su propio código: léelo con la cámara de este o pégalo aquí, y Conectar.',
+    pairStep3: '3. En el aparato, elige qué dispositivo de la escena es. Después, envíale la escena desde su fila.',
+    pairedNext: 'Conectado. Siguiente: en el aparato, elige qué dispositivo es; después, envíale la escena desde su fila, abajo. Para otro aparato, este código ya es nuevo.',
     offer: 'Oferta',
     offerQr: 'QR con la oferta para el dispositivo que se une',
     making: 'Preparando la oferta…',
@@ -936,7 +988,15 @@ export const es = {
     remoteMustUpdate: (name: string) => `Actualiza simulacrum en ${name}: no puede leer los proyectos de este.`,
     localMustUpdate: (name: string) => `Este dispositivo necesita actualizar simulacrum para leer los proyectos de ${name}.`,
     joinTitle: 'Unirse a una escena',
-    offerCode: 'Código de la oferta',
+    joinQuestion: '¿Este aparato va a una escena?',
+    joinLead: 'El editor de la escena, en otro aparato, da el código para unirse.',
+    joinRole: 'Papel de este aparato',
+    roleActor: 'Actor',
+    roleActorText: 'La pantalla que sale en cámara: juega su parte de la escena.',
+    roleOperator: 'Operador',
+    roleOperatorText: 'Controla la escena desde aquí: el reloj, las variables y los dispositivos.',
+    join: 'Unirse',
+    offerCode: 'Código del central',
     readQr: 'Leer QR',
     paste: 'Pegar',
     asActor: 'Como actor',
@@ -1019,10 +1079,12 @@ export const es = {
     batteryUnavailable: 'no disponible',
     batteryLow: 'Batería baja: cárgala antes de la toma.',
     enterSimulation: 'Entrar en simulación',
-    waitingScene: 'Esperando la escena del central',
+    waitingScene: 'Esperando a que el central envíe la escena',
+    waitingActivation: 'Escena recibida. Esperando a que el central la active.',
+    readyToEnter: 'Listo: entra cuando quieras, o espera a que el operador te haga entrar.',
     scene: 'Escena',
     playTitle: 'Reproducir en este dispositivo',
-    playHere: 'Reproducir aquí…',
+    playHere: 'Reproducir en este aparato',
     playHint: 'Un solo aparato, sin operador: eliges escena y dispositivo, y el reloj arranca al entrar',
     receiving: (pct: number) => `Recibiendo ${pct} %`,
     notInScene: (scene: string) => `Este dispositivo no está en ${scene}: mostrará su pantalla de reposo.`,
@@ -1056,7 +1118,9 @@ export const es = {
       clockRunning: 'Reloj en marcha. Páralo para enviar cambios o cambiar de escena.',
     },
     activeScene: {
-      heading: 'Escena activa',
+      heading: 'Escena de los dispositivos',
+      openOnly: 'abierta · sin activar',
+      offlineSimulated: (devices: string[]) => `${devices.join(', ')}: sin conectar, ${devices.length === 1 ? 'se simula' : 'se simulan'} en el editor.`,
       held: (n: number, of: number) => `enviada a ${n} de ${of}`,
       active: 'activa',
       sending: (pct: number) => `enviando ${pct} %`,
@@ -1066,6 +1130,45 @@ export const es = {
       lacks: (devices: string[], scene: string) => `${devices.join(', ')} ${devices.length === 1 ? 'no tiene' : 'no tienen'} ${scene}.`,
       activateAnyway: 'Activar igualmente',
       sendNow: 'Enviar ahora',
+    },
+  },
+  dv: {
+    title: 'Dispositivos',
+    buttonLinked: (n: number) => `Dispositivos · ${n}`,
+    lead: 'Para rodar con los aparatos reales: se emparejan, reciben la escena, se activa y entran. Los que no conectes se simulan en el editor.',
+    sceneHeading: 'Escena de los dispositivos',
+    scene: 'Escena',
+    isActive: 'Es la escena activa',
+    otherActive: (name: string) => `Escena activa: ${name}`,
+    noneActive: 'Ninguna escena activa',
+    activate: (name: string) => `Activar ${name}`,
+    activeExplained: 'La escena activa es la que siguen los dispositivos conectados: la que juegan al entrar y la que controla el panel Operador.',
+    addHeading: 'Añadir un dispositivo',
+    listHeading: (scene: string) => `Dispositivos de ${scene}`,
+    choosing: (name: string) => `${name}: conectado, eligiendo qué dispositivo es`,
+    operatorPeer: (name: string) => `${name}: operador`,
+    noneLinked: 'Ningún dispositivo de esta escena está conectado: no hay a quién enviar.',
+    step: (s: { step: string; simulated?: boolean; outdated?: boolean; failed?: string | null; pct?: number | null; done?: number; of?: number }): string => {
+      switch (s.step) {
+        case 'offline':
+          return s.simulated ? 'Sin conectar · se simula en el editor' : 'Sin conectar';
+        case 'incompatible':
+          return 'Conectado · necesita otra versión de simulacrum';
+        case 'sending':
+          return s.pct != null ? `Recibiendo la escena · ${s.pct} %` : 'Preparando el envío';
+        case 'needsScene':
+          return s.failed === 'refused' ? 'Conectado · no aceptó la escena con su reloj en marcha' : s.failed ? 'Conectado · no se pudo enviar la escena' : s.outdated ? 'Conectado · tiene una versión anterior de la escena' : 'Conectado · le falta la escena';
+        case 'notActive':
+          return 'Tiene la escena · falta activarla';
+        case 'checks':
+          return s.of ? `En comprobaciones · ${s.done} de ${s.of}` : 'En comprobaciones';
+        case 'ready':
+          return 'Listo para entrar';
+        case 'simulation':
+          return 'En simulación';
+        default:
+          return 'Conectado';
+      }
     },
   },
   takes: {
@@ -1094,7 +1197,8 @@ export const es = {
     facts: (entries: number, devices: number, size: string) => `${entries === 1 ? '1 entrada' : `${entries} entradas`} · ${devices === 1 ? '1 dispositivo' : `${devices} dispositivos`} · ${size}`,
     flowChanged: 'El flujo cambió desde que se registró: la reproducción puede no coincidir',
     cannotReplay: 'No se pudo leer el registro',
-    replayWithDevices: 'Con aparatos reales en simulación las vistas previas los muestran a ellos',
+    replayWithDevices: 'Reproducir, con aparatos reales en simulación: las vistas previas los muestran a ellos.',
+    liveWhy: 'Se está grabando: Reiniciar en la línea de tiempo lo cierra, y entonces se puede reproducir y exportar.',
     replay: 'Reproducir',
     download: (device: string) => `Descargar ${device}`,
     notes: 'Notas',
@@ -1484,6 +1588,7 @@ export const en: Texts = {
   enterAgainUpdated: 'Enter again with the new version',
   panels: { stage: 'Stage', map: 'Map', screen: 'Screen', inspector: 'Inspector', timeline: 'Timeline', system: 'System', operator: 'Operator', takes: 'Takes', media: 'Media', variables: 'Variables', tracking: 'Tracking' },
   layouts: { scene: 'Scene', edit: 'Editing', operator: 'Operator' },
+  layoutTips: { scene: 'To watch the scene: the devices, the timeline and the map', edit: 'To build the flow: the map, large', operator: 'To shoot: the devices, the clock, the Operator panel and the takes' },
   panelsButton: 'Panels',
   panelsHeading: 'Panels',
   previewsHeading: 'Previews',
@@ -1510,6 +1615,21 @@ export const en: Texts = {
   previewBack: 'Back',
   previewBackHint: "The system's Back button, on this device",
   previewInput: (name: string) => `Preview of ${name}: touches and keys go to the device`,
+  waits: {
+    none: 'Waits for nothing: it goes on with the clock',
+    list: (items: string[]) => `Waits for ${items.join(' · ')}`,
+    one: (w: { kind: string; target?: string; script?: string | null; combo?: string; name?: string }): string =>
+      ({
+        touch: w.target ? `a touch on ${w.target}` : 'a touch on the screen',
+        typing: w.script ? `typing “${w.script}” (any key) and Enter` : 'typing (any key) and Enter',
+        key: `the ${w.combo ?? ''} key`,
+        command: `the operator's ${w.name ?? ''} command`,
+        variable: `${w.name ?? ''} to change`,
+        message: `the message ${w.name ?? ''}`,
+        media: 'a medium to end',
+        notification: 'a touch on the notification',
+      })[w.kind] ?? w.kind,
+  },
   previewStartFirst: "Press Start to touch the preview: each attempt begins at the take's initial state",
   shrink: 'Show all',
   enlargePreview: (device: string) => `Enlarge ${device}`,
@@ -1743,9 +1863,31 @@ export const en: Texts = {
     noDevice: 'The scene has no devices',
   },
   operatorPanel: {
-    noScene: 'No active scene. Choose one above.',
+    noScene: (linked: number) =>
+      linked === 1
+        ? '1 device is connected. Activate a scene for it to follow: the one the devices receive and this panel controls.'
+        : `${linked} devices are connected. Activate a scene for them to follow: the one the devices receive and this panel controls.`,
     noSceneOption: 'No active scene',
     activeScene: 'Active scene',
+    openScene: 'Open scene',
+    sceneBlock: 'The whole scene',
+    rehearsal: 'Rehearsal in the editor',
+    connectDevices: 'Connect the real devices…',
+    rehearsalText: 'No devices are connected: the editor previews stand in for them and this panel controls them. Press Start on the timeline and try the variables and commands.',
+    activeText: 'The active scene is the one the connected devices receive and follow.',
+    openElsewhere: (open: string, active: string) => `${open} is open in the editor, not ${active}: the clock does not reach the devices.`,
+    openActive: (name: string) => `Open ${name}`,
+    takeNotes: (take: string) => `Notes for ${take}`,
+    noNotes: 'No notes. They are written in the Takes panel.',
+    offlineWhy: (simulated: boolean) =>
+      simulated ? 'Not connected: its preview stands in for it in the editor. Enter and Calibrate need the real device.' : 'Not connected. Enter and Calibrate need the real device.',
+    enterBlocked: (p: string) =>
+      ({
+        preparing: 'It can enter once the device finishes its checks and is ready.',
+        rest: 'The device does not have this scene: send it from Devices.',
+        linked: 'The device is connected but has not said it is ready yet.',
+      })[p] ?? 'The device has to be ready.',
+    needsSimulation: 'Restart take and Show slate, with the device in the simulation.',
     clockRunning: 'Clock running. Stop it to change scene.',
     start: 'Start',
     pause: 'Stop',
@@ -1773,20 +1915,19 @@ export const en: Texts = {
     demoted: (name: string) => `${name} is now the central. This device becomes an operator.`,
     devices: 'Devices',
     inSimulation: (n: number) => `${n} in simulation`,
-    presence: (p: string, screen: string | null) =>
+    presence: (p: string, screen: string | null, simulated = false) =>
       ({
         simulation: screen ? `In simulation · ${screen}` : 'In simulation',
-        ready: 'Connected · Ready',
-        preparing: 'Connected · Preparing',
-        rest: 'Connected · Resting',
+        ready: 'Connected · ready to enter',
+        preparing: 'Connected · doing its checks',
+        rest: 'In simulation · without this scene, resting',
         linked: 'Connected',
-        offline: 'Not connected · Follows its flow',
+        offline: simulated ? 'Not connected · simulated in the editor' : 'Not connected',
       })[p] ?? p,
     batteryTitle: "Device's battery",
     latencyTitle: 'Latency to the central',
     unavailable: 'not available',
     enter: 'Enter simulation',
-    enterNeedsReady: 'The device has to be on Ready',
     leave: 'Leave the simulation',
     restartTake: 'Restart take',
     calibrate: 'Calibrate',
@@ -1834,6 +1975,8 @@ export const en: Texts = {
   removeOptionUsed: (name: string, n: number) => `${name} is written in ${n === 1 ? '1 place' : `${n} places`}; they will be marked for review.`,
   initialEachTake: 'Initial value in each take',
   showInOperator: 'Shown to the operator',
+  purpose: 'What it is for',
+  purposePlaceholder: 'What the operator sees next to it in their panel',
   typeChangeUsed: (n: number) => `${n === 1 ? '1 use is' : `${n} uses are`} written for the current type; they will be marked for review.`,
   changeType: 'Change the type',
   remove: 'Remove',
@@ -2129,8 +2272,9 @@ export const en: Texts = {
     clockJump: (now: string) => `Clock ${now}: jump to an instant`,
     fiction: 'Time in the fiction',
     overrun: 'The take is past its planned length: it goes on until you stop it',
-    recording: (run: number) => `Recording attempt ${run}`,
-    recordingTip: 'What you do on the previews is recorded as an attempt at the take, marked Editor',
+    recording: (run: number) => `Kept as attempt ${run}`,
+    recordingTip: 'What you do on the previews is kept as an attempt at the take, marked Editor, to replay it or export clean video from Takes. It is turned off in the Takes panel: Record what the actor does.',
+    notes: 'Notes',
     addSignal: '+ Signal',
     addSignalTip: 'A scene-time signal at the clock instant, on the device being edited',
     fit: 'Fit',
@@ -2149,6 +2293,10 @@ export const en: Texts = {
     home: 'Home',
     recent: 'Recent',
     examples: 'Examples',
+    lead: 'Phone, tablet, computer or TV screens that play their part on camera: designed here, rehearsed in the editor and played on the real devices on set, linked over the wifi.',
+    devices: (names: string[]) => names.join(', '),
+    copyingToPlay: (done: number, of: number) => `Copying the example's media to play it: ${done} of ${of}.`,
+    exampleAbout: 'An ordinary night: Leo texts Maya, the network goes down and an emergency alert hits the phones and the TV. Open it and rehearse without connecting anything: Start, and the Operator panel.',
     noProjects: 'No projects in this browser yet.',
     noStorage: 'This browser does not let projects be kept (perhaps a private window). The editor opens the example without saving it.',
     newProject: 'New project',
@@ -2194,8 +2342,7 @@ export const en: Texts = {
       import: 'Import…',
       trash: 'Trash',
       settings: 'Settings',
-      pair: 'Pair devices…',
-      send: 'Send to devices…',
+      devices: 'Devices…',
       sheet: 'Scene sheet…',
       video: 'Export clean video…',
     },
@@ -2206,6 +2353,8 @@ export const en: Texts = {
     editHere: 'Edit here',
     migrated: (n: number) => `It came from format ${n}.`,
     migratedBanner: (n: number) => `This project came from format ${n} and was brought to the current one. The earlier version stays among the backups.`,
+    copiedExample: "The example's media are copied: the previews show them after Restart.",
+    copyingExample: (done: number, of: number) => `Copying the example's media into this browser: ${done} of ${of}. Feel free to look around meanwhile.`,
     missingMedia: (names: string[]) => `${names.length === 1 ? 'One medium does not load' : `${names.length} media do not load`}: ${names.join(', ')}.`,
     retry: 'Retry',
     removeMissing: 'Remove',
@@ -2315,6 +2464,13 @@ export const en: Texts = {
   },
   net: {
     pairTitle: 'Pair devices',
+    pairStep1: '1. Code for the device',
+    pairStep1Text: 'On the other device open simulacrum (Home › Join a scene) and read this QR with its camera, or copy the code and paste it there. With the phone\'s camera, the QR opens simulacrum directly.',
+    pairStep1Again: 'Read this QR with the device, or paste the code there.',
+    pairStep2: "2. The device's code",
+    pairStep2Text: 'The device then shows its own code: read it with this one\'s camera or paste it here, and Connect.',
+    pairStep3: '3. On the device, choose which device of the scene it is. Then send it the scene from its row.',
+    pairedNext: 'Connected. Next: on the device, choose which device it is; then send it the scene from its row, below. For another device, this code is a new one already.',
     offer: 'Offer',
     offerQr: 'QR with the offer for the device that joins',
     making: 'Preparing the offer…',
@@ -2379,7 +2535,15 @@ export const en: Texts = {
     remoteMustUpdate: (name: string) => `Update simulacrum on ${name}: it cannot read this device's projects.`,
     localMustUpdate: (name: string) => `This device needs to update simulacrum to read the projects of ${name}.`,
     joinTitle: 'Join a scene',
-    offerCode: 'Offer code',
+    joinQuestion: 'Is this device joining a scene?',
+    joinLead: 'The scene\'s editor, on another device, gives the code to join.',
+    joinRole: 'Role of this device',
+    roleActor: 'Actor',
+    roleActorText: 'The screen on camera: it plays its part of the scene.',
+    roleOperator: 'Operator',
+    roleOperatorText: 'Controls the scene from here: the clock, the variables and the devices.',
+    join: 'Join',
+    offerCode: "The central's code",
     readQr: 'Read QR',
     paste: 'Paste',
     asActor: 'As actor',
@@ -2462,10 +2626,12 @@ export const en: Texts = {
     batteryUnavailable: 'unavailable',
     batteryLow: 'Low battery: charge it before the take.',
     enterSimulation: 'Enter the simulation',
-    waitingScene: 'Waiting for the central\'s scene',
+    waitingScene: 'Waiting for the central to send the scene',
+    waitingActivation: 'Scene received. Waiting for the central to activate it.',
+    readyToEnter: 'Ready: enter whenever you like, or wait for the operator to bring you in.',
     scene: 'Scene',
     playTitle: 'Play on this device',
-    playHere: 'Play here…',
+    playHere: 'Play on this device',
     playHint: 'One device, no operator: choose the scene and the device, and the clock starts on entering',
     receiving: (pct: number) => `Receiving ${pct} %`,
     notInScene: (scene: string) => `This device is not in ${scene}: it will show its rest screen.`,
@@ -2499,7 +2665,9 @@ export const en: Texts = {
       clockRunning: 'Clock running. Stop it to send changes or change scene.',
     },
     activeScene: {
-      heading: 'Active scene',
+      heading: 'Scene for the devices',
+      openOnly: 'open · not activated',
+      offlineSimulated: (devices: string[]) => `${devices.join(', ')}: not connected, simulated in the editor.`,
       held: (n: number, of: number) => `sent to ${n} of ${of}`,
       active: 'active',
       sending: (pct: number) => `sending ${pct} %`,
@@ -2509,6 +2677,45 @@ export const en: Texts = {
       lacks: (devices: string[], scene: string) => `${devices.join(', ')} ${devices.length === 1 ? 'does not have' : 'do not have'} ${scene}.`,
       activateAnyway: 'Activate anyway',
       sendNow: 'Send now',
+    },
+  },
+  dv: {
+    title: 'Devices',
+    buttonLinked: (n: number) => `Devices · ${n}`,
+    lead: 'To shoot with the real devices: pair them, they receive the scene, it is activated and they enter. Those you do not connect are simulated in the editor.',
+    sceneHeading: 'Scene for the devices',
+    scene: 'Scene',
+    isActive: 'It is the active scene',
+    otherActive: (name: string) => `Active scene: ${name}`,
+    noneActive: 'No active scene',
+    activate: (name: string) => `Activate ${name}`,
+    activeExplained: 'The active scene is the one the connected devices follow: the one they play on entering and the one the Operator panel controls.',
+    addHeading: 'Add a device',
+    listHeading: (scene: string) => `Devices of ${scene}`,
+    choosing: (name: string) => `${name}: connected, choosing which device it is`,
+    operatorPeer: (name: string) => `${name}: operator`,
+    noneLinked: 'No device of this scene is connected: there is no one to send to.',
+    step: (s: { step: string; simulated?: boolean; outdated?: boolean; failed?: string | null; pct?: number | null; done?: number; of?: number }): string => {
+      switch (s.step) {
+        case 'offline':
+          return s.simulated ? 'Not connected · simulated in the editor' : 'Not connected';
+        case 'incompatible':
+          return 'Connected · needs another version of simulacrum';
+        case 'sending':
+          return s.pct != null ? `Receiving the scene · ${s.pct} %` : 'Getting ready to send';
+        case 'needsScene':
+          return s.failed === 'refused' ? 'Connected · refused the scene with its clock running' : s.failed ? 'Connected · the scene could not be sent' : s.outdated ? 'Connected · has an earlier version of the scene' : 'Connected · lacks the scene';
+        case 'notActive':
+          return 'Has the scene · it still has to be activated';
+        case 'checks':
+          return s.of ? `Doing its checks · ${s.done} of ${s.of}` : 'Doing its checks';
+        case 'ready':
+          return 'Ready to enter';
+        case 'simulation':
+          return 'In simulation';
+        default:
+          return 'Connected';
+      }
     },
   },
   takes: {
@@ -2537,7 +2744,8 @@ export const en: Texts = {
     facts: (entries: number, devices: number, size: string) => `${entries === 1 ? '1 entry' : `${entries} entries`} · ${devices === 1 ? '1 device' : `${devices} devices`} · ${size}`,
     flowChanged: 'The flow changed since it was recorded: the replay may not match',
     cannotReplay: 'The log could not be read',
-    replayWithDevices: 'With real devices in the simulation the previews show them',
+    replayWithDevices: 'Replay, with real devices in the simulation: the previews show them.',
+    liveWhy: 'Being recorded: Restart on the timeline closes it, and then it can be replayed and exported.',
     replay: 'Replay',
     download: (device: string) => `Download ${device}`,
     notes: 'Notes',

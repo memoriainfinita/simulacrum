@@ -68,7 +68,8 @@ async function run(name, downloads) {
     const first = projectId(page);
     assert.match(first, /^p-/);
     assert.equal(await page.evaluate(() => globalThis.simEditor.store.project.value.id), first);
-    assert.equal(await page.evaluate(() => globalThis.simEditor.ctx.session.missing.value.length), 0, 'media copied');
+    // The editor is drawn at once and the example's media are copied behind it, with their progress (2026-12-28).
+    await page.waitForFunction(() => globalThis.simEditor.ctx.session.copying.value === null && globalThis.simEditor.ctx.session.missing.value.length === 0, null, { timeout: 30000 });
     // A change saves itself.
     await page.getByRole('button', { name: '+ Pantalla' }).click();
     await saved(page);

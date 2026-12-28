@@ -15,8 +15,7 @@ import { SettingsView } from '../settings/SettingsView.tsx';
 import type { EditorContext } from './panels.tsx';
 import { focusAfterModal, Modal, usePopover } from './popover.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
-import { PairDialog } from './PairDialog.tsx';
-import { SendDialog } from './SendDialog.tsx';
+import { DevicesDialog } from './DevicesDialog.tsx';
 import { exportRequest } from '../export/ExportLayer.tsx';
 import { canDrawElements } from '../export/drawable.ts';
 
@@ -25,7 +24,7 @@ const message = signal<{ lines: string[]; failed: boolean } | null>(null);
 
 const editorUrl = (id: string) => `?editor&project=${encodeURIComponent(id)}`;
 
-type Dialog = 'new' | 'trash' | 'settings' | 'pair' | 'send';
+type Dialog = 'new' | 'trash' | 'settings' | 'devices';
 
 /**
  * The project dialog open now. It lives here, not in the menu that opened it:
@@ -34,6 +33,8 @@ type Dialog = 'new' | 'trash' | 'settings' | 'pair' | 'send';
  * from one to the other.
  */
 export const projectDialog = signal<Dialog | null>(null);
+/** The scene Dispositivos opens on, when it is opened for one (the scenes menu's Enviar). */
+export const devicesScene = signal<string | null>(null);
 
 /** Where focus goes when a project dialog closes: the way into the Project items in the layout shown now. */
 const PROJECT_ENTRY = '[data-project-entry]';
@@ -42,7 +43,7 @@ export interface ProjectActions {
   run(id: ProjectItemId): Promise<void>;
 }
 
-export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'pair' | 'send' | 'sheet' | 'video' | 'trash' | 'settings';
+export type ProjectItemId = 'home' | 'new' | 'open' | 'duplicate' | 'export' | 'import' | 'devices' | 'sheet' | 'video' | 'trash' | 'settings';
 
 /** The menu's items in order; some need the project kept in this browser, one needs HTML-in-Canvas (Chrome). */
 export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boolean; chrome?: boolean }[] = [
@@ -52,8 +53,7 @@ export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boo
   { id: 'duplicate', stored: true },
   { id: 'export', stored: true },
   { id: 'import', stored: true },
-  { id: 'pair' },
-  { id: 'send' },
+  { id: 'devices' },
   { id: 'sheet' },
   { id: 'video', chrome: true },
   { id: 'trash' },
@@ -83,8 +83,7 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
           case 'new':
           case 'trash':
           case 'settings':
-          case 'pair':
-          case 'send':
+          case 'devices':
             projectDialog.value = item;
             return;
           case 'sheet':
@@ -124,12 +123,12 @@ export function ProjectDialogs({ ctx }: { ctx: EditorContext }) {
   const dialog = projectDialog.value;
   const close = () => {
     projectDialog.value = null;
+    devicesScene.value = null;
     focusAfterModal(() => document.querySelector<HTMLElement>(PROJECT_ENTRY));
   };
   if (dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then(() => location.assign(editorUrl(id)))} />;
   if (dialog === 'trash') return <TrashDialog ctx={ctx} onClose={close} />;
-  if (dialog === 'pair') return <PairDialog onClose={close} />;
-  if (dialog === 'send') return <SendDialog ctx={ctx} onClose={close} />;
+  if (dialog === 'devices') return <DevicesDialog ctx={ctx} onClose={close} {...(devicesScene.value ? { sceneId: devicesScene.value } : {})} />;
   if (dialog === 'settings')
     return (
       <Modal label={t.settings.heading} onClose={close} wide>
@@ -258,7 +257,9 @@ export function ProjectNotices({ ctx }: { ctx: EditorContext }) {
   const startup = ctx.startup.value;
   const missing = ctx.session.missing.value;
   const media = ctx.store.project.value.media;
-  const names = missing.map((id) => media.find((m) => m.id === id)?.name).filter((n): n is string => n !== undefined);
+  const copying = ctx.session.copying.value;
+  // While the example's media are copied, how far it has got takes the place of what is missing.
+  const names = copying ? [] : missing.map((id) => media.find((m) => m.id === id)?.name).filter((n): n is string => n !== undefined);
   const [busy, setBusy] = useState(false);
   const removeMissing = () => {
     const gesture = `missing-${Date.now()}`;
@@ -282,6 +283,18 @@ export function ProjectNotices({ ctx }: { ctx: EditorContext }) {
           <button type="button" class="sim-link" aria-label={t.dismiss} onClick={() => (ctx.startup.value = null)}>
             ×
           </button>
+        </div>
+      )}
+      {copying && (
+        <div role="status" class="sim-notice sim-startup-notice" data-copying>
+          {copying.done < 0 ? (
+            <span>{t.proj.copiedExample}</span>
+          ) : (
+            <>
+              <span>{t.proj.copyingExample(copying.done, copying.of)}</span>
+              <progress max={copying.of} value={copying.done} aria-label={t.proj.copyingExample(copying.done, copying.of)} />
+            </>
+          )}
         </div>
       )}
       {names.length > 0 && (

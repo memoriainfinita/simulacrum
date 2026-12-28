@@ -160,11 +160,24 @@ export async function recoverBackup(id: string, key: string, suffix: (name: stri
   return newId;
 }
 
-/** The built-in example, opened as a copy of this browser's own (board O, "Abrir como copia"). */
-export async function createExampleCopy(example: Project, exampleBase: string): Promise<string> {
+/**
+ * The built-in example, opened as a copy of this browser's own (board O, "Abrir como copia"), with the
+ * attempts it ships (2026-12-28). Its media are copied here only for playing it at once (`media`); the
+ * editor copies them itself once it is drawn, with the progress in sight.
+ */
+export async function createExampleCopy(example: Project, exampleBase: string, media?: (done: number, of: number) => void): Promise<string> {
   const newId = newProjectId();
   const copy = asCopy(example, newId, await takenNames());
-  await copyMissing(opfsMediaStore(newId), copy, exampleBase).catch(() => []);
+  for (const r of copy.scenes.flatMap((s) => s.takes.flatMap((t) => t.recordings))) {
+    if (!r.file.startsWith('logs/')) continue;
+    try {
+      const res = await fetch(new URL(r.file, exampleBase));
+      if (res.ok && !res.headers.get('content-type')?.startsWith('text/html')) await writeLogFile(newId, r.file.slice('logs/'.length), await res.blob());
+    } catch {
+      // Not served there: the copy has no recorded attempt, as a project that never played.
+    }
+  }
+  if (media) await copyMissing(opfsMediaStore(newId), copy, exampleBase, media).catch(() => []);
   await saveProjectAndMeta(newId, copy, { opened: Date.now(), example: true });
   return newId;
 }

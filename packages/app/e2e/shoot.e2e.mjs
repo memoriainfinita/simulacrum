@@ -123,8 +123,8 @@ async function run(name) {
 
     // Output window (AI): it joins as actor without a QR.
     await page.getByRole('button', { name: 'Proyecto', exact: true }).click();
-    await page.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();
-    const pair = page.getByRole('dialog', { name: 'Emparejar dispositivos' });
+    await page.locator('.sim-project-menu').getByRole('button', { name: 'Dispositivos…' }).click();
+    const pair = page.getByRole('dialog', { name: 'Dispositivos' });
     await pair.locator('[data-output-window]').waitFor({ timeout: 10000 });
     const [win] = await Promise.all([page.waitForEvent('popup', { timeout: 10000 }), pair.locator('[data-output-window]').click()]);
     watch(win, 'window');

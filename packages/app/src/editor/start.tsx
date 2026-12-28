@@ -55,10 +55,9 @@ async function pick(options: EditorStart): Promise<string | null> {
   }
 }
 
-/** The project's files in OPFS: an example's missing ones fetched again; what nothing uses, the backups included, goes. */
-async function prepareFiles(files: MediaStore, project: Project, exampleBase: string | null, sweep: boolean): Promise<void> {
+/** The project's files in OPFS: what nothing uses, the backups included, goes. An example's missing ones are fetched after, with the editor drawn. */
+async function prepareFiles(files: MediaStore, project: Project, sweep: boolean): Promise<void> {
   try {
-    if (exampleBase) await copyMissing(files, project, exampleBase);
     if (!sweep) return;
     const kept = await backupFiles(project.id);
     const stored = [...(await files.list('assets')), ...(await files.list('systems'))];
@@ -125,7 +124,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   }
   const files = opfsMediaStore(project.id);
   const meta = id === null ? undefined : await getMeta(id).catch(() => undefined);
-  await prepareFiles(files, project, meta?.example ? options.exampleBase : null, lock.held);
+  await prepareFiles(files, project, lock.held);
   const store = createStore({ project, sceneId, storage, readOnly: !lock.held });
   const startup = signal<StartupNotice | null>(null);
   late.flush = () => store.flush();
@@ -169,6 +168,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     for (const [deviceId, host] of rehearsal.hosts.value) previews.set(deviceId, host);
   });
   const missing = signal<string[]>(await missingMedia(files, project));
+  const copying = signal<{ done: number; of: number } | null>(null);
   const ctx: EditorContext = {
     store,
     files,
@@ -185,6 +185,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
       stored: id !== null,
       takeOver: () => void lock.takeOver(),
       missing,
+      copying,
       async retryMissing() {
         if (meta?.example) await copyMissing(files, store.project.peek(), options.exampleBase).catch(() => []);
         missing.value = await missingMedia(files, store.project.peek());
@@ -210,6 +211,29 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   document.documentElement.lang = t.locale;
   if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries, live, net: centralNet() } });
   render(<EditorApp ctx={ctx} />, root);
+  // The example's media, the first time it is opened here: fetched with the editor in sight, which says how
+  // far it has got; the previews take them when they are all in (2026-12-28).
+  if (meta?.example && missing.peek().length > 0) {
+    copying.value = { done: 0, of: missing.peek().length };
+    void copyMissing(files, project, options.exampleBase, (done, of) => (copying.value = { done, of }))
+      .catch(() => [])
+      .then(async () => {
+        missing.value = await missingMedia(files, store.project.peek()).catch(() => []);
+        // Built again only while they wait at 00:00: an attempt under way keeps what was done on it (a jump
+        // rebuilds from the clock alone), and the next Iniciar from 00:00 builds them with the media anyway.
+        if (rehearsal.atStart.peek() && !rehearsal.clock.peek().running) {
+          copying.value = null;
+          previewsAgain(rehearsal);
+          return;
+        }
+        copying.value = { done: -1, of: 0 };
+        const stop = effect(() => {
+          if (!rehearsal.atStart.value) return;
+          copying.value = null;
+          queueMicrotask(() => stop());
+        });
+      });
+  }
 
 }
 

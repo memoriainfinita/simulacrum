@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The operator's panel (boards E and R): the active scene's devices with their
-// link, where they are, latency and battery; for the one chosen, entering or
-// leaving the simulation, Reiniciar toma and Disparar; the shared variables
-// shown to the operator, and the notices the devices raise. Narrow, it is the
-// phone layout (board R): the list above, the chosen device below.
+// The operator's panel (boards E and R): above, what is the whole scene's (the
+// scene, the take's notes and the shared variables shown to the operator);
+// below, the scene's devices with their link, where they are, latency and
+// battery, and for the one chosen, entering or leaving the simulation,
+// Reiniciar toma, Disparar and the notices it raised. Narrow, it is the phone
+// layout (board R): one above the other. With no actor linked it drives the
+// scene open in the editor, whose previews play it ("Ensayo en el editor",
+// 2026-12-28); a disabled control says why where it is seen.
 // It reads an OperatorSource, so an operator joined from another device
 // (part 5) can feed it over the network the same way.
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { KELVIN, type Notice, type Value, type VariableDef } from '@simulacrum/core';
 import type { ShootState } from '../actor/shoot.tsx';
@@ -16,6 +20,7 @@ import type { EditorContext } from './panels.tsx';
 import { centralNet } from '../net/central.ts';
 import { rePairing, type RePairTarget } from './PairDialog.tsx';
 import { trace } from '../dev/trace.ts';
+import { projectDialog } from './ProjectMenu.tsx';
 
 const VALUES_EVERY_MS = 500;
 
@@ -39,16 +44,32 @@ export interface OperatorRow {
   shoot: ShootState | null;
   /** A real device on the network, which can open its calibration. */
   real: boolean;
+  /** Not linked, and played by a preview in the central's editor. */
+  simulated: boolean;
 }
 
 export interface OperatorSource {
   readonly scene: ReadonlySignal<{ id: string; name: string } | null>;
+  /** "Ensayo en el editor": no actor linked; the scene is the one open in the editor, and choosing another opens it. */
+  readonly rehearsal: ReadonlySignal<boolean>;
+  /** The take the clock plays, with its notes, read only (the Tomas panel edits them). */
+  readonly take: ReadonlySignal<{ name: string; notes: string } | null>;
+  /** Actors linked now: with none active yet, the panel asks for a scene. */
+  readonly linkedActors: ReadonlySignal<number>;
+  /** The scene open in this editor, when it is not the active one: the clock does not reach the devices. Only the central's own panel. */
+  readonly openElsewhere?: ReadonlySignal<{ id: string; name: string } | null>;
+  /** Opens the active scene in the editor. */
+  openActive?(): void;
+  /** Stops the clock, the way out of what it holds (Parar). */
+  stopClock?(): void;
+  /** Opens Dispositivos, to pair the real ones. Only the central's own panel. */
+  openDevices?(): void;
   /** The project's scenes, to make another the active one; not with the clock running. */
   readonly scenes: ReadonlySignal<readonly { id: string; name: string }[]>;
   readonly canActivate: ReadonlySignal<boolean>;
   activate(sceneId: string): void;
   readonly rows: ReadonlySignal<readonly OperatorRow[]>;
-  readonly commands: ReadonlySignal<readonly { id: string; name: string }[]>;
+  readonly commands: ReadonlySignal<readonly { id: string; name: string; purpose?: string }[]>;
   /** The scene's messages, to name one a device dropped. */
   readonly messages: ReadonlySignal<readonly { id: string; name: string }[]>;
   readonly variables: ReadonlySignal<readonly { def: VariableDef; value: Value }[]>;
@@ -72,15 +93,38 @@ export interface OperatorSource {
 /** The panel fed by this editor: the central's own operator. */
 export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>): OperatorSource {
   const { store, deliveries, live, rehearsal } = ctx;
+  const linkedActors = computed(() => centralNet().peers.value.filter((x) => x.open.value && x.remote.value?.role === 'actor').length);
+  const rehearsing = computed(() => linkedActors.value === 0);
   const scene = computed(() => {
+    if (rehearsing.value) return store.scene.value;
     const p = store.project.value;
     return p.scenes.find((s) => s.id === deliveries.activeSceneId.value) ?? null;
   });
+  const shownIsOpen = computed(() => scene.value?.id === store.scene.value.id);
   return {
     scene: computed(() => (scene.value ? { id: scene.value.id, name: scene.value.name } : null)),
+    rehearsal: rehearsing,
+    linkedActors,
+    take: computed(() => {
+      const s = scene.value;
+      void rehearsal.activeTakes.value;
+      const id = s ? rehearsal.takeId(store.project.value, s.id) : null;
+      const take = s?.takes.find((x) => x.id === id) ?? null;
+      return take ? { name: take.name, notes: take.notes ?? '' } : null;
+    }),
+    openElsewhere: computed(() => (!rehearsing.value && scene.value && !shownIsOpen.value ? { id: store.scene.value.id, name: store.scene.value.name } : null)),
+    openActive: () => {
+      const id = deliveries.activeSceneId.peek();
+      if (id) store.setScene(id);
+    },
+    stopClock: () => rehearsal.pause(),
+    openDevices: () => (projectDialog.value = 'devices'),
     scenes: computed(() => store.project.value.scenes.map((s) => ({ id: s.id, name: s.name }))),
     canActivate: computed(() => !rehearsal.clock.value.running),
     activate: (sceneId) => {
+      if (rehearsal.clock.peek().running) return;
+      // Rehearsing in the editor, choosing a scene opens it; there is no device to tell.
+      if (rehearsing.peek()) return store.setScene(sceneId);
       // As "Activar igualmente" in the scenes menu: a device that lacks it rests until it is sent.
       if (deliveries.activate(sceneId)) store.setScene(sceneId);
     },
@@ -108,6 +152,7 @@ export function centralOperator(ctx: EditorContext, tick: ReadonlySignal<number>
           checks: status?.checks ?? null,
           shoot: presence === 'simulation' ? (status?.shoot ?? null) : (rehearsal.hosts.value.get(p.deviceId)?.shoot.value ?? null),
           real: session !== null && session !== undefined,
+          simulated: !session && shownIsOpen.value,
         };
       });
     }),
@@ -196,45 +241,119 @@ export function OperatorPanel({ ctx }: { ctx: EditorContext }) {
 
 const DOT: Record<Presence, string> = { simulation: 'live', ready: 'ready', preparing: 'ready', rest: 'linked', linked: 'linked', offline: 'off' };
 
+let whyIds = 0;
+
+/** Why a control is disabled, said where it is seen (2026-12-28), with the way out when there is one. */
+function Why({ id, text, children }: { id: string; text: string; children?: ComponentChildren }) {
+  return (
+    <p class="sim-why" id={id} data-why>
+      <span>{text}</span>
+      {children}
+    </p>
+  );
+}
+
 export function Operator({ source }: { source: OperatorSource }) {
   const scene = source.scene.value;
   const rows = source.rows.value;
+  const rehearsal = source.rehearsal.value;
   const [chosen, setChosen] = useState<string | null>(null);
+  const [ids] = useState(() => ({ clock: `sim-why-${++whyIds}` }));
   const row = rows.find((r) => r.id === chosen) ?? rows[0] ?? null;
+  const blocked = !source.canActivate.value;
   const picker = (
-    <select
-      class="sim-input sim-op-scene"
-      aria-label={t.operatorPanel.activeScene}
-      title={source.canActivate.value ? undefined : t.operatorPanel.clockRunning}
-      disabled={!source.canActivate.value}
-      value={scene?.id ?? ''}
-      onChange={(e) => source.activate((e.target as HTMLSelectElement).value)}
-    >
-      {!scene && <option value="">{t.operatorPanel.noSceneOption}</option>}
-      {source.scenes.value.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
+    <label class="sim-op-pick">
+      <span>{rehearsal ? t.operatorPanel.openScene : t.operatorPanel.activeScene}</span>
+      <select
+        class="sim-input sim-op-scene"
+        disabled={blocked}
+        aria-describedby={blocked ? ids.clock : undefined}
+        value={scene?.id ?? ''}
+        onChange={(e) => source.activate((e.target as HTMLSelectElement).value)}
+      >
+        {!scene && <option value="">{t.operatorPanel.noSceneOption}</option>}
+        {source.scenes.value.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const clockWhy = blocked && (
+    <Why id={ids.clock} text={t.operatorPanel.clockRunning}>
+      {source.stopClock && (
+        <button type="button" class="sim-button" onClick={() => source.stopClock?.()}>
+          {t.operatorPanel.pause}
+        </button>
+      )}
+    </Why>
   );
   if (!scene) {
     return (
-      <div class="sim-operator">
-        <div class="sim-op-list">
-          <div class="sim-op-head">{picker}</div>
-          <p class="sim-empty">{t.operatorPanel.noScene}</p>
-        </div>
+      <div class="sim-operator" aria-label={t.panels.operator}>
+        <section class="sim-op-scene-block">
+          {picker}
+          {clockWhy}
+          <p class="sim-empty">{t.operatorPanel.noScene(source.linkedActors.value)}</p>
+        </section>
       </div>
     );
   }
   const inSim = rows.filter((r) => r.presence === 'simulation').length;
+  const take = source.take.value;
+  const variables = source.variables.value;
+  const elsewhere = source.openElsewhere?.value ?? null;
   return (
-    <div class="sim-operator" aria-label={t.panels.operator}>
-      <div class="sim-op-list">
+    <div class="sim-operator" aria-label={t.panels.operator} data-mode={rehearsal ? 'rehearsal' : 'active'}>
+      <section class="sim-op-scene-block" aria-label={t.operatorPanel.sceneBlock}>
         <div class="sim-op-head">
           {picker}
-          <span class="sim-op-count">{t.operatorPanel.inSimulation(inSim)}</span>
+          <span class="sim-op-count">{rehearsal ? t.operatorPanel.rehearsal : t.operatorPanel.inSimulation(inSim)}</span>
+        </div>
+        {/* With the clock running, what it holds takes the place of the explanation: the panel does not jump. */}
+        {blocked ? (
+          clockWhy
+        ) : (
+          <p class="sim-op-mode">
+            <span>{rehearsal ? t.operatorPanel.rehearsalText : t.operatorPanel.activeText}</span>
+            {rehearsal && source.openDevices && (
+              <button type="button" class="sim-link" onClick={() => source.openDevices?.()}>
+                {t.operatorPanel.connectDevices}
+              </button>
+            )}
+          </p>
+        )}
+        {elsewhere && (
+          <p class="sim-notice sim-caution" data-elsewhere>
+            <span>{t.operatorPanel.openElsewhere(elsewhere.name, scene.name)}</span>
+            <button type="button" class="sim-button" disabled={blocked} aria-describedby={blocked ? ids.clock : undefined} onClick={() => source.openActive?.()}>
+              {t.operatorPanel.openActive(scene.name)}
+            </button>
+          </p>
+        )}
+        {take && (
+          <div class="sim-op-notes" data-notes>
+            <h3>{t.operatorPanel.takeNotes(take.name)}</h3>
+            {take.notes.trim() ? <p>{take.notes}</p> : <p class="sim-muted-text">{t.operatorPanel.noNotes}</p>}
+          </div>
+        )}
+        {variables.length > 0 && (
+          <div class="sim-op-shared">
+            <h3>{t.operatorPanel.variables}</h3>
+            <ul class="sim-op-vars">
+              {variables.map(({ def, value }) => (
+                <li key={def.id}>
+                  <VarControl def={def} value={value} onSet={(v) => source.setVariable(def.id, v)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+      <div class="sim-op-list">
+        <div class="sim-op-head">
+          <span>{t.operatorPanel.devices}</span>
         </div>
         <ul role="listbox" aria-label={t.operatorPanel.devices}>
           {rows.map((r) => (
@@ -243,7 +362,7 @@ export function Operator({ source }: { source: OperatorSource }) {
               <span class="sim-op-name">
                 {r.name}
                 <small data-presence={r.presence}>
-                  {t.operatorPanel.presence(r.presence, r.screen)}
+                  {t.operatorPanel.presence(r.presence, r.screen, r.simulated)}
                   {r.checks && r.checks.of > 0 && <span data-checks>{` · ${t.operatorPanel.checks(r.checks.done, r.checks.of)}`}</span>}
                 </small>
               </span>
@@ -266,9 +385,12 @@ export function Operator({ source }: { source: OperatorSource }) {
 
 function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRow }) {
   const commands = source.commands.value;
-  const variables = source.variables.value;
   const linked = row.presence !== 'offline';
   const live = row.presence === 'simulation';
+  const [ids] = useState(() => ({ enter: `sim-why-${++whyIds}`, sim: `sim-why-${++whyIds}`, real: `sim-why-${++whyIds}`, image: `sim-why-${++whyIds}` }));
+  // Not linked: one reason for Entrar and Calibrar, which need the real device.
+  const enterWhy = !linked ? t.operatorPanel.offlineWhy(row.simulated) : !live && row.presence !== 'ready' ? t.operatorPanel.enterBlocked(row.presence) : null;
+  const needsSim = linked && !live;
   return (
     <section class="sim-op-detail" aria-label={row.name} data-detail={row.id}>
       <h3>{row.name}</h3>
@@ -278,11 +400,11 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
             {t.operatorPanel.leave}
           </button>
         ) : (
-          <button type="button" class="sim-button" disabled={row.presence !== 'ready'} title={row.presence !== 'ready' ? t.operatorPanel.enterNeedsReady : undefined} onClick={() => source.setSimulation(row.id, true)}>
+          <button type="button" class="sim-button" disabled={enterWhy !== null} aria-describedby={enterWhy ? ids.enter : undefined} onClick={() => source.setSimulation(row.id, true)}>
             {t.operatorPanel.enter}
           </button>
         )}
-        <button type="button" class="sim-button" disabled={linked && !live} onClick={() => source.restartTake(row.id)}>
+        <button type="button" class="sim-button" disabled={needsSim} aria-describedby={needsSim ? ids.sim : undefined} onClick={() => source.restartTake(row.id)}>
           {t.operatorPanel.restartTake}
         </button>
         {source.rePairable?.value.has(row.id) && (
@@ -290,20 +412,26 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
             {t.operatorPanel.rePair}
           </button>
         )}
-        <button type="button" class="sim-button" disabled={!row.real} title={row.real ? t.operatorPanel.calibrateTip : t.operatorPanel.calibrateNeedsReal} onClick={() => source.calibrate(row.id)}>
+        <button type="button" class="sim-button" disabled={!row.real} aria-describedby={row.real ? undefined : !linked ? ids.enter : ids.real} title={row.real ? t.operatorPanel.calibrateTip : undefined} onClick={() => source.calibrate(row.id)}>
           {t.operatorPanel.calibrate}
         </button>
-        <button type="button" class="sim-button" disabled={linked && !live} title={t.operatorPanel.showSlateTip} onClick={() => source.showSlate(row.id)}>
+        <button type="button" class="sim-button" disabled={needsSim} aria-describedby={needsSim ? ids.sim : undefined} title={t.operatorPanel.showSlateTip} onClick={() => source.showSlate(row.id)}>
           {t.operatorPanel.showSlate}
         </button>
       </div>
+      {enterWhy && <Why id={ids.enter} text={enterWhy} />}
+      {needsSim && <Why id={ids.sim} text={t.operatorPanel.needsSimulation} />}
+      {linked && !row.real && <Why id={ids.real} text={t.operatorPanel.calibrateNeedsReal} />}
       {commands.length > 0 && (
         <>
           <h4>{t.operatorPanel.fire}</h4>
           <ul class="sim-op-commands">
             {commands.map((c) => (
               <li key={c.id}>
-                <span>{c.name}</span>
+                <span>
+                  {c.name}
+                  {c.purpose && <small class="sim-op-purpose">{c.purpose}</small>}
+                </span>
                 <button type="button" class="sim-button" data-command={c.id} onClick={() => source.fire(row.id, c.id)}>
                   {t.operatorPanel.launch}
                 </button>
@@ -313,12 +441,13 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
         </>
       )}
       <h4>{t.operatorPanel.image}</h4>
-      <div class="sim-op-image" title={row.shoot ? undefined : t.operatorPanel.imageUnknown}>
+      <div class="sim-op-image">
         <label>
           <span>{t.operatorPanel.temperature}</span>
           <input
             type="range"
             disabled={!row.shoot}
+            aria-describedby={row.shoot ? undefined : ids.image}
             min={KELVIN.min}
             max={KELVIN.max}
             step={100}
@@ -329,22 +458,11 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
           <output data-kelvin>{`${row.shoot?.colorTemperatureK ?? KELVIN.neutral} K`}</output>
         </label>
         <label title={t.operatorPanel.trackingTip}>
-          <input type="checkbox" disabled={!row.shoot} checked={row.shoot?.tracking ?? false} onChange={(e) => source.setShoot(row.id, { tracking: e.currentTarget.checked })} />
+          <input type="checkbox" disabled={!row.shoot} aria-describedby={row.shoot ? undefined : ids.image} checked={row.shoot?.tracking ?? false} onChange={(e) => source.setShoot(row.id, { tracking: e.currentTarget.checked })} />
           <span>{t.operatorPanel.tracking}</span>
         </label>
       </div>
-      {variables.length > 0 && (
-        <>
-          <h4>{t.operatorPanel.variables}</h4>
-          <ul class="sim-op-vars">
-            {variables.map(({ def, value }) => (
-              <li key={def.id}>
-                <VarControl def={def} value={value} onSet={(v) => source.setVariable(def.id, v)} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {!row.shoot && <Why id={ids.image} text={t.operatorPanel.imageUnknown} />}
       {row.notices.length > 0 && (
         <>
           <h4>{t.operatorPanel.notices}</h4>
@@ -376,6 +494,15 @@ function DeviceDetail({ source, row }: { source: OperatorSource; row: OperatorRo
 }
 
 function VarControl({ def, value, onSet }: { def: VariableDef; value: Value; onSet: (v: Value) => void }) {
+  return (
+    <>
+      <VarInput def={def} value={value} onSet={onSet} />
+      {def.purpose && <small class="sim-op-purpose">{def.purpose}</small>}
+    </>
+  );
+}
+
+function VarInput({ def, value, onSet }: { def: VariableDef; value: Value; onSet: (v: Value) => void }) {
   if (def.type === 'boolean') {
     return (
       <label class="sim-op-var">

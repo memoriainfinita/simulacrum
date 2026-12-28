@@ -70,16 +70,13 @@ async function run(name) {
     assert.equal(await screenOf(page, 'dev-tv'), 's-tv-show');
     await step('the example opens: Maya locked, Leo in the chat, the TV on');
 
-    // The operator works on the active scene: activated here with no device paired, as previews.
-    await page.locator('.sim-scene-button').click();
-    await page.locator('.sim-active-row[data-scene="scene-1"]').getByRole('button', { name: 'Activate' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Activate anyway' }).click({ timeout: 2000 }).catch(() => {});
-    await page.keyboard.press('Escape');
+    // With no device connected the Operator panel rehearses the open scene in the editor (2026-12-28): nothing to activate.
     await page.getByRole('button', { name: 'Panels', exact: true }).click();
     await page.getByRole('dialog').getByRole('radio', { name: 'Operator' }).check();
     await page.keyboard.press('Escape');
+    await page.locator('.sim-operator[data-mode="rehearsal"]').waitFor({ timeout: 5000 });
     await page.locator('.sim-op-vars').getByLabel('network up').waitFor({ timeout: 5000 });
-    await step('the scene is active; the Operator panel shows its switches');
+    await step('the Operator panel rehearses the open scene: its switches, with no device connected');
 
     await bar.getByRole('button', { name: 'Start', exact: true }).click();
     // Start from 00:00 builds the previews again for the attempt: type once they run.

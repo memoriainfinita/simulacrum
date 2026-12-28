@@ -29,6 +29,7 @@ import type { LiveStage } from '../net/liveStage.ts';
 import { OperatorPanel } from './OperatorPanel.tsx';
 import { SystemPanel } from './SystemPanel.tsx';
 import { previewLayout, type Rect } from './previewGrid.ts';
+import { waitsOf } from './waits.ts';
 
 export interface EditorSettings {
   /** What a preview does while nobody sees it (Settings, "previews ocultas"). */
@@ -50,6 +51,8 @@ export interface EditorSession {
   takeOver(): void;
   /** Ids of media whose file this browser does not have. */
   missing: Signal<string[]>;
+  /** The example's media being copied into this browser, with the editor already drawn (2026-12-28); `done` -1: copied, and the previews take them after Reiniciar. */
+  copying: Signal<{ done: number; of: number } | null>;
   retryMissing(): Promise<void>;
 }
 
@@ -243,6 +246,30 @@ function PreviewTile({ device, ctx, active, rect, enlarged, onToggle }: TileProp
           />
         )}
       </div>
+      {host && active && takes && ctx.rehearsal.clock.value.running && <PreviewWaits ctx={ctx} host={host} deviceId={device.id} />}
     </figure>
+  );
+}
+
+/**
+ * Under a preview, with the clock running, what it waits for (2026-12-28),
+ * and the elements a touch moves on marked lightly. Only in the editor.
+ */
+function PreviewWaits({ ctx, host, deviceId }: { ctx: EditorContext; host: ActorHost; deviceId: string }) {
+  void host.frame.value;
+  const scene = ctx.store.scene.value;
+  const participant = scene.participants.find((p) => p.deviceId === deviceId);
+  if (!participant) return null;
+  const waits = waitsOf(participant, scene, host.state);
+  const text = waits.length === 0 ? t.waits.none : t.waits.list(waits.map((w) => t.waits.one(w)));
+  const touched = waits.flatMap((w) => (w.kind === 'touch' && w.elementId ? [w.elementId] : []));
+  const sel = (id: string) => `[data-preview="${CSS.escape(deviceId)}"] [data-element="${CSS.escape(id)}"]`;
+  return (
+    <>
+      {touched.length > 0 && <style>{`${touched.map(sel).join(',')}{outline:1px dashed var(--sim-accent);outline-offset:1px}`}</style>}
+      <p class="sim-preview-waits" data-waits={waits.length} title={text}>
+        {text}
+      </p>
+    </>
   );
 }

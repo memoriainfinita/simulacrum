@@ -279,6 +279,14 @@ export class JoinedOperator {
     const send = (m: Wire) => this.central.send(m);
     return {
       scene: computed(() => (scene.value ? { id: scene.value.id, name: scene.value.name } : null)),
+      rehearsal: computed(() => state.value?.rehearsal === true),
+      take: computed(() => {
+        const take = scene.value?.takes.find((x) => x.id === state.value?.takeId) ?? null;
+        return take ? { name: take.name, notes: take.notes ?? '' } : null;
+      }),
+      // What the central counts is not told here; with a scene, the panel does not ask.
+      linkedActors: computed(() => state.value?.rows.filter((r) => r.presence !== 'offline').length ?? 0),
+      stopClock: () => this.clock('pause'),
       scenes: computed(() => project.value?.scenes.map((s) => ({ id: s.id, name: s.name })) ?? []),
       canActivate: computed(() => this.central.current.value !== null && !(state.value?.clock.running ?? false)),
       activate: (sceneId) => send({ type: 'activate', sceneId }),
@@ -303,6 +311,7 @@ export class JoinedOperator {
             checks: r.checks ?? null,
             shoot: r.shoot ?? null,
             real: r.presence !== 'offline',
+            simulated: r.presence === 'offline' && st.open === true,
           };
         });
       }),

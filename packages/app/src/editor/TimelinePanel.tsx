@@ -279,6 +279,16 @@ function ClockBar(props: { ctx: EditorContext; scene: Scene; takeId: string | nu
           ))}
         </select>
       )}
+      {(() => {
+        // The take's notes, read only (2026-12-28): what to act, at hand while it plays; edited in Tomas.
+        const notes = scene.takes.find((x) => x.id === takeId)?.notes?.trim();
+        return notes ? (
+          <details class="sim-tl-notes">
+            <summary>{t.tl.notes}</summary>
+            <p>{notes}</p>
+          </details>
+        ) : null;
+      })()}
       {rehearsal.attempt.value && <span class="sim-tl-rec" title={t.tl.recordingTip}>{t.tl.recording(rehearsal.attempt.value.run)}</span>}
       <span class="sim-spacer" />
       {!narrow && (

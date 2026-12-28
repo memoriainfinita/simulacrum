@@ -45,21 +45,25 @@ async function openCentral(browser, errors) {
   await page.goto(`${BASE}?example=marta&editor&mute`);
   await page.waitForFunction(() => globalThis.simEditor?.dock.value && document.querySelector('.dv-tab') !== null, null, { timeout: 20000 });
   await page.getByRole('button', { name: 'Proyecto', exact: true }).click();
-  await page.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Emparejar dispositivos' });
+  await page.locator('.sim-project-menu').getByRole('button', { name: 'Dispositivos…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Dispositivos' });
   await dialog.locator('.sim-pair-offer output[data-code]').waitFor({ timeout: 10000 });
   return { page, dialog };
 }
+
+/** Every peer linked in the Dispositivos dialog: the devices of the scene that are not offline, those choosing, the operators. */
+const LINKED = '.sim-send-row:not([data-step="offline"]), [data-choosing], [data-operator-peer]';
 
 const offerOf = async (dialog) => dialog.locator('.sim-pair-offer output').getAttribute('data-code');
 
 async function answerBack(central, joiner, role) {
   const code = await joiner.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
   assert.match(code, /^1a[A-Za-z0-9_-]+$/, 'an answer code');
-  await central.dialog.getByLabel('Código del dispositivo').fill(code);
+  await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(code);
   await central.dialog.getByRole('button', { name: 'Conectar' }).click();
-  const row = central.dialog.locator('.sim-peer[data-state="open"]').filter({ hasText: role });
-  await row.locator('.sim-mono').filter({ hasText: / ms$/ }).waitFor({ timeout: 20000 });
+  // A new actor is listed as choosing its device; an operator, as operator (2026-12-28: one row per device, the rest below).
+  const row = central.dialog.locator(role === 'actor' ? '[data-choosing]' : '[data-operator-peer]').last();
+  await row.waitFor({ timeout: 20000 });
   await joiner.locator('[data-connected] .sim-join-status').filter({ hasText: /Conectado con .+ ms/ }).waitFor({ timeout: 10000 });
   return { code, row: (await row.innerText()).replace(/\s+/g, ' ') };
 }
@@ -82,7 +86,7 @@ async function pair(centralName, joinerName) {
 
     // AX: the actor says which device of the scene it is; then the checks of a PC (N2).
     await choose(joiner, 'Portátil de Marta');
-    await central.dialog.locator('.sim-peer[data-state="open"] .sim-peer-plays', { hasText: 'Portátil de Marta' }).waitFor({ timeout: 10000 });
+    await central.dialog.locator('.sim-send-row[data-device="dev-laptop"]:not([data-step="offline"])').waitFor({ timeout: 10000 });
     const checks = await joiner.locator('.sim-check-row').evaluateAll((rows) => rows.map((r) => `${r.dataset.check}:${r.dataset.state}`));
     assert.deepEqual(
       checks.map((c) => c.split(':')[0]),
@@ -104,20 +108,21 @@ async function pair(centralName, joinerName) {
     watch(other, errors, 'operator');
     await other.goto(`${BASE}?example=marta`);
     const card = other.locator('.sim-join-card');
-    await card.getByLabel('Código de la oferta').fill(`${BASE}?join#${second}`);
-    await card.getByLabel('Código de la oferta').press('Tab');
-    await card.getByRole('button', { name: 'Como operador' }).click();
+    await card.getByLabel('Código del central').fill(`${BASE}?join#${second}`);
+    await card.getByLabel('Código del central').press('Tab');
+    await card.getByRole('radio', { name: /^Operador/ }).check();
+    await card.getByRole('button', { name: 'Unirse', exact: true }).click();
     await other.waitForURL(/\?join&as=operator/);
     const op = await answerBack(central, other, 'operador');
     step('Inicio: offer pasted, joined as operator', { row: op.row });
-    assert.equal(await central.dialog.locator('.sim-peer[data-state="open"]').count(), 2, 'two devices in the list');
+    assert.equal(await central.dialog.locator(LINKED).count(), 2, 'two devices in the list');
 
     // 3. Wrong codes, with their reasons: the offer itself as an answer, and text that is not a code.
     const third = await offerOf(central.dialog);
-    await central.dialog.getByLabel('Código del dispositivo').fill(third);
+    await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(third);
     await central.dialog.getByRole('button', { name: 'Conectar' }).click();
     await central.dialog.getByRole('alert').filter({ hasText: 'Es una oferta, no una respuesta' }).waitFor();
-    await central.dialog.getByLabel('Código del dispositivo').fill('hola');
+    await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill('hola');
     await central.dialog.getByRole('button', { name: 'Conectar' }).click();
     await central.dialog.getByRole('alert').filter({ hasText: 'no es de simulacrum' }).waitFor();
     const wrong = await (await b.newContext({ locale: 'es-ES' })).newPage();
@@ -154,10 +159,10 @@ async function joinAsActor(browser, central, errors, who) {
   watch(page, errors, who);
   await page.goto(`${BASE}?join&as=actor&mute#${offer}`);
   const code = await page.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
-  const before = await central.dialog.locator('.sim-peer[data-state="open"]').count();
-  await central.dialog.getByLabel('Código del dispositivo').fill(code);
+  const before = await central.dialog.locator(LINKED).count();
+  await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(code);
   await central.dialog.getByRole('button', { name: 'Conectar' }).click();
-  await central.page.waitForFunction((n) => document.querySelectorAll('.sim-peer[data-state="open"]').length > n, before, { timeout: 20000 });
+  await central.page.waitForFunction(([n, q]) => document.querySelectorAll(q).length > n, [before, LINKED], { timeout: 20000 });
   await page.locator('[data-connected] .sim-join-status').filter({ hasText: / ms/ }).waitFor({ timeout: 10000 });
   // The next device needs the next offer.
   await central.dialog.locator('.sim-pair-offer output[data-code]').filter({ hasNotText: offer }).waitFor({ timeout: 10000 });
@@ -207,7 +212,7 @@ async function assign() {
     // Back keeps what was marked.
     await a.getByRole('button', { name: 'Atrás' }).click();
     assert.equal(await a.getByLabel('Modo no molestar activado').isChecked(), true);
-    await central.dialog.locator('.sim-peer-plays', { hasText: 'Móvil de Ana' }).waitFor({ timeout: 10000 });
+    await central.dialog.locator('.sim-send-row[data-device="dev-phone"]:not([data-step="offline"])').waitFor({ timeout: 10000 });
     step('actor A: phone chosen, checks, before shooting, ready');
 
     const b = await joinAsActor(browser, central, errors, 'actor B');
@@ -226,8 +231,8 @@ async function assign() {
     const dialog = b.getByRole('dialog', { name: 'Sustituir Móvil de Ana' });
     await dialog.getByRole('button', { name: 'Sustituir' }).click();
     await b.locator('.sim-checks').waitFor({ timeout: 10000 });
-    await central.dialog.locator('.sim-peer[data-state="open"] .sim-peer-plays', { hasText: 'Móvil de Ana' }).waitFor({ timeout: 10000 });
-    assert.equal(await central.dialog.locator('.sim-peer-plays').count(), 1);
+    await central.dialog.locator('.sim-send-row[data-device="dev-phone"]:not([data-step="offline"])').waitFor({ timeout: 10000 });
+    assert.equal(await central.dialog.locator('[data-choosing]').count(), 0, 'B plays the phone; nobody left choosing');
     step('B replaces the phone');
     assert.deepEqual(errors, []);
     console.log('  assign: no errors');
@@ -249,7 +254,7 @@ async function toReady(page, name) {
 const chips = (page) => page.locator('.sim-send-row').evaluateAll((l) => l.map((x) => `${x.dataset.device}:${x.dataset.chip}`));
 
 /**
- * "Enviar a dispositivos" (L) and the active scene (BB) in Chrome: two actors
+ * Sending from "Dispositivos" (L, F1) and the active scene (BB) in Chrome: two actors
  * get their part of the scene with its media, then only what changed; the
  * active scene lets them enter; a scene without the PC sends it to rest; with
  * the clock running nothing is sent.
@@ -268,8 +273,8 @@ async function send() {
 
     // Send the scene to both.
     await central.page.getByRole('button', { name: 'Proyecto', exact: true }).click();
-    await central.page.locator('.sim-project-menu').getByRole('button', { name: 'Enviar a dispositivos…' }).click();
-    const dialog = central.page.getByRole('dialog', { name: 'Enviar a dispositivos' });
+    await central.page.locator('.sim-project-menu').getByRole('button', { name: 'Dispositivos…' }).click();
+    const dialog = central.page.getByRole('dialog', { name: 'Dispositivos' });
     await dialog.locator('.sim-send-row').first().waitFor();
     assert.deepEqual(await chips(dialog), ['dev-phone:missing', 'dev-laptop:missing']);
     const counts = await dialog.locator('.sim-send-name small').allInnerTexts();
@@ -338,7 +343,7 @@ async function send() {
     await second.getByRole('button', { name: 'Activar' }).click();
     await central.page.getByRole('alertdialog').filter({ hasText: 'Móvil de Ana no tiene Escena 2.' }).waitFor();
     await central.page.getByRole('alertdialog').getByRole('button', { name: 'Enviar ahora' }).click();
-    const sendTwo = central.page.getByRole('dialog', { name: 'Enviar a dispositivos' });
+    const sendTwo = central.page.getByRole('dialog', { name: 'Dispositivos' });
     await sendTwo.locator('.sim-send-row').first().waitFor();
     assert.deepEqual(await chips(sendTwo), ['dev-phone:missing']);
     await sendTwo.getByRole('button', { name: 'Enviar a todos' }).click();
@@ -377,9 +382,9 @@ async function send() {
     await (await holdCorner()).getByRole('button', { name: /^Reemparejar/ }).click();
     const pairing = await reopenPairing(central.page);
     const overlay = laptop.locator('[data-repair]');
-    await overlay.getByLabel('Código de la oferta').fill(await offerOf(pairing.dialog));
-    await overlay.getByLabel('Código de la oferta').press('Tab');
-    await pairing.dialog.getByLabel('Código del dispositivo').fill(await overlay.locator('output[data-code]').getAttribute('data-code', { timeout: 10000 }));
+    await overlay.getByLabel('Código del central').fill(await offerOf(pairing.dialog));
+    await overlay.getByLabel('Código del central').press('Tab');
+    await pairing.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(await overlay.locator('output[data-code]').getAttribute('data-code', { timeout: 10000 }));
     await pairing.dialog.getByRole('button', { name: 'Conectar' }).click();
     await laptop.waitForFunction(() => globalThis.simActor.central.current.value?.open.value === true, null, { timeout: 15000 });
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
@@ -425,8 +430,8 @@ async function operator() {
     const { c, phone } = await sceneForPhone(browser, errors);
     const panel = c.locator('.sim-operator');
     const phoneRow = panel.locator('.sim-op-row[data-device="dev-phone"]');
-    await phoneRow.filter({ hasText: 'Conectado · Listo' }).waitFor({ timeout: 10000 });
-    assert.match(await panel.locator('.sim-op-row[data-device="dev-laptop"]').innerText(), /Sin conexión · Sigue su flujo/);
+    await phoneRow.filter({ hasText: 'Conectado · listo para entrar' }).waitFor({ timeout: 10000 });
+    assert.match(await panel.locator('.sim-op-row[data-device="dev-laptop"]').innerText(), /Sin conectar · se simula en el editor/);
     step('panel: phone ready, laptop not connected');
     await operatorRun(c, phone, panel, phoneRow, errors);
   } finally {
@@ -443,16 +448,15 @@ async function sceneForPhone(browser, errors, phoneBrowser = browser) {
   const c = central.page;
   {
     await c.getByRole('button', { name: 'Proyecto', exact: true }).click();
-    await c.locator('.sim-project-menu').getByRole('button', { name: 'Enviar a dispositivos…' }).click();
-    const dialog = c.getByRole('dialog', { name: 'Enviar a dispositivos' });
+    await c.locator('.sim-project-menu').getByRole('button', { name: 'Dispositivos…' }).click();
+    const dialog = c.getByRole('dialog', { name: 'Dispositivos' });
     await dialog.locator('.sim-send-row').first().waitFor();
     await dialog.getByRole('button', { name: 'Enviar a todos' }).click();
     await c.waitForFunction(() => document.querySelector('.sim-send-row[data-device="dev-phone"]')?.dataset.chip === 'current', null, { timeout: 60000 });
     await dialog.getByRole('button', { name: 'Cerrar' }).click();
     await c.locator('.sim-scene-button').click();
     await c.locator('.sim-active-row[data-scene="scene-1"]').getByRole('button', { name: 'Activar' }).click();
-    // The laptop is not there: it keeps simulating in its preview.
-    await c.getByRole('alertdialog').getByRole('button', { name: 'Activar igualmente' }).click();
+    // The laptop is not there: it keeps simulating in its preview, and activating asks nothing for it (F5, 2026-12-28).
     await c.locator('.sim-active-row[data-scene="scene-1"][data-active]').waitFor();
     await c.keyboard.press('Escape');
     await c.getByRole('button', { name: 'Paneles' }).click();
@@ -470,7 +474,7 @@ async function dumpVariableTrace(c, phone, detail) {
     notices: globalThis.simEditor.live.devices?.peek()['dev-phone']?.notices?.slice(-10) ?? null,
     focused: document.activeElement?.getAttribute('data-variable') ?? document.activeElement?.tagName ?? null,
   }));
-  const field = await detail.locator('[data-variable="v-count"]').inputValue().catch((e) => `unreadable: ${e.message}`);
+  const field = await c.locator('.sim-operator .sim-op-vars [data-variable="v-count"]').first().inputValue().catch((e) => `unreadable: ${e.message}`);
   const device = await phone.evaluate(() => {
     const s = globalThis.simHost.state;
     return { trace: globalThis.simTrace ?? [], run: s.run, started: s.started, value: s.vars.values['v-count'], ops: s.vars.ops['v-count'] };
@@ -513,8 +517,8 @@ async function operatorRun(c, phone, panel, phoneRow, errors) {
     const detail = panel.locator('[data-detail="dev-phone"]');
     await detail.locator('[data-command="cmd-hangup"]').click();
     await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-lock', null, { timeout: 3000 });
-    await detail.locator('[data-variable="v-count"]').fill('7');
-    await detail.locator('[data-variable="v-count"]').press('Enter');
+    await panel.locator('.sim-op-vars [data-variable="v-count"]').fill('7');
+    await panel.locator('.sim-op-vars [data-variable="v-count"]').press('Enter');
     try {
       await phone.waitForFunction(() => globalThis.simHost.state.vars.values['v-count'] === 7, null, { timeout: 3000 });
     } catch (err) {
@@ -558,7 +562,7 @@ async function operatorRun(c, phone, panel, phoneRow, errors) {
     await detail.getByRole('button', { name: 'Salir de la simulación' }).click();
     await phone.getByRole('button', { name: 'Entrar en simulación' }).waitFor({ timeout: 10000 });
     await c.waitForFunction(() => !document.querySelector('.sim-preview[data-preview="dev-phone"][data-live]'), null, { timeout: 5000 });
-    await phoneRow.filter({ hasText: 'Conectado · Listo' }).waitFor({ timeout: 5000 });
+    await phoneRow.filter({ hasText: 'Conectado · listo para entrar' }).waitFor({ timeout: 5000 });
     step('left from the panel: back to Listo');
     assert.deepEqual(errors, []);
     console.log('  operator: no errors');
@@ -575,8 +579,8 @@ async function linked(page, global, id) {
 /** Opens Emparejar on the central again, for the next device. */
 async function reopenPairing(c) {
   await c.getByRole('button', { name: 'Proyecto', exact: true }).click();
-  await c.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();
-  const dialog = c.getByRole('dialog', { name: 'Emparejar dispositivos' });
+  await c.locator('.sim-project-menu').getByRole('button', { name: 'Dispositivos…' }).click();
+  const dialog = c.getByRole('dialog', { name: 'Dispositivos' });
   await dialog.locator('.sim-pair-offer output[data-code]').waitFor({ timeout: 10000 });
   return { page: c, dialog };
 }
@@ -588,7 +592,7 @@ async function joinAsOperator(browser, central, errors, who, context = null) {
   watch(page, errors, who);
   await page.goto(`${BASE}?join&as=operator&mute#${offer}`);
   const code = await page.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
-  await central.dialog.getByLabel('Código del dispositivo').fill(code);
+  await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(code);
   await central.dialog.getByRole('button', { name: 'Conectar' }).click();
   await page.locator('[data-operator] .sim-operator').waitFor({ timeout: 30000 });
   await central.dialog.locator('.sim-pair-offer output[data-code]').filter({ hasNotText: offer }).waitFor({ timeout: 10000 });
@@ -610,7 +614,7 @@ async function remote() {
     await c.keyboard.press('Escape');
     const panel = op.locator('.sim-operator');
     const row = panel.locator('.sim-op-row[data-device="dev-phone"]');
-    await row.filter({ hasText: 'Conectado · Listo' }).waitFor({ timeout: 10000 });
+    await row.filter({ hasText: 'Conectado · listo para entrar' }).waitFor({ timeout: 10000 });
     assert.equal(await panel.locator('.sim-op-scene').inputValue(), 'scene-1');
     step('operator: project received, phone ready');
     // Its own link with the phone, opened through the central.
@@ -642,8 +646,8 @@ async function remote() {
     await row.filter({ hasText: 'En simulación · Llamada' }).waitFor({ timeout: 3000 });
     await detail.locator('[data-command="cmd-hangup"]').click();
     await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-lock', null, { timeout: 3000 });
-    await detail.locator('[data-variable="v-count"]').fill('5');
-    await detail.locator('[data-variable="v-count"]').press('Enter');
+    await panel.locator('.sim-op-vars [data-variable="v-count"]').fill('5');
+    await panel.locator('.sim-op-vars [data-variable="v-count"]').press('Enter');
     await phone.waitForFunction(() => globalThis.simHost.state.vars.values['v-count'] === 5, null, { timeout: 3000 });
     await op.waitForFunction(() => document.querySelector('[data-variable="v-count"]')?.value === '5', null, { timeout: 3000 });
     await op.locator('.sim-op-clock').getByRole('button', { name: 'Parar', exact: true }).click();
@@ -822,10 +826,10 @@ async function rePair() {
     await phone.mouse.up();
     await phone.getByRole('dialog').getByRole('button', { name: /^Reemparejar/ }).click();
     const overlay = phone.locator('[data-repair]');
-    await overlay.getByLabel('Código de la oferta').fill(offer);
-    await overlay.getByLabel('Código de la oferta').press('Tab');
+    await overlay.getByLabel('Código del central').fill(offer);
+    await overlay.getByLabel('Código del central').press('Tab');
     const answer = await overlay.locator('output[data-code]').getAttribute('data-code', { timeout: 10000 });
-    await dialog.getByLabel('Código del dispositivo').fill(answer);
+    await dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(answer);
     await dialog.getByRole('button', { name: 'Conectar' }).click();
     await phone.waitForFunction((id) => globalThis.simActor.central.current.value?.remote.value?.instanceId === id, centralId, { timeout: 15000 });
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
@@ -899,10 +903,10 @@ async function rejoin(variant) {
       await dialog.waitFor({ timeout: 10000 });
       step('phone: Volver a la escena asks for the code; central: Reemparejar opened on its own');
       const offer = await offerOf(dialog);
-      await phone.getByLabel('Código de la oferta').fill(offer);
-      await phone.getByLabel('Código de la oferta').press('Tab');
+      await phone.getByLabel('Código del central').fill(offer);
+      await phone.getByLabel('Código del central').press('Tab');
       const answer = await phone.locator('.sim-join-answer output[data-code]').getAttribute('data-code', { timeout: 10000 });
-      await dialog.getByLabel('Código del dispositivo').fill(answer);
+      await dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(answer);
       await dialog.getByRole('button', { name: 'Conectar' }).click();
     } else {
       // On the standby, never through the code: Volver a la escena, or already linked (Firefox links at once).
@@ -1113,13 +1117,13 @@ async function notices(variant) {
       await central.dialog.locator('[data-contact]').filter({ hasText: 'Un dispositivo ha contactado con el central' }).waitFor({ timeout: 10000 });
       step('waiting: the device has been seen, the central has been contacted');
       await joiner.getByRole('button', { name: 'Cancelar' }).click();
-      await central.dialog.getByLabel('Código del dispositivo').fill(answer);
+      await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(answer);
       await central.dialog.getByRole('button', { name: 'Conectar' }).click();
       const problem = central.dialog.locator('[data-problem="contacted"]');
       await problem.waitFor({ timeout: 25000 });
       await noWifiBlame(problem);
       assert.match(await problem.innerText(), /llegó a contactar con el central, pero el enlace no se abrió/);
-      assert.equal(await central.dialog.getByLabel('Código del dispositivo').inputValue(), '', 'the spent answer leaves the field');
+      assert.equal(await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).inputValue(), '', 'the spent answer leaves the field');
       assert.equal(await problem.getByRole('button').count(), 1, 'only Entendido');
       await problem.getByRole('button', { name: 'Entendido' }).click();
       await problem.waitFor({ state: 'detached' });
@@ -1133,10 +1137,10 @@ async function notices(variant) {
       assert.equal(await problem.getByRole('button', { name: 'Nueva respuesta' }).count(), 0, 'no new answer to a closed offer');
       await noWifiBlame(problem);
       await problem.getByRole('button', { name: 'Leer otro código' }).click();
-      await joiner.getByLabel('Código de la oferta').waitFor();
+      await joiner.getByLabel('Código del central').waitFor();
       step('the central went: the device drops its answer and asks for another code');
     } else if (variant === 'isolated') {
-      await central.dialog.getByLabel('Código del dispositivo').fill(isolate(answer, 2));
+      await central.dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(isolate(answer, 2));
       await central.dialog.getByRole('button', { name: 'Conectar' }).click();
       const atCentral = central.dialog.locator('[data-problem="unreachable"]');
       const atJoiner = joiner.locator('[data-problem="unreachable"]');
@@ -1193,7 +1197,7 @@ async function noCamera() {
 /** The phone enters from the central's panel and its clock runs. */
 async function phonePlaying(c, phone) {
   const panel = c.locator('.sim-operator');
-  await panel.locator('.sim-op-row[data-device="dev-phone"]').filter({ hasText: 'Conectado · Listo' }).waitFor({ timeout: 10000 });
+  await panel.locator('.sim-op-row[data-device="dev-phone"]').filter({ hasText: 'Conectado · listo para entrar' }).waitFor({ timeout: 10000 });
   await panel.locator('.sim-op-row[data-device="dev-phone"]').click();
   await panel.locator('[data-detail="dev-phone"]').getByRole('button', { name: 'Entrar en simulación' }).click();
   await phone.waitForFunction(() => globalThis.simHost?.frame.value != null, null, { timeout: 20000 });
@@ -1244,8 +1248,8 @@ async function solo() {
     await page.waitForFunction(() => globalThis.simEditor?.dock.value, null, { timeout: 20000 });
     const id = await page.evaluate(() => globalThis.simEditor.store.project.value.id);
     await page.goto(`${BASE}?example=marta`);
-    await page.locator('.sim-card-menu-button').first().click();
-    await page.getByRole('menuitem', { name: 'Reproducir aquí…' }).click();
+    // Playing it here is on the card itself (B4, 2026-12-28).
+    await page.locator('.sim-card-play').first().click();
     await page.waitForURL(new RegExp(`\\?play&project=${id}$`));
     await page.goto(`${page.url()}&mute`);
     await page.getByRole('heading', { name: 'Reproducir en este dispositivo' }).waitFor({ timeout: 20000 });
@@ -1331,10 +1335,10 @@ async function resize(name) {
 
     // Emparejar from Proyecto, half an answer typed, across the line and back.
     await page.getByRole('button', { name: 'Proyecto', exact: true }).click();
-    await page.locator('.sim-project-menu').getByRole('button', { name: 'Emparejar dispositivos…' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Emparejar dispositivos' });
+    await page.locator('.sim-project-menu').getByRole('button', { name: 'Dispositivos…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Dispositivos' });
     const offer = await dialog.locator('.sim-pair-offer output[data-code]').getAttribute('data-code', { timeout: 10000 });
-    const field = dialog.getByLabel('Código del dispositivo');
+    const field = dialog.getByRole('textbox', { name: 'Código del dispositivo' });
     await field.fill('1aHALF');
     for (const [label, go] of [['phone', narrow], ['wide', wide]]) {
       await go();
@@ -1350,7 +1354,7 @@ async function resize(name) {
     // Opened on the phone, from Más: Más closes; the dialog survives to the wide layout and back; focus on Más.
     await narrow();
     await page.locator('.sim-phone-nav').getByRole('button', { name: 'Más' }).click();
-    await page.locator('.sim-more').getByRole('menuitem', { name: 'Emparejar dispositivos…' }).click();
+    await page.locator('.sim-more').getByRole('menuitem', { name: 'Dispositivos…' }).click();
     await dialog.waitFor();
     assert.equal(await page.locator('.sim-more').count(), 0, 'Más closed behind the dialog');
     await field.fill('1aPHONE');

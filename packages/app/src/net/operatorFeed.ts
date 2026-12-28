@@ -62,6 +62,8 @@ export class OperatorFeed {
         })),
         values: Object.fromEntries(src.variables.value.map((v) => [v.def.id, v.value])),
         formerCentral: net.formerCentral.value,
+        ...(src.rehearsal.value ? { rehearsal: true as const } : {}),
+        ...(scene && !src.openElsewhere?.value ? { open: true as const } : {}),
       };
     });
     this.actions = src;

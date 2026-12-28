@@ -58,6 +58,34 @@ function TextField({ label, value, onChange, mono }: { label: string; value: str
   );
 }
 
+/** "Para qué sirve" (2026-12-28): free text the operator's panel shows; empty takes it away. */
+function PurposeField({ value, onChange }: { value: string | undefined; onChange: (value: string | undefined, gesture: string | undefined) => boolean }) {
+  const gesture = useRef<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label class="sim-field">
+      <span>{t.purpose}</span>
+      <textarea
+        class="sim-input"
+        rows={2}
+        value={draft ?? value ?? ''}
+        placeholder={t.purposePlaceholder}
+        data-purpose
+        onFocus={() => (gesture.current = `purpose-${++gestures}`)}
+        onBlur={() => {
+          gesture.current = null;
+          setDraft(null);
+        }}
+        onInput={(e) => {
+          const v = (e.target as HTMLTextAreaElement).value;
+          setDraft(v);
+          onChange(v.trim() === '' ? undefined : v, gesture.current ?? undefined);
+        }}
+      />
+    </label>
+  );
+}
+
 /** Asks before removing something that is used, and says how many times. */
 function RemoveButton({ label, confirmText, confirmLabel, uses, onRemove }: { label: string; confirmText: string; confirmLabel: string; uses: number; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -381,6 +409,7 @@ export function VariableInspector({ ctx, def }: { ctx: EditorContext; def: Varia
         <input type="checkbox" checked={def.showInOperator} onChange={(e) => store.apply(update(store.project.peek(), ref, { showInOperator: (e.target as HTMLInputElement).checked }))} />
         {t.showInOperator}
       </label>
+      <PurposeField key={`purpose:${def.id}`} value={def.purpose} onChange={(purpose, g) => store.apply(update(store.project.peek(), ref, { purpose }), g, { code: 'update', params: { kind: 'variable', name: def.name } })} />
       <Places heading={t.usedIn} places={describePlaces(project, list, t, false)} store={store} />
       <RemoveButton
         label={t.remove}
@@ -494,6 +523,7 @@ export function CommandInspector({ ctx, id }: { ctx: EditorContext; id: string }
       <h2 class="sim-inspector-heading">{t.commandHeading}</h2>
       <TextField key={c.id} label={t.name} value={c.name} onChange={(name, g) => store.apply(update(store.project.peek(), ref, { name }), g, { code: 'rename', params: { name } })} />
       <Facts rows={[[t.colFiredFrom, t.operator]]} />
+      <PurposeField key={`purpose:${c.id}`} value={c.purpose} onChange={(purpose, g) => store.apply(update(store.project.peek(), ref, { purpose }), g, { code: 'update', params: { kind: 'command', name: c.name } })} />
       <Places heading={t.listenedIn} places={describePlaces(project, list, t, false)} store={store} />
       <RemoveButton label={t.remove} confirmText={t.removeUsed(t.kinds['command']!, list.length)} confirmLabel={t.remove} uses={list.length} onRemove={() => store.apply(remove(store.project.peek(), ref))} />
     </form>

@@ -14,7 +14,8 @@ import { activeLayout, deleteLayout, isBuiltIn, PANELS, replaceActiveDock, reset
 import { PanelSlot, panelName, type EditorContext } from './panels.tsx';
 import { usePopover } from './popover.tsx';
 import { AddDeviceButton, AddDeviceLayer, SceneMenu } from './ScenesBar.tsx';
-import { ProjectDialogs, ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from './ProjectMenu.tsx';
+import { projectDialog, ProjectDialogs, ProjectMenu, ProjectMoreItems, ProjectNotices, useProjectKeys } from './ProjectMenu.tsx';
+import { centralNet } from '../net/central.ts';
 import type { EditorStore } from './store.ts';
 import { describeStep } from './words.ts';
 import { PairDialog, rePairing } from './PairDialog.tsx';
@@ -50,10 +51,12 @@ export function EditorApp({ ctx }: { ctx: EditorContext }) {
         <DeviceTabs store={ctx.store} />
         {!phone && <AddDeviceButton />}
         <span class="sim-spacer" />
+        {!phone && <LayoutSwitch ctx={ctx} dock={dock} />}
         <SaveState store={ctx.store} />
         <UndoButtons store={ctx.store} />
         {/* On a phone one row holds only the scene, its devices and undo: the rest is under Más. */}
         {!phone && <HistoryButton store={ctx.store} />}
+        {!phone && <DevicesButton />}
         {!phone && <ProjectMenu ctx={ctx} />}
         {!phone && (
           <button ref={panelsButton} type="button" class="sim-button" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
@@ -224,6 +227,59 @@ function PhoneShell({ ctx, onPanels }: { ctx: EditorContext; onPanels: () => voi
         ))}
       </nav>
     </div>
+  );
+}
+
+/** "Dispositivos" in sight (2026-12-28), with how many are linked: pairing, sending and entering are there. */
+function DevicesButton() {
+  const linked = centralNet().peers.value.filter((s) => s.open.value).length;
+  return (
+    <button type="button" class="sim-button" aria-haspopup="dialog" data-devices-button onClick={() => (projectDialog.value = 'devices')}>
+      {linked > 0 ? t.dv.buttonLinked(linked) : t.dv.title}
+    </button>
+  );
+}
+
+/**
+ * The layouts, always in sight (2026-12-28): the built-in ones as a row of
+ * buttons, and a saved one, when it is the one shown, beside them. The rest
+ * of the layouts are kept and saved under Paneles.
+ */
+function LayoutSwitch({ ctx, dock }: { ctx: EditorContext; dock: DockShell | null }) {
+  const layouts = ctx.layouts.value;
+  const open = (id: string) => {
+    if (ctx.layouts.peek().active === id) return;
+    const next = setActive(ctx.layouts.value, id);
+    store(ctx, next);
+    dock?.load(activeLayout(next));
+  };
+  const custom = isBuiltIn(layouts.active) ? null : layouts.list.find((l) => l.id === layouts.active);
+  // A narrow window shows the same as a list (CSS chooses): the scene and its devices keep their room.
+  return (
+    <>
+    <label class="sim-layout-pick">
+      <span class="sim-visually-hidden">{t.layoutsHeading}</span>
+      <select class="sim-input" value={layouts.active} onChange={(e) => open((e.target as HTMLSelectElement).value)}>
+        {layouts.list.map((l) => (
+          <option key={l.id} value={l.id}>
+            {isBuiltIn(l.id) ? t.layouts[l.id] : l.name}
+          </option>
+        ))}
+      </select>
+    </label>
+    <div role="group" aria-label={t.layoutsHeading} class="sim-segmented sim-layout-switch">
+      {(['scene', 'edit', 'operator'] as const).map((id) => (
+        <button key={id} type="button" class="sim-segment" aria-pressed={layouts.active === id} title={t.layoutTips[id]} data-layout={id} onClick={() => open(id)}>
+          {t.layouts[id]}
+        </button>
+      ))}
+      {custom && (
+        <button type="button" class="sim-segment" aria-pressed="true" data-layout={custom.id}>
+          {custom.name}
+        </button>
+      )}
+    </div>
+    </>
   );
 }
 

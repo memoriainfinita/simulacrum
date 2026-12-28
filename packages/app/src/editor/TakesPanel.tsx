@@ -301,7 +301,6 @@ function Recording({ ctx, scene, take }: { ctx: EditorContext; scene: Scene; tak
                     class="sim-button"
                     // With real devices in the simulation the previews show them: nothing to play back over.
                     disabled={live || ctx.live.live.value.size > 0}
-                    title={ctx.live.live.value.size > 0 ? t.takes.replayWithDevices : undefined}
                     aria-pressed={playing}
                     onClick={() => {
                       setFailed(null);
@@ -326,6 +325,14 @@ function Recording({ ctx, scene, take }: { ctx: EditorContext; scene: Scene; tak
                     {t.takes.exportVideo}
                   </button>
                 </div>
+                {live ? (
+                  <p class="sim-why">{t.takes.liveWhy}</p>
+                ) : (
+                  <>
+                    {ctx.live.live.value.size > 0 && <p class="sim-why">{t.takes.replayWithDevices}</p>}
+                    {!canDrawElements() && <p class="sim-why">{t.ex.video.chromeOnly}</p>}
+                  </>
+                )}
               </li>
             );
           })}

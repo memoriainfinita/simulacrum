@@ -159,6 +159,13 @@ export const WireSchema = v.variant('type', [
     values: v.record(IdSchema, ValueSchema),
     /** The central this one took over from (board AV): when it comes back as operator, it is told so. */
     formerCentral: v.nullable(IdSchema),
+    /**
+     * "Ensayo en el editor" (2026-12-28): no actor is linked, so the panel
+     * drives the scene open in the central's editor, whose previews play it.
+     */
+    rehearsal: v.exactOptional(v.literal(true)),
+    /** The scene shown is the one open in the central's editor: its devices not linked are played there. */
+    open: v.exactOptional(v.literal(true)),
   }),
   /** From an operator: another scene becomes the active one (board E). */
   v.strictObject({ type: v.literal('activate'), sceneId: IdSchema }),

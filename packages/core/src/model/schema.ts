@@ -413,13 +413,20 @@ export const VariableDefSchema = v.strictObject({
   options: v.exactOptional(v.array(v.string())),
   initial: ValueSchema,
   showInOperator: v.boolean(),
+  /** What it is for, in the operator's words; the operator's panel shows it (2026-12-28). A label: not in a log's fingerprint. */
+  purpose: v.exactOptional(v.string()),
 });
 export type VariableDef = v.InferOutput<typeof VariableDefSchema>;
 
 export const MessageDefSchema = v.strictObject({ id: IdSchema, name: v.string(), from: IdSchema, to: IdSchema });
 export type MessageDef = v.InferOutput<typeof MessageDefSchema>;
 
-export const CommandDefSchema = v.strictObject({ id: IdSchema, name: v.string() });
+export const CommandDefSchema = v.strictObject({
+  id: IdSchema,
+  name: v.string(),
+  /** What it is for, as with a variable's `purpose`. */
+  purpose: v.exactOptional(v.string()),
+});
 
 export const TakeSchema = v.strictObject({
   id: IdSchema,

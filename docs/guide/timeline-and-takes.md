@@ -34,6 +34,6 @@ For each attempt:
 - **Download** gives the log of one device, as text
 - **Clean video…** exports the video of one device in that attempt (see [Exports](exports.md))
 
-The example comes with one attempt at **Take 1**, recorded in the editor: **Replay** it in **Takes** to see the whole scene play without touching anything.
+The example comes with one attempt at **Take 1**, recorded in the editor: **Watch the demo** on Home plays it, and so does **Replay** in **Takes**.
 
 If the flow changed since an attempt was recorded, it says so: the replay, or the video, may not match what was shot.

@@ -453,6 +453,7 @@ Decidido por mykl el 2026-12-28 tras recorrer el ejemplo en Pages; detalle y ori
 - Actor: esperando la escena; escena recibida, esperando que la activen; listo para entrar
 - El aviso de Activar separa los no conectados (se simulan en el editor) de los conectados sin la escena (Enviar ahora)
 - "abierta · sin activar" en el menú de escenas
+- Demo del ejemplo (aprobada por mykl el mismo día): "Ver la demo", botón principal de la tarjeta del ejemplo, copia el ejemplo con sus medios y abre el editor en la disposición Operator reproduciendo solo el intento grabado. Un aviso arriba dice qué es; al acabar ofrece "Ver otra vez" y "Ensayar", que lo deja en 00:00 para probarlo a mano. Cualquier otra cosa que vuelva a montar las vistas previas (Reiniciar, saltar, Iniciar desde 00:00) cierra la demo. El ejemplo sigue siendo interactivo: no se automatiza con señales de tiempo, para que siga enseñando que el flujo responde al actor y al operador
 
 ## Marca
 

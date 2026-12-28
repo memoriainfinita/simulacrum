@@ -23,8 +23,8 @@ How to use it: [the guide](docs/guide/README.md).
 
 https://memoriainfinita.github.io/simulacrum/, in Chrome on a PC.
 
-1. On Home, **Open as a copy** the example. **Start** on the Timeline plays it in the previews; under each one, a line says what it waits for.
-2. **Operator**, at the top: with no device connected its panel drives the previews. Switch off **network up**, then switch on **emergency alert**.
+1. On Home, **Watch the demo** on the example: a recorded rehearsal of the scene plays by itself, with the operator's switches.
+2. To try it yourself: **Rehearse** in the notice at the top, then **Start** on the Timeline; under each preview a line says what it waits for. With no device connected the **Operator** panel drives the previews: switch off **network up**, then switch on **emergency alert**.
 3. To touch it yourself on one device: back on Home, **Play on this device** on the example or on its copy.
 4. With a phone on the same Wi-Fi: **Devices…** at the top of the editor, and scan the QR code with the phone's camera. The phone shows its own code: read it with **Read with camera** or paste it, then **Connect**. On the phone, choose its device and go through the checks.
 5. In the same dialog, **Send** on the phone's row, **Activate Scene 1**, and **Enter simulation**.

@@ -1,0 +1,10 @@
+{"kind":"header","formatVersion":5,"engineVersion":1,"sceneId":"scene-1","takeId":"take-1","deviceId":"dev-tv","mode":"preview","autoStart":false,"origin":{"centralUs":2083500,"startScreenId":null,"run":1,"varSeq":0,"messageSeq":0,"soundSeq":0},"flow":"11495bde622dd5"}
+{"type":"clock","command":{"kind":"start","atCentralUs":2089300},"centralUs":2094000}
+{"type":"variableOp","op":{"variableId":"v-leo-sent","deviceId":"dev-leo","atUs":6146800,"seq":1,"run":1,"kind":"increment","value":1},"centralUs":6152400}
+{"type":"variableOp","op":{"variableId":"v-maya-sent","deviceId":"dev-maya","atUs":11065900,"seq":1,"run":1,"kind":"increment","value":1},"centralUs":11067800}
+{"type":"variableOp","op":{"variableId":"v-leo-sent","deviceId":"dev-leo","atUs":16390500,"seq":2,"run":1,"kind":"increment","value":1},"centralUs":16392600}
+{"type":"variableOp","op":{"variableId":"v-leo-sent","deviceId":"dev-leo","atUs":19338300,"seq":3,"run":1,"kind":"increment","value":1},"centralUs":19340000}
+{"type":"variableOp","op":{"variableId":"v-maya-sent","deviceId":"dev-maya","atUs":25639000,"seq":2,"run":1,"kind":"increment","value":1},"centralUs":25640900}
+{"type":"variableOp","op":{"variableId":"v-network","deviceId":"operator","atUs":36893200,"seq":1798457149306001,"run":1,"kind":"set","value":false},"centralUs":36894500}
+{"type":"variableOp","op":{"variableId":"v-alert","deviceId":"operator","atUs":40005600,"seq":1798457149306002,"run":1,"kind":"set","value":true},"centralUs":40006900}
+{"type":"clock","command":{"kind":"pause","atCentralUs":56021500},"centralUs":56021500}

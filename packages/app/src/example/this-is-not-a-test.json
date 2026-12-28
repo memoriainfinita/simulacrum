@@ -2188,14 +2188,16 @@
      "name": "network up",
      "type": "boolean",
      "initial": true,
-     "showInOperator": true
+     "showInOperator": true,
+     "purpose": "Off: no signal on both phones, and a call under way drops. Switch it off mid-sentence, on the director's cue."
     },
     {
      "id": "v-alert",
      "name": "emergency alert",
      "type": "boolean",
      "initial": false,
-     "showInOperator": true
+     "showInOperator": true,
+     "purpose": "On: the alert over both phones, and the TV cuts to bars, then to the emergency broadcast."
     },
     {
      "id": "v-leo-sent",
@@ -2291,7 +2293,20 @@
       "variables": {},
       "startScreens": {}
      },
-     "recordings": []
+     "recordings": [
+      {
+       "deviceId": "dev-leo",
+       "file": "logs/take-1.1.dev-leo.jsonl"
+      },
+      {
+       "deviceId": "dev-maya",
+       "file": "logs/take-1.1.dev-maya.jsonl"
+      },
+      {
+       "deviceId": "dev-tv",
+       "file": "logs/take-1.1.dev-tv.jsonl"
+      }
+     ]
     },
     {
      "id": "take-2",
@@ -2323,7 +2338,7 @@
      "recordings": []
     }
    ],
-   "recordInputs": true,
+   "recordInputs": false,
    "slate": {
     "enabled": true,
     "durationUs": 500000,

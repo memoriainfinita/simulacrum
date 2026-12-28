@@ -4004,6 +4004,11 @@ button.sim-place:hover {
 }
 .sim-pair-next {
   margin-top: 8px;
+  /* A step done, with the next one: not a warning */
+  background: transparent;
+  color: var(--sim-text);
+  border: 1px solid var(--sim-ok);
+  border-radius: 6px;
 }
 .sim-devices-others {
   list-style: none;

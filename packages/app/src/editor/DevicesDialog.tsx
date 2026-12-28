@@ -133,7 +133,7 @@ export function DevicesDialog({ ctx, onClose, sceneId: initial }: { ctx: EditorC
           <PairSteps />
           <p class="sim-muted-text sim-pair-step">{t.net.pairStep3}</p>
         </section>
-        <section aria-labelledby="sim-devices-list">
+        <section class="sim-devices-list" aria-labelledby="sim-devices-list">
           <h3 id="sim-devices-list" class="sim-form-subhead">
             {t.dv.listHeading(scene.name)}
           </h3>

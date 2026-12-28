@@ -432,6 +432,28 @@ Tableros nuevos del lienzo que dibujan las decisiones y mejoras del 2026-11-08; 
 - BC: papelera del proyecto
 - M: inventario al día; todas las pantallas diseñadas
 
+## Flujo para quien llega (2026-12-28)
+
+Decidido por mykl el 2026-12-28 tras recorrer el ejemplo en Pages; detalle y origen en `captura-2026-12-28.md`.
+
+- Vocabulario: "código para el dispositivo" y "código del dispositivo" en el central, "código del central" en quien se une, en vez de oferta y respuesta; "sin conectar · se simula en el editor" en vez de "sigue su flujo"; "escena activa" se mantiene, explicada donde aparece
+- Sin dispositivos conectados, el panel Operator trabaja con la escena abierta, marcado "Ensayo en el editor"; activar se pide cuando hay dispositivos reales. Tras recargar sigue sin haber escena activa (2026-12-02)
+- Selector de disposición siempre a la vista en la barra superior; la disposición C sigue siendo la base
+- Registro de entradas apagado en el ejemplo; el aviso del Timeline dice para qué sirve el intento y dónde se apaga
+- El ejemplo trae un intento grabado
+- Campo opcional "para qué sirve" en variables y órdenes, que el panel Operator muestra; sin subir la versión del formato; fuera de la huella del registro, como el nombre
+- Sin envío automático: "Enviar" en la fila de cada dispositivo y "Enviar a todos" en el mismo sitio
+- Cada control desactivado dice por qué con texto visible y ofrece la salida si la hay
+- Inicio: una frase de qué es la app; en móvil y tableta, primero unirse; en PC, primero proyectos y ejemplo. Unirse: elegir papel (actor u operador, con una línea cada uno) y un único "Unirse". La tarjeta del ejemplo dice de qué va y qué dispositivos usa. "Reproducir en este aparato" a la vista en cada tarjeta. Miniaturas no interactivas
+- El editor se dibuja al momento y los medios del ejemplo se copian mientras tanto, con el progreso a la vista
+- Con el reloj en marcha, el pie de cada vista previa dice qué espera; solo en el editor
+- Notas de la toma en lectura junto al selector de toma y arriba del panel Operator
+- Panel Operator: arriba lo de toda la escena (escena, notas, variables); debajo los dispositivos y el detalle; filas con el estado en palabras
+- Un solo diálogo "Dispositivos": escena para los dispositivos y activarla, pasos numerados para emparejar con el siguiente paso tras conectar, y una fila por dispositivo con su estado y el siguiente paso como botón. Sustituye a "Emparejar dispositivos" y "Enviar a dispositivos"
+- Actor: esperando la escena; escena recibida, esperando que la activen; listo para entrar
+- El aviso de Activar separa los no conectados (se simulan en el editor) de los conectados sin la escena (Enviar ahora)
+- "abierta · sin activar" en el menú de escenas
+
 ## Marca
 
 - Logo: el visor, con cuatro esquinas de encuadre y un punto central; nombre "simulacrum" en minúsculas

@@ -20,18 +20,20 @@ The **Takes** panel (open it from **Panels**) lists the takes of the scene; **+ 
 
 - A name and a planned length. On a device the operator sees the length beside the clock, and the time past it in amber
 - An initial state: the screen each device starts on and the value of each variable. **Use the current state** takes what the previews show at the clock's instant
-- Notes, for the script supervisor and continuity: they go in the scene sheet
+- Notes, for the script supervisor and continuity: they go in the scene sheet, and on the Timeline (**Notes**, beside the take) and the Operator panel while it plays
 
 The take the clock runs is the one chosen on the Timeline.
 
 ## Attempts
 
-With **Record what the actor does** on (it is on in the example), each **Start** from 00:00 records an attempt at the take, numbered, with what you do on the previews. "Recording attempt 1" shows on the Timeline while it lasts; **Stop** pauses the clock and **Restart** closes the attempt. Each attempt is marked **Editor** (recorded in the editor) or **Device** (recorded on a real device that played it whole from 00:00).
+With **Record what the actor does** on, each **Start** from 00:00 records an attempt at the take, numbered, with what you do on the previews. "Kept as attempt 1" shows on the Timeline while it lasts, and says what the attempt is for; **Stop** pauses the clock and **Restart** closes the attempt. Each attempt is marked **Editor** (recorded in the editor) or **Device** (recorded on a real device that played it whole from 00:00).
 
 For each attempt:
 
 - **Replay** plays it back in the previews, up to where it ended
 - **Download** gives the log of one device, as text
 - **Clean video…** exports the video of one device in that attempt (see [Exports](exports.md))
+
+The example comes with one attempt at **Take 1**, recorded in the editor: **Replay** it in **Takes** to see the whole scene play without touching anything.
 
 If the flow changed since an attempt was recorded, it says so: the replay, or the video, may not match what was shot.

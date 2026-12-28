@@ -4,6 +4,7 @@
 // changing layout or crossing to the phone width keeps what is half typed,
 // scrolled or playing in it. The panels the editor's later blocks fill are, for
 // now, only their name.
+import type { Demo } from './demo.ts';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ReadonlySignal, Signal } from '@preact/signals';
@@ -53,6 +54,8 @@ export interface EditorSession {
   missing: Signal<string[]>;
   /** The example's media being copied into this browser, with the editor already drawn (2026-12-28); `done` -1: copied, and the previews take them after Reiniciar. */
   copying: Signal<{ done: number; of: number } | null>;
+  /** The example's demo playing back, from Home's "Ver la demo" (2026-12-28); null once something else plays. */
+  demo: Signal<Demo | null>;
   retryMissing(): Promise<void>;
 }
 

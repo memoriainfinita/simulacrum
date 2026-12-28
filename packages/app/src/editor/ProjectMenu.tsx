@@ -16,6 +16,7 @@ import type { EditorContext } from './panels.tsx';
 import { focusAfterModal, Modal, usePopover } from './popover.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
 import { DevicesDialog } from './DevicesDialog.tsx';
+import { playDemo } from './demo.ts';
 import { exportRequest } from '../export/ExportLayer.tsx';
 import { canDrawElements } from '../export/drawable.ts';
 
@@ -252,6 +253,34 @@ export function useProjectKeys(ctx: EditorContext): void {
   }, []);
 }
 
+/**
+ * The example's demo (2026-12-28): what it is while it plays, and at its end
+ * to watch it again; Ensayar leaves it at 00:00 of the take, to try by hand.
+ */
+function DemoNotice({ ctx }: { ctx: EditorContext }) {
+  const { rehearsal } = ctx;
+  const demo = ctx.session.demo.value;
+  if (!demo) return null;
+  const clock = rehearsal.clock.value;
+  // Played to where the attempt stopped: its last order paused the clock there.
+  const ended = rehearsal.replaying.value !== null && !clock.running && clock.baseUs > 0;
+  return (
+    <div role="status" class="sim-notice sim-startup-notice sim-demo-notice" data-demo={ended ? 'ended' : 'playing'}>
+      <span>{ended ? t.demo.ended : t.demo.playing}</span>
+      <span class="sim-demo-actions">
+        {ended && (
+          <button type="button" class="sim-button" onClick={() => void playDemo(rehearsal, ctx.session.demo)}>
+            {t.demo.again}
+          </button>
+        )}
+        <button type="button" class="sim-button sim-primary" onClick={() => rehearsal.restart()}>
+          {t.demo.rehearse}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** What the editor says about the project: read-only, migrated, media that do not load, the last export or import. */
 export function ProjectNotices({ ctx }: { ctx: EditorContext }) {
   const startup = ctx.startup.value;
@@ -285,6 +314,7 @@ export function ProjectNotices({ ctx }: { ctx: EditorContext }) {
           </button>
         </div>
       )}
+      <DemoNotice ctx={ctx} />
       {copying && (
         <div role="status" class="sim-notice sim-startup-notice" data-copying>
           {copying.done < 0 ? (

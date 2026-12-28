@@ -152,12 +152,58 @@ async function run(name) {
   }
 }
 
+/**
+ * Watch the demo (2026-12-28): from Home, the example's recorded attempt plays
+ * back by itself in the operator's view, to the emergency broadcast; at its end
+ * the notice offers to watch it again or rehearse, which leaves it at 00:00.
+ */
+async function demo(name) {
+  const browser = await BROWSERS[name]();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => isError(m) && errors.push(m.text()));
+  try {
+    await page.goto(`${BASE}?mute`);
+    await page.locator('.sim-example-card').getByRole('button', { name: 'Watch the demo' }).click();
+    await page.waitForURL(/\?editor&project=p-[^&]+$/, { timeout: 30000 });
+    await ready(page);
+    const notice = page.locator('.sim-demo-notice');
+    await notice.and(page.locator('[data-demo="playing"]')).waitFor({ timeout: 10000 });
+    assert.match(await notice.innerText(), /^Demo: a recorded rehearsal of the scene/);
+    assert.equal(await page.locator('.sim-layout-switch [data-layout="operator"]').getAttribute('aria-pressed'), 'true');
+    // The previews are built for the attempt first: a moment, longer in Firefox.
+    await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.replaying.value !== null, null, { timeout: 10000 });
+    assert.deepEqual(await page.evaluate(() => globalThis.simEditor.ctx.rehearsal.replaying.value), { takeId: 'take-1', run: 1 });
+    console.log(`  ${name}: demo plays by itself, in the operator's view`);
+    // The operator's switches, as recorded: the alert comes on at about 0:40 of the attempt.
+    await waitScreen(page, 'dev-tv', 's-tv-emergency', 60000);
+    assert.equal(await page.locator('.sim-op-vars [data-variable="v-alert"]').isChecked(), true);
+    console.log(`  ${name}: demo reaches the emergency broadcast, the alert switch on in the panel`);
+    await notice.and(page.locator('[data-demo="ended"]')).waitFor({ timeout: 30000 });
+    await notice.getByRole('button', { name: 'Watch again' }).click();
+    await notice.and(page.locator('[data-demo="playing"]')).waitFor({ timeout: 10000 });
+    await waitScreen(page, 'dev-tv', 's-tv-show', 10000);
+    console.log(`  ${name}: demo ended, watched again from the start`);
+    await notice.getByRole('button', { name: 'Rehearse' }).click();
+    await notice.waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.atStart.value && globalThis.simEditor.ctx.rehearsal.replaying.value === null, null, { timeout: 5000 });
+    console.log(`  ${name}: Rehearse leaves it at 00:00, the notice gone`);
+    assert.deepEqual(errors, []);
+    console.log(`  ${name}: demo no errors`);
+  } finally {
+    await browser.close();
+  }
+}
+
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(BROWSERS);
 let failed = false;
 for (const name of names) {
   console.log(name);
   try {
-    await run(name);
+    if (!process.env.ONLY_DEMO) await run(name);
+    await demo(name);
   } catch (e) {
     failed = true;
     console.error(`  ${name}: FAILED`, e);

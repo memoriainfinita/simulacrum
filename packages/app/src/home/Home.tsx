@@ -6,6 +6,7 @@
 // Settings. On a phone or a tablet, joining comes first: it is what such a
 // device mostly does (2026-12-28). On a phone, one column and a bar at the
 // bottom.
+import { hasDemo } from '../editor/demo.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { loadProject, type Project, type SystemPack } from '@simulacrum/core';
 import { t } from '../i18n.ts';
@@ -447,7 +448,12 @@ function ExampleCard({ options, disabled }: { options: HomeOptions; disabled: bo
         </span>
         <span class="sim-card-about">{t.home.exampleAbout}</span>
       </div>
-      <button type="button" class="sim-button sim-primary sim-card-action" disabled={busy || disabled} title={t.home.openCopyHint} onClick={() => copyAnd(editorUrl, false)}>
+      {hasDemo(example) && (
+        <button type="button" class="sim-button sim-primary sim-card-action" data-demo disabled={busy || disabled} title={t.home.demoHint} onClick={() => copyAnd((id) => `${editorUrl(id)}&demo`, true)}>
+          {t.home.demo}
+        </button>
+      )}
+      <button type="button" class={`sim-button sim-card-action${hasDemo(example) ? '' : ' sim-primary'}`} disabled={busy || disabled} title={t.home.openCopyHint} onClick={() => copyAnd(editorUrl, false)}>
         {t.home.openCopy}
       </button>
       <button type="button" class="sim-button sim-card-action" disabled={busy || disabled} title={t.net.playHint} onClick={() => copyAnd((id) => `?play&project=${encodeURIComponent(id)}`, true)}>

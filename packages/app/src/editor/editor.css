@@ -4002,6 +4002,18 @@ button.sim-place:hover {
   margin: 0 0 8px;
   line-height: 1.45;
 }
+/* The example's demo: what is playing, not a warning (2026-12-28) */
+.sim-demo-notice {
+  align-items: center;
+  background: transparent;
+  color: var(--sim-text);
+  border-bottom: 1px solid var(--sim-accent);
+}
+.sim-demo-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
 .sim-pair-next {
   margin-top: 8px;
   /* A step done, with the next one: not a warning */

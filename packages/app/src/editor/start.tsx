@@ -17,6 +17,7 @@ import { EditorApp, LAYOUTS_KEY, currentDock } from './EditorApp.tsx';
 import { normalizeLayouts, setActive, type PanelId } from './layouts.ts';
 import { previews, type EditorContext, type StartupNotice } from './panels.tsx';
 import { Rehearsal } from './rehearsal.ts';
+import { demoAttempt, playDemo, watchDemo } from './demo.ts';
 import { createStore } from './store.ts';
 import { CannotOpen } from './CannotOpen.tsx';
 import { centralNet, rosterSource } from '../net/central.ts';
@@ -168,13 +169,20 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
     for (const [deviceId, host] of rehearsal.hosts.value) previews.set(deviceId, host);
   });
   const missing = signal<string[]>(await missingMedia(files, project));
+  // "Ver la demo" on Home: the example's recorded attempt plays back by itself, in the operator's view (2026-12-28).
+  const params = new URLSearchParams(location.search);
+  const demo = signal(!handoff && meta?.example && params.has('demo') ? await demoAttempt(project, sceneId) : null);
+  if (params.has('demo')) {
+    params.delete('demo');
+    history.replaceState(null, '', `?${params.toString().replace(/=(&|$)/g, '$1')}`);
+  }
   const copying = signal<{ done: number; of: number } | null>(null);
   const ctx: EditorContext = {
     store,
     files,
     packFor: (systemId, type) => options.packFor(store.project.peek(), systemId, type),
-    // Taking control mid-show, the one who operated keeps the operator's view (not saved: the next visit opens as it did).
-    layouts: signal(handoff ? setActive(normalizeLayouts(layouts), 'operator') : normalizeLayouts(layouts)),
+    // Taking control mid-show, the one who operated keeps the operator's view; the demo opens in it too (not saved: the next visit opens as it did).
+    layouts: signal(handoff || demo.peek() ? setActive(normalizeLayouts(layouts), 'operator') : normalizeLayouts(layouts)),
     visible: signal<ReadonlySet<PanelId>>(new Set()),
     settings: editorSettings,
     startup,
@@ -186,6 +194,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
       takeOver: () => void lock.takeOver(),
       missing,
       copying,
+      demo,
       async retryMissing() {
         if (meta?.example) await copyMissing(files, store.project.peek(), options.exampleBase).catch(() => []);
         missing.value = await missingMedia(files, store.project.peek());
@@ -211,6 +220,12 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   document.documentElement.lang = t.locale;
   if (import.meta.env.DEV) Object.assign(globalThis, { simEditor: { ctx, store, previews, dock: currentDock, files, deliveries, live, net: centralNet() } });
   render(<EditorApp ctx={ctx} />, root);
+  const shown = demo.peek();
+  if (shown) {
+    rehearsal.activeTakes.value = { ...rehearsal.activeTakes.peek(), [sceneId]: shown.takeId };
+    watchDemo(rehearsal, demo);
+    void playDemo(rehearsal, demo);
+  }
   // The example's media, the first time it is opened here: fetched with the editor in sight, which says how
   // far it has got; the previews take them when they are all in (2026-12-28).
   if (meta?.example && missing.peek().length > 0) {

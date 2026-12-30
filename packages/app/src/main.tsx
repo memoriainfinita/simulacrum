@@ -101,6 +101,7 @@ async function main() {
     storage: browserStorage(device.id),
     files,
     resume: q.has('resume'),
+    lateUs: settings.peek().lateDropMs * 1000,
   });
   host.sounds.muted = q.has('mute');
   const services = new DeviceServices({ orientation: device.profile.orientation, pc: device.type === 'pc', unlockSound: () => host.sounds.unlock() });
@@ -108,7 +109,7 @@ async function main() {
   if (import.meta.env.DEV) Object.assign(globalThis, { simHost: host, simServices: services });
   const exit = async () => {
     await host.save();
-    host.stop();
+    void host.stop();
     services.dispose();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     render(<Exited />, root);

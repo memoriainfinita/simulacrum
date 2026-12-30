@@ -16,6 +16,7 @@ import {
   firstStartUs,
   initialState,
   nextRun,
+  optionsOf,
   parseLog,
   pauseClock,
   rebaseState,
@@ -36,6 +37,7 @@ import { ActorHost } from '../actor/host.ts';
 import type { MediaFiles } from '../ports/mediaFiles.ts';
 import { listLogs, logStorage, noStorage, readStoredLog } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
+import { settings } from '../settings.ts';
 import type { EditorStore } from './store.ts';
 
 /** Messages between the previews of this page, as the central would carry them. */
@@ -379,7 +381,7 @@ export class Rehearsal {
     }
     this.pristine = false;
     this.clock.value = stoppedClock();
-    const built = await this.build(project, states, { attempt: null, replay: { takeId, run } });
+    const built = await this.build(project, states, { attempt: null, replay: { takeId, run }, lateUs: new Map([...logs].map(([id, log]) => [id, optionsOf(log.header).maxMessageDelayUs!])) });
     if (!built) return false;
     const hosts = this.hosts.peek();
     const lead = [...shifted.keys()][0];
@@ -409,8 +411,9 @@ export class Rehearsal {
   }
 
   /** Replaces the previews; false when a later call replaced them first. */
-  private async build(project: Project, states: Record<string, DeviceState>, how: { attempt: Attempt | null; replay?: Attempt }): Promise<boolean> {
+  private async build(project: Project, states: Record<string, DeviceState>, how: { attempt: Attempt | null; replay?: Attempt; lateUs?: ReadonlyMap<string, number> }): Promise<boolean> {
     const { attempt } = how;
+    const lateUs = settings.peek().lateDropMs * 1000;
     const generation = ++this.generation;
     this.builtFrom = project;
     for (const timer of this.timers) clearTimeout(timer);
@@ -435,6 +438,8 @@ export class Rehearsal {
           files: this.options.files,
           fps: this.options.fps.peek(),
           state,
+          // Playing back, as the attempt was recorded.
+          lateUs: how.lateUs?.get(deviceId) ?? lateUs,
         }).then((h) => {
           h.sounds.muted = true;
           // Drawn only while its tile is on screen.

@@ -85,7 +85,8 @@ export const WireSchema = v.variant('type', [
    * its clock on the central's time. Sent when a device enters the simulation,
    * on Reiniciar, on a jump and when a new attempt starts; the device goes to
    * that instant without firing what came before (seek), and follows the
-   * `clock` commands from there.
+   * `clock` commands from there. `lateUs`: how late a message may arrive and
+   * still count, as set on the central, the same on every device.
    */
   v.strictObject({
     type: v.literal('take'),
@@ -93,6 +94,7 @@ export const WireSchema = v.variant('type', [
     takeId: v.nullable(IdSchema),
     run: int,
     clock: v.strictObject({ running: v.boolean(), baseUs: v.number(), anchorUs: v.number() }),
+    lateUs: v.exactOptional(int),
   }),
   /** From a device, for the operator: where it is, its screen and its battery (null where the browser does not say). */
   v.strictObject({

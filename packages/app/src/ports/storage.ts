@@ -79,12 +79,18 @@ async function logFile(projectId: string, takeId: string, run: number, deviceId:
   }
 }
 
-async function appendLog(projectId: string, takeId: string, run: number, deviceId: string, lines: string): Promise<void> {
-  const file = (await logFile(projectId, takeId, run, deviceId, true))!;
-  const writable = await file.createWritable({ keepExistingData: true });
-  await writable.seek((await file.getFile()).size);
-  await writable.write(lines);
-  await writable.close();
+/**
+ * One write at a time per file, also across tabs: each writable works on its
+ * own copy, so of two at once only the last to close would stay.
+ */
+function appendLog(projectId: string, takeId: string, run: number, deviceId: string, lines: string): Promise<void> {
+  return navigator.locks.request(`simulacrum-log:${projectId}/${takeId}.${run}.${deviceId}`, async () => {
+    const file = (await logFile(projectId, takeId, run, deviceId, true))!;
+    const writable = await file.createWritable({ keepExistingData: true });
+    await writable.seek((await file.getFile()).size);
+    await writable.write(lines);
+    await writable.close();
+  });
 }
 
 async function readLog(projectId: string, takeId: string, run: number, deviceId: string): Promise<string | null> {

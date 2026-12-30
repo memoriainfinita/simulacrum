@@ -128,7 +128,7 @@ export async function startEditor(root: HTMLElement, options: EditorStart): Prom
   await prepareFiles(files, project, lock.held);
   const store = createStore({ project, sceneId, storage, readOnly: !lock.held });
   const startup = signal<StartupNotice | null>(null);
-  late.flush = () => store.flush();
+  late.flush = async () => void (await store.flush());
   late.lost = () => {
     store.setReadOnly(true);
     startup.value = { code: 'readOnly' };

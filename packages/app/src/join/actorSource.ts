@@ -43,6 +43,8 @@ export interface PreparingActor {
   readonly held: ReadonlySignal<Record<string, string>>;
   readonly arrivals: ReadonlySignal<number>;
   readonly clockRunning: Signal<boolean>;
+  /** The scene being played has begun, running or not (a device joined to a central). */
+  readonly underWay?: Signal<boolean>;
   /** Without an operator the clock starts by itself, and the take is kept in this browser. */
   readonly solo: boolean;
   /** On its own the device also chooses the scene. */

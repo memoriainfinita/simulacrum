@@ -29,6 +29,8 @@ const BROWSERS = {
   firefox: () => firefox.launch({ executablePath: firefoxPath(), firefoxUserPrefs: { 'media.volume_scale': '0.0' } }),
 };
 
+const CORE = `/@fs/${fileURLToPath(new URL('../../core/src/index.ts', import.meta.url)).replaceAll('\\', '/')}`;
+
 const ready = (page) => page.waitForFunction(() => globalThis.simEditor?.dock.value && globalThis.simEditor.previews.size > 0, null, { timeout: 10000 });
 const menu = async (page, item) => {
   await page.getByRole('button', { name: 'Proyecto', exact: true }).click();
@@ -83,6 +85,34 @@ async function sheet(page, name, step) {
   assert.equal(await preview.count(), await page.evaluate(() => globalThis.simEditor.store.project.value.scenes.length));
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
+  if (name === 'chrome') await twoScenes(page, step);
+}
+
+/** A scene copied from the first has the same screens, by the same ids: each is drawn once in its own page. */
+async function twoScenes(page, step) {
+  const count = await page.evaluate(async (core) => {
+    const { createScene } = await import(core);
+    const { store } = globalThis.simEditor;
+    const from = store.project.value.scenes[0];
+    const spec = { id: 'scene-copy', name: 'Copia', locale: from.locale, fiction: from.fiction, flows: from.participants.map((p) => ({ deviceId: p.deviceId, from: { sceneId: from.id } })), firstScreenName: 'Inicio', copyVariablesFrom: from.id, copyMessagesFrom: from.id };
+    const r = createScene(store.project.value, spec, store.ids);
+    if (r.status !== 'ok') return JSON.stringify(r);
+    store.apply(r);
+    const ids = store.project.value.scenes.map((s) => s.participants.flatMap((p) => p.screens.map((x) => `${p.deviceId}/${x.id}`)));
+    return { screens: ids.flat().length, shared: ids[0].filter((x) => ids.at(-1).includes(x)).length };
+  }, CORE);
+  assert.ok(count.shared > 0, `the copy shares its screens' ids: ${JSON.stringify(count)}`);
+  await menu(page, 'Hoja de escena…');
+  const dialog = page.locator('[data-sheet]');
+  await dialog.getByRole('radio', { name: 'Todas' }).check({ force: true });
+  await dialog.getByRole('checkbox', { name: 'Miniaturas de las pantallas' }).check();
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), dialog.locator('[data-download]').click()]);
+  const figures = readFileSync(await download.path()).toString('latin1').match(/\/S \/Figure/g).length;
+  assert.equal(figures, count.screens, 'one thumbnail per screen of each scene');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.evaluate(() => globalThis.simEditor.store.undo());
+  step(`all the scenes, one of them a copy: ${figures} thumbnails, none repeated`);
 }
 
 async function record(page) {
@@ -125,7 +155,6 @@ function proresHeader(data) {
 
 /** A looping video on the phone's lock screen, so the export seeks it frame by frame. */
 async function addClip(page) {
-  const core = `/@fs/${fileURLToPath(new URL('../../core/src/index.ts', import.meta.url)).replaceAll('\\', '/')}`;
   const ok = await page.evaluate(async (core) => {
     const { create } = await import(core);
     const { store } = globalThis.simEditor;
@@ -141,7 +170,7 @@ async function addClip(page) {
       rules: [],
     });
     return r.status === 'ok' && store.apply(r);
-  }, core);
+  }, CORE);
   assert.equal(ok, true, 'clip placed');
 }
 
@@ -248,6 +277,33 @@ async function video(page, name, step) {
   await view.getByRole('button', { name: 'Volver al editor' }).click();
   await view.waitFor({ state: 'detached' });
   step('back to the editor');
+
+  // The clip cannot be read: the export goes on without its picture. A file that never comes: Cancelar ends it.
+  await page.evaluate(() => {
+    const { files, store } = globalThis.simEditor;
+    const clip = store.project.value.media.find((m) => m.id === 'm-clip').file;
+    const original = files.url;
+    const broken = URL.createObjectURL(new Blob(['not a video'], { type: 'video/mp4' }));
+    globalThis.simStuck = false;
+    files.url = (path) => (path !== clip ? original.call(files, path) : globalThis.simStuck ? new Promise(() => {}) : Promise.resolve(broken));
+  });
+  for (const stuck of [false, true]) {
+    await page.evaluate((x) => (globalThis.simStuck = x), stuck);
+    await menu(page, 'Exportar vídeo limpio…');
+    await view.waitFor();
+    await view.getByRole('combobox', { name: 'Dispositivo' }).selectOption({ label: 'Móvil de Ana' });
+    await view.getByRole('radio', { name: '24' }).check({ force: true });
+    await page.waitForFunction(() => document.querySelector('[data-export] .sim-export-actions button.sim-primary')?.disabled === false, null, { timeout: 10000 });
+    await view.getByRole('button', { name: 'Exportar', exact: true }).click();
+    if (stuck) {
+      await page.waitForTimeout(1500);
+      await view.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await view.getByRole('button', { name: 'Exportar', exact: true }).waitFor({ timeout: 5000 });
+    } else await view.getByText('Vídeo listo').waitFor({ timeout: 60000 });
+    await view.getByRole('button', { name: 'Volver al editor' }).click();
+    await view.waitFor({ state: 'detached' });
+  }
+  step('a video that cannot be read does not hold the export, and Cancelar always answers');
 }
 
 async function run(name) {

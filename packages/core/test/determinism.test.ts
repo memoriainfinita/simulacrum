@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { seek } from '../src/engine/seek.ts';
 import { createDeviceState, step } from '../src/engine/step.ts';
 import type { DeviceState, EngineInput } from '../src/engine/types.ts';
-import { initialState, newLog, parseLog, replay, replayFrames, serializeLog } from '../src/log/inputLog.ts';
+import { initialState, newLog, optionsOf, parseLog, replay, replayFrames, serializeLog } from '../src/log/inputLog.ts';
 import { resumeSnapshot, takeSnapshot } from '../src/log/snapshot.ts';
 import { Driver, phone, S } from './helpers.ts';
 
@@ -39,6 +39,29 @@ describe('determinism', () => {
     const b = replay(ctx, init(), [...recorded(d), tail]);
     expect(a).toEqual(b);
     expect(a.state).toEqual(d.state);
+  });
+
+  it('replays with the delay the messages were taken with when it was recorded', () => {
+    const take = (options: { maxMessageDelayUs?: number }) => {
+      const d = new Driver(phone(undefined, options));
+      d.at(Z + 3 * S);
+      d.send(Z + 11 * S, { type: 'message', envelope: { messageId: 'msg-arrived', from: 'dev-laptop', to: 'dev-phone', sentAtUs: Z + 8 * S, seq: 1, run: 0 } });
+      return d;
+    };
+    const d = take({ maxMessageDelayUs: 5 * S });
+    // Three seconds late: taken with 5, dropped with the usual 2.
+    expect(d.state.receivedMessages).not.toEqual(take({}).state.receivedMessages);
+    const log = newLog(createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), d.ctx);
+    log.inputs = recorded(d);
+    const parsed = parseLog(serializeLog(log));
+    if (parsed.status !== 'ok') throw new Error(parsed.status);
+    expect(parsed.log.header.lateUs).toBe(5 * S);
+    const ctx = phone(undefined, optionsOf(parsed.log.header));
+    expect(replay(ctx, initialState(ctx, parsed.log.header), parsed.log.inputs).state.receivedMessages).toEqual(d.state.receivedMessages);
+    // A log from before it was written down: 2 s, as it was then.
+    const { lateUs: _, ...old } = log.header;
+    expect(optionsOf(old)).toEqual({ maxMessageDelayUs: 2 * S });
+    expect(parseLog(serializeLog({ ...log, header: old })).status).toBe('ok');
   });
 
   it('replays through the text log', () => {

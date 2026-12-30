@@ -73,10 +73,11 @@ function hashText(text: string): Promise<string> {
   return h;
 }
 
-function waitFor<T extends Wire>(session: PeerSession, match: (m: Wire) => m is T, ms: number, cancelled: () => boolean): Promise<T | null> {
+/** `ms` null: as long as it takes, while the link is open. */
+function waitFor<T extends Wire>(session: PeerSession, match: (m: Wire) => m is T, ms: number | null, cancelled: () => boolean): Promise<T | null> {
   return new Promise((resolve) => {
     let stop = () => {};
-    const timer = setTimeout(() => finish(null), ms);
+    const timer = ms === null ? undefined : setTimeout(() => finish(null), ms);
     const poll = setInterval(() => (cancelled() || !session.open.peek()) && finish(null), 200);
     const finish = (m: T | null) => {
       clearTimeout(timer);
@@ -91,6 +92,44 @@ function waitFor<T extends Wire>(session: PeerSession, match: (m: Wire) => m is 
 const NEED_MS = 20_000;
 /** After the last byte, the device closes its files and answers. */
 const DONE_MS = 30_000;
+/** And writes what it still holds, on a slow storage: bytes per ms. */
+const WRITE_RATE = 5_000;
+
+type PushDone = Extract<Wire, { type: 'pushDone' }>;
+
+/**
+ * Sends the files of a transfer and waits for the device's answer. However
+ * slow the network is, the wait counts from the last byte sent; a device that
+ * answers before (it could not write a file) stops the sending. Null: no
+ * answer, or the link closed.
+ */
+export async function sendAndWait(
+  session: Pick<PeerSession, 'open' | 'onMessage' | 'link'>,
+  transferId: string,
+  files: readonly { path: string; data: Blob }[],
+  onProgress: (sent: number) => void,
+  cancelled: () => boolean = () => false,
+): Promise<PushDone | null> {
+  let answered = false;
+  let over = false;
+  const done = waitFor(session as PeerSession, (m): m is PushDone => m.type === 'pushDone' && m.transferId === transferId, null, () => over || cancelled()).then((m) => {
+    answered = true;
+    return m;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const within = (ms: number) => Promise.race([done, new Promise<null>((r) => (timer = setTimeout(() => r(null), ms)))]);
+  try {
+    await sendFiles(session.link.files as unknown as ChunkChannel, transferId, files, onProgress, () => cancelled() || answered);
+    return await within(DONE_MS + files.reduce((n, f) => n + f.data.size, 0) / WRITE_RATE);
+  } catch (e) {
+    if (!(e instanceof TransferCancelled)) throw e;
+    // Answered already, or the link closed: a moment for an answer on its way.
+    return await within(1000);
+  } finally {
+    over = true;
+    clearTimeout(timer);
+  }
+}
 
 export class Deliveries {
   /** deviceId → the transfer under way or the last one. */
@@ -262,19 +301,17 @@ export class Deliveries {
       }
       const total = out.reduce((n, f) => n + f.data.size, 0);
       this.set(deviceId, { status: 'sending', sent: 0, total });
-      const done = waitFor(session, (m): m is Extract<Wire, { type: 'pushDone' }> => m.type === 'pushDone' && m.transferId === transferId, NEED_MS + DONE_MS + total / 50_000, () => cancelled);
       let last = 0;
-      await sendFiles(session.link.files as unknown as ChunkChannel, transferId, out, (sent) => {
+      const result = await sendAndWait(session, transferId, out, (sent) => {
         const now = performance.now();
         if (now - last < 100 && sent < total) return;
         last = now;
         if (!cancelled) this.set(deviceId, { status: 'sending', sent, total });
       }, () => cancelled);
-      const result = await done;
       if (cancelled) return;
       this.set(deviceId, result ? { status: result.status === 'ok' ? 'ok' : result.status } : { status: 'failed' });
-    } catch (e) {
-      if (!cancelled) this.set(deviceId, { status: e instanceof TransferCancelled ? 'cancelled' : 'failed' });
+    } catch {
+      if (!cancelled) this.set(deviceId, { status: 'failed' });
     } finally {
       if (this.cancels.get(deviceId) === cancel) {
         this.cancels.delete(deviceId);
@@ -326,14 +363,8 @@ export class Deliveries {
       const data = await f.data();
       if (data) out.push({ path: f.path, data });
     }
-    const total = out.reduce((n, f) => n + f.data.size, 0);
-    const done = waitFor(session, (m): m is Extract<Wire, { type: 'pushDone' }> => m.type === 'pushDone' && m.transferId === transferId, NEED_MS + DONE_MS + total / 50_000, gone);
-    try {
-      await sendFiles(session.link.files as unknown as ChunkChannel, transferId, out, () => {}, gone);
-    } catch {
-      return false;
-    }
-    return (await done)?.status === 'ok';
+    const done = await sendAndWait(session, transferId, out, () => {}, gone).catch(() => null);
+    return done?.status === 'ok';
   }
 
   private async plan(project: Project, deviceId: string, sceneIds: readonly string[]): Promise<PlannedFile[]> {

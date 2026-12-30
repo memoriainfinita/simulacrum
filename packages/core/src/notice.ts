@@ -18,6 +18,8 @@ export type NoticeCode =
   | 'otherRun'
   /** "Parar" arrived after its instant: applied on arrival. */
   | 'clockCommandLate'
+  /** What the actor did could not be written to the take's log (no space, or the browser refused). */
+  | 'logNotSaved'
   | 'invalidValue'
   | 'overlayStartScreen'
   | 'mediaKindMismatch'

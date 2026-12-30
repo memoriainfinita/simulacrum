@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { loadProject, update, type Project } from '@simulacrum/core';
+import { createContext, createDeviceState, loadProject, update, type Project } from '@simulacrum/core';
 import example from '../../core/fixtures/v1/llamada-de-marta.json';
 import { es } from '../src/i18n.ts';
 import { sheetPage, type SheetOptions } from '../src/export/sheetModel.ts';
 import { fontRuns } from '../src/export/sheetPdf.ts';
 import { splitProresFrames } from '../src/export/prores.ts';
-import { isNotSaved, VideoNotSavedError } from '../src/export/videoExport.ts';
+import { FrameSource, isNotSaved, VideoNotSavedError } from '../src/export/videoExport.ts';
+import { drift } from '../src/actor/elements.tsx';
 import { clockTime } from '../src/editor/words.ts';
 
 const project = (): Project => {
@@ -119,5 +120,29 @@ describe('a video the browser does not keep', () => {
     expect(isNotSaved(new Error('ffmpeg exited with 1'))).toBe(false);
     expect(isNotSaved(new DOMException('gone', 'NotFoundError'))).toBe(false);
     expect(isNotSaved('text')).toBe(false);
+  });
+});
+
+describe('what the clean video draws from', () => {
+  it('starts each export with nothing of the last one', () => {
+    const p = project();
+    const ctx = createContext(p, 'scene-1', 'dev-phone');
+    const source = new FrameSource(ctx);
+    const state = createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: false });
+    source.show(state, 5_000_000, [
+      { type: 'navigate', from: 's-call', to: 's-lock', overlay: false, transition: 'system', atUs: 5_000_000 },
+      { type: 'touchFlash', x: 10, y: 10, atUs: 5_000_000 },
+    ] as never);
+    expect(source.transition.value).toMatchObject({ to: 's-lock', run: state.run });
+    expect(source.flash.value).not.toBe(null);
+    source.begin();
+    expect([source.transition.value, source.flash.value, source.frame.value]).toEqual([null, null, null]);
+  });
+
+  it('measures a looping video the short way round', () => {
+    expect(drift(9.98, 0.02, 10)).toBeCloseTo(0.04);
+    expect(drift(0.02, 9.98, 10)).toBeCloseTo(0.04);
+    expect(drift(9.98, 0.02, null)).toBeCloseTo(9.96);
+    expect(drift(2, 7, 10)).toBeCloseTo(5);
   });
 });

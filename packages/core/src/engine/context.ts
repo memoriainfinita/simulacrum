@@ -4,6 +4,9 @@
 import type { Device, Element, Media, MessageDef, Participant, Project, Scene, Screen, VariableDef } from '../model/schema.ts';
 import { systemVariableDefs } from '../vars/system.ts';
 
+/** How late a message may arrive when nothing else is said. */
+export const DEFAULT_LATE_US = 2_000_000;
+
 export interface EngineOptions {
   /** Messages arriving later than this are dropped (default 2 s). */
   maxMessageDelayUs?: number;
@@ -60,7 +63,7 @@ export function createContext(project: Project, sceneId: string, deviceId: strin
     messages: new Map(scene.messages.map((m) => [m.id, m])),
     preRollUs: slate.enabled ? slate.durationUs : 0,
     showsSlate: slate.enabled && slate.deviceIds.includes(deviceId),
-    maxMessageDelayUs: options.maxMessageDelayUs ?? 2_000_000,
+    maxMessageDelayUs: options.maxMessageDelayUs ?? DEFAULT_LATE_US,
     chainLimit: options.chainLimit ?? 32,
     notificationUs: options.notificationUs ?? 5_000_000,
   };

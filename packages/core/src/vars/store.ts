@@ -17,6 +17,8 @@ export interface VarOp {
   run: number;
   kind: 'set' | 'increment';
   value: Value;
+  /** Chain depth of the rule that wrote it: a loop between devices stops at the chain limit. */
+  depth?: number;
 }
 
 export interface VarStore {

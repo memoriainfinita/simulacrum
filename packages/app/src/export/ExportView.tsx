@@ -5,7 +5,7 @@
 // preview, the progress and the time left, and the file to download. Only in
 // Chrome, desktop or Android (HTML-in-Canvas).
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { createContext, exportSpan, flowFingerprint, parseLog, type InputLog, type Scene } from '@simulacrum/core';
+import { createContext, exportSpan, flowMatches, optionsOf, parseLog, type InputLog, type Scene } from '@simulacrum/core';
 import { Stage } from '../actor/stage.tsx';
 import { t } from '../i18n.ts';
 import { listLogs, readStoredLog } from '../ports/storage.ts';
@@ -122,9 +122,9 @@ export function ExportView({ ctx, request, onClose }: { ctx: EditorContext; requ
   const height = even((width * H) / Math.max(1, W));
   const audios = AUDIO_FOR[format];
   const audioNow: AudioChoice = audios.includes(audio) ? audio : 'none';
-  const engineCtx = useMemo(() => (device ? (() => { try { return createContext(project, scene.id, device.id); } catch { return null; } })() : null), [project, scene.id, device?.id]);
+  const engineCtx = useMemo(() => (device ? (() => { try { return createContext(project, scene.id, device.id, log ? optionsOf(log.header) : {}); } catch { return null; } })() : null), [project, scene.id, device?.id, log]);
   const span = log && engineCtx ? exportSpan(engineCtx, log) : null;
-  const flowChanged = log && engineCtx ? log.header.flow !== flowFingerprint(engineCtx, log.header.takeId) : false;
+  const flowChanged = log && engineCtx ? !flowMatches(engineCtx, log.header) : false;
   const source = useMemo(() => (engineCtx ? new FrameSource(engineCtx) : null), [engineCtx]);
 
   useEffect(() => {

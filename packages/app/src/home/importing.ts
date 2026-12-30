@@ -3,21 +3,24 @@
 import { t } from '../i18n.ts';
 import { exportProject, importArchive, type Imported } from '../ports/projects.ts';
 import { exportName } from '../ports/projectRules.ts';
-import { download } from '../ports/files.ts';
+import { download, outOfSpace } from '../ports/files.ts';
 
 export interface ImportReport {
   file: string;
-  result: Imported;
+  result: Imported | { status: 'noSpace' };
 }
+
+/** Why something with a project could not be done. */
+export const failure = (e: unknown): string => (outOfSpace(e) ? t.proj.noSpace : t.proj.failed);
 
 export async function importFiles(files: readonly File[]): Promise<ImportReport[]> {
   const out: ImportReport[] = [];
   for (const file of files) {
-    let result: Imported;
+    let result: ImportReport['result'];
     try {
       result = await importArchive(file);
     } catch (e) {
-      result = { status: 'invalid', detail: e instanceof Error ? e.message : String(e) };
+      result = outOfSpace(e) ? { status: 'noSpace' } : { status: 'invalid', detail: e instanceof Error ? e.message : String(e) };
     }
     out.push({ file: file.name, result });
   }
@@ -41,6 +44,8 @@ export function describeImport(r: ImportReport): string {
       return t.home.importNotArchive(r.file);
     case 'invalid':
       return t.home.importInvalid(r.file);
+    case 'noSpace':
+      return t.home.importNoSpace(r.file);
   }
 }
 

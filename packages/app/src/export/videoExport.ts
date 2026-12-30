@@ -14,6 +14,7 @@ import {
   frameCount,
   frameView,
   initialState,
+  optionsOf,
   type AudioSample,
   type Effect,
   type EngineContext,
@@ -83,11 +84,18 @@ export class FrameSource implements StageSource {
 
   nowMs = (): number => this.centralUs / 1000;
 
+  /** Before each export: nothing of the last one is left to be drawn. */
+  begin(): void {
+    this.transition.value = null;
+    this.flash.value = null;
+    this.frame.value = null;
+  }
+
   show(state: Frame['state'], centralUs: number, effects: readonly Effect[]): void {
     this.centralUs = centralUs;
     for (const e of effects) {
-      if (e.type === 'navigate') this.transition.value = { from: e.from, to: e.to, overlay: e.overlay, closing: false, transition: e.transition, atUs: e.atUs };
-      else if (e.type === 'closePopup') this.transition.value = { from: e.screenId, to: state.screen.id, overlay: true, closing: true, transition: 'system', atUs: e.atUs };
+      if (e.type === 'navigate') this.transition.value = { from: e.from, to: e.to, overlay: e.overlay, closing: false, transition: e.transition, atUs: e.atUs, run: state.run };
+      else if (e.type === 'closePopup') this.transition.value = { from: e.screenId, to: state.screen.id, overlay: true, closing: true, transition: 'system', atUs: e.atUs, run: state.run };
       else if (e.type === 'touchFlash' || (e.type === 'undefinedTap' && e.response === 'flash')) this.flash.value = { x: e.x, y: e.y, atMs: centralUs / 1000 };
     }
     this.frame.value = { state, view: frameView(this.ctx, state, centralUs), centralUs };
@@ -154,8 +162,29 @@ function whileHidden(onPause: (paused: boolean) => void): Promise<void> {
   });
 }
 
-/** Waits until what the frame shows is there: rendering, media URLs, pictures, the videos' frames and the fonts. */
-async function settle(stage: ExportStage): Promise<void> {
+const cancelledError = () => new DOMException('cancelled', 'AbortError');
+
+/**
+ * Waits until what the frame shows is there: rendering, media URLs, pictures,
+ * the videos' frames and the fonts. Cancelling ends it, whatever it waits for.
+ */
+async function settle(stage: ExportStage, abort: AbortSignal): Promise<void> {
+  let stop = () => {};
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => reject(cancelledError());
+    abort.addEventListener('abort', stop, { once: true });
+  });
+  // Rejected with nobody waiting, once the frame is there: not an error.
+  aborted.catch(() => {});
+  try {
+    await Promise.race([settled(stage), aborted]);
+    if (abort.aborted) throw cancelledError();
+  } finally {
+    abort.removeEventListener('abort', stop);
+  }
+}
+
+async function settled(stage: ExportStage): Promise<void> {
   for (let round = 0; round < 50; round++) {
     await nextFrame();
     const waits: Promise<unknown>[] = [...stage.seeks, ...stage.files.pending];
@@ -230,7 +259,7 @@ export async function clearExports(): Promise<void> {
  * the file, kept in the private storage until the next export.
  */
 export async function exportVideo(job: ExportJob, stage: ExportStage, onProgress: (p: ExportProgress) => void, abort: AbortSignal): Promise<File> {
-  const ctx = createContext(job.project, job.sceneId, job.deviceId);
+  const ctx = createContext(job.project, job.sceneId, job.deviceId, optionsOf(job.log.header));
   const span = exportSpan(ctx, job.log);
   if (!span) throw new Error('no start');
   const frames = frameCount(span, job.fps);
@@ -252,16 +281,17 @@ export async function exportVideo(job: ExportJob, stage: ExportStage, onProgress
   await output.start();
 
   const samples: AudioSample[] = [];
+  stage.source.begin();
   const started = performance.now();
   let pausedMs = 0;
   try {
     for (const f of replayFrames(ctx, initialState(ctx, job.log.header), job.log.inputs, span.zeroCentralUs, job.fps, frames)) {
-      if (abort.aborted) throw new DOMException('cancelled', 'AbortError');
+      if (abort.aborted) throw cancelledError();
       const hiddenAt = performance.now();
       await whileHidden((paused) => onProgress({ frame: f.frame, frames, leftS: null, paused }));
       pausedMs += performance.now() - hiddenAt;
       stage.source.show(f.state, f.centralUs, f.effects);
-      await settle(stage);
+      await settle(stage, abort);
       await paint(stage);
       await video.add(f.frame / job.fps, 1 / job.fps);
       samples.push(audioSample(f.state, f.centralUs, span.zeroCentralUs));

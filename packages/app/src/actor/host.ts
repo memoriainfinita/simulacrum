@@ -9,6 +9,7 @@ import {
   DeviceRuntime,
   frameView,
   mediaPositions,
+  notice,
   sceneTimeAt,
   type Clock,
   type DeviceState,
@@ -42,6 +43,8 @@ export interface Transition {
   transition: Extract<Effect, { type: 'navigate' }>['transition'];
   /** Scene time it started. */
   atUs: number;
+  /** The run it belongs to: another run's scene clock says nothing about it. */
+  run: number;
 }
 
 export interface HostOptions {
@@ -71,6 +74,8 @@ export interface HostOptions {
    * steps the engine, sends or records (the central's preview of a real device).
    */
   replica?: boolean;
+  /** How late a message may arrive and still count (Settings, or the log being replayed). */
+  lateUs?: number;
 }
 
 const SAVE_EVERY_MS = 2000;
@@ -95,7 +100,7 @@ export class ActorHost {
   draws = 0;
 
   private constructor(private readonly options: HostOptions) {
-    this.ctx = createContext(options.project, options.sceneId, options.deviceId);
+    this.ctx = createContext(options.project, options.sceneId, options.deviceId, options.lateUs === undefined ? {} : { maxMessageDelayUs: options.lateUs });
     this.sounds = new SoundPlayer(this.ctx.media, options.files);
     this.frame = signal<Frame | null>(null);
     // The editor's previews start clean: tracking and the correction are for the camera, turned on from the operator's panel.
@@ -168,9 +173,31 @@ export class ActorHost {
     if (this.drawing) this.draw();
   }
 
+  /**
+   * Writes the log and the snapshot, each on its own: one failing does not
+   * keep the other from being saved. It never fails; a log that could not be
+   * written is told once, and tried again next time.
+   */
   async save(): Promise<void> {
-    await this.runtime.flushLog();
-    if (!this.options.noSnapshot) await this.runtime.saveSnapshot();
+    await this.writeLog(this.runtime);
+    if (!this.options.noSnapshot) await this.runtime.saveSnapshot().catch(() => {});
+  }
+
+  private logFailed = false;
+
+  private async writeLog(runtime: DeviceRuntime): Promise<void> {
+    try {
+      await runtime.flushLog();
+      this.logFailed = false;
+    } catch {
+      if (!this.logFailed) this.raise(notice('logNotSaved'));
+      this.logFailed = true;
+    }
+  }
+
+  /** How late a message may arrive from now on: before the attempt it is for starts, since its log says so. */
+  setLate(lateUs: number): void {
+    this.ctx.maxMessageDelayUs = lateUs;
   }
 
   /** Stops it; what the log still holds is written first. */
@@ -185,7 +212,7 @@ export class ActorHost {
     document.removeEventListener('visibilitychange', this.onHide);
     this.sounds.stopAll();
     this.runtime.dispose();
-    return this.runtime.flushLog();
+    return this.writeLog(this.runtime);
   }
 
   /** "Mostrar ahora" (AP): the slate shown once, for its length, the clock untouched. */
@@ -229,8 +256,11 @@ export class ActorHost {
     if (this.stopped) return;
     const old = this.runtime;
     old.dispose();
-    void old.flushLog();
+    void this.writeLog(old);
     this.runtime = new DeviceRuntime(this.ctx, state, this.ports, { projectId: this.options.project.id, offsetUs: this.offsetUs });
+    // Back to before it began, or in another run, the last transition has nothing to be drawn against.
+    const t = this.transition.peek();
+    if (t && (t.run !== state.run || t.atUs > sceneTimeAt(state.clock, this.runtime.centralNow()))) this.transition.value = null;
     this.schedule();
     if (this.drawing) this.draw();
   }
@@ -303,10 +333,10 @@ export class ActorHost {
   private apply(effect: Effect): void {
     switch (effect.type) {
       case 'navigate':
-        this.transition.value = { from: effect.from, to: effect.to, overlay: effect.overlay, closing: false, transition: effect.transition, atUs: effect.atUs };
+        this.transition.value = { from: effect.from, to: effect.to, overlay: effect.overlay, closing: false, transition: effect.transition, atUs: effect.atUs, run: this.runtime.state.run };
         break;
       case 'closePopup':
-        this.transition.value = { from: effect.screenId, to: this.runtime.state.screen.id, overlay: true, closing: true, transition: 'system', atUs: effect.atUs };
+        this.transition.value = { from: effect.screenId, to: this.runtime.state.screen.id, overlay: true, closing: true, transition: 'system', atUs: effect.atUs, run: this.runtime.state.run };
         break;
       case 'undefinedTap':
         if (effect.response === 'flash') this.flash.value = { x: effect.x, y: effect.y, atMs: performance.now() };

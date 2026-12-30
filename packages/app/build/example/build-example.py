@@ -190,7 +190,7 @@ def phone(id, name, sys):
                            'scripted': True, 'scriptedTyping': 'letter', 'emulatedKeyboard': True, 'autoStartDelayUs': 0}}
 
 project = {
-    'formatVersion': 5,
+    'formatVersion': 6,
     'id': 'example-this-is-not-a-test',
     'name': 'This Is Not a Test',
     'systems': [

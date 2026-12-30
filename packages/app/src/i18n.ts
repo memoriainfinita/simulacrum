@@ -409,6 +409,7 @@ export const es = {
         blockedWhileClockRunning: 'No se puede con el reloj en marcha',
         otherRun: 'Llegó algo de otro intento de la toma',
         clockCommandLate: 'Una orden del reloj llegó tarde y se aplicó al llegar',
+        logNotSaved: 'No se pudo guardar el registro de la toma. Puede faltar espacio en el navegador',
         invalidValue: 'Un valor no válido',
         chainLimit: 'Una cadena de reglas se cortó por larga',
         themeUnavailable: 'El paquete de sistema no tiene el otro tema: se queda como está',
@@ -792,6 +793,7 @@ export const es = {
     importNewer: (file: string, v: number) => `${file} es de una versión más nueva de simulacrum (formato ${v}). Busca una actualización en Ajustes.`,
     importNotArchive: (file: string) => `${file} no es un archivo de simulacrum.`,
     importInvalid: (file: string) => `${file} está dañado y no se puede abrir.`,
+    importNoSpace: (file: string) => `${file} no cabe en el espacio que queda en este navegador: no se ha importado.`,
   },
   proj: {
     items: {
@@ -810,6 +812,8 @@ export const es = {
     exported: 'Proyecto exportado.',
     exportedWithout: (n: number) => `Proyecto exportado sin ${n === 1 ? 'un medio' : `${n} medios`} que este navegador no tiene.`,
     failed: 'No se pudo hacer. Inténtalo de nuevo.',
+    noSpace: 'No queda espacio en este navegador. Borra algún proyecto o borra la caché en Ajustes.',
+    notSaved: 'Los últimos cambios no se pudieron guardar en este navegador, y seguir los perdería. Libera espacio e inténtalo de nuevo.',
     readOnly: 'Este proyecto está abierto en otra pestaña: aquí solo se ve. Los cambios se hacen en la otra.',
     editHere: 'Editar aquí',
     migrated: (n: number) => `Venía del formato ${n}.`,
@@ -1967,6 +1971,7 @@ export const en: Texts = {
         blockedWhileClockRunning: 'Not possible with the clock running',
         otherRun: 'Something arrived from another attempt at the take',
         clockCommandLate: 'A clock order arrived late and was applied on arrival',
+        logNotSaved: 'The take’s log could not be saved. The browser may be out of space',
         invalidValue: 'An invalid value',
         chainLimit: 'A chain of rules was cut for being too long',
         themeUnavailable: 'The system pack has no other theme: it stays as it is',
@@ -2347,6 +2352,7 @@ export const en: Texts = {
     importNewer: (file: string, v: number) => `${file} is from a newer version of simulacrum (format ${v}). Look for an update in Settings.`,
     importNotArchive: (file: string) => `${file} is not a simulacrum file.`,
     importInvalid: (file: string) => `${file} is damaged and cannot be opened.`,
+    importNoSpace: (file: string) => `${file} does not fit in the space this browser has left: it was not imported.`,
   },
   proj: {
     items: {
@@ -2365,6 +2371,8 @@ export const en: Texts = {
     exported: 'Project exported.',
     exportedWithout: (n: number) => `Project exported without ${n === 1 ? 'one medium' : `${n} media`} this browser does not have.`,
     failed: 'That did not work. Try again.',
+    noSpace: 'This browser has no space left. Delete a project or clear the cache in Settings.',
+    notSaved: 'The last changes could not be saved in this browser, and going on would lose them. Free some space and try again.',
     readOnly: 'This project is open in another tab: here it can only be seen. Changes are made in the other one.',
     editHere: 'Edit here',
     migrated: (n: number) => `It came from format ${n}.`,

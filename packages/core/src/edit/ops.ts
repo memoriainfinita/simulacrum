@@ -269,14 +269,13 @@ export function createScene(project: Project, spec: NewScene, ids: IdSource): Ed
   const from = (id: string | undefined) => (id === undefined ? undefined : project.scenes.find((s) => s.id === id));
   const variables = cloneJson(from(spec.copyVariablesFrom)?.variables ?? []);
   const messages = cloneJson(from(spec.copyMessagesFrom)?.messages ?? []);
-  // A copied flow brings the variables and messages its rules use, so none is left pointing at nothing.
+  const commands: Scene['commands'] = [];
+  // A copied flow brings the variables, messages and orders its rules use, so none is left pointing at nothing.
   for (const flow of spec.flows) {
     if (flow.from === 'empty') continue;
     const source = from(flow.from.sceneId)!;
     const p = source.participants.find((x) => x.deviceId === flow.deviceId)!;
-    const used = collectIds(p, ['variableId', 'variable', 'messageId']);
-    for (const def of source.variables) if (used.has(def.id) && !variables.some((x) => x.id === def.id)) variables.push(cloneJson(def));
-    for (const def of source.messages) if (used.has(def.id) && !messages.some((x) => x.id === def.id)) messages.push(cloneJson(def));
+    for (const { list, def } of usedDefs(p, source, { variables, messages, commands })) (list === 'variables' ? variables : list === 'messages' ? messages : commands).push(def as never);
   }
   const scene: Scene = {
     id: spec.id,
@@ -286,7 +285,7 @@ export function createScene(project: Project, spec: NewScene, ids: IdSource): Ed
     participants,
     variables,
     messages,
-    commands: [],
+    commands,
     takes: [],
     recordInputs: true,
     slate: { enabled: false, durationUs: 500_000, layout: 'full', size: 0.25, deviceIds: [] },
@@ -307,10 +306,28 @@ function collectIds(node: unknown, keys: readonly string[], out = new Set<string
   return out;
 }
 
+type SceneDefs = Pick<Scene, 'variables' | 'messages' | 'commands'>;
+
+/** Copies of the variables, messages and orders a flow uses that `target` lacks, each with a name of its own there. */
+function usedDefs(p: Participant, source: SceneDefs, target: SceneDefs): { list: keyof SceneDefs; def: SceneDefs[keyof SceneDefs][number] }[] {
+  const used = collectIds(p, ['variableId', 'variable', 'messageId', 'commandId']);
+  return (['variables', 'messages', 'commands'] as const).flatMap((list) => {
+    const names = target[list].map((x) => x.name);
+    return source[list]
+      .filter((def) => used.has(def.id) && !target[list].some((x) => x.id === def.id))
+      .map((def) => {
+        const name = uniqueName(def.name, names);
+        names.push(name);
+        return { list, def: { ...cloneJson(def), name } };
+      });
+  });
+}
+
 /**
  * "Añadir a esta escena": a device of the project that is not in the scene
  * joins it with an empty map or its flow copied from another scene. The
- * copied flow brings the variables and messages it uses that the scene lacks.
+ * copied flow brings the variables, messages and orders it uses that the scene
+ * lacks; one whose name the scene already has gets "(2)".
  */
 export function addToScene(project: Project, sceneId: string, deviceId: string, start: 'empty' | { sceneId: string }, firstScreenName: string, ids: IdSource): EditResult {
   const s = project.scenes.findIndex((x) => x.id === sceneId);
@@ -328,9 +345,7 @@ export function addToScene(project: Project, sceneId: string, deviceId: string, 
     const p = source?.participants.find((x) => x.deviceId === deviceId);
     if (!source || !p) return { status: 'refused', notice: notice('notFound', { kind: 'participant', id: `${start.sceneId}/${deviceId}` }) };
     tx.push(['scenes', s, 'participants'], cloneJson(p));
-    const used = collectIds(p, ['variableId', 'variable', 'messageId']);
-    for (const def of source.variables) if (used.has(def.id) && !scene.variables.some((x) => x.id === def.id)) tx.push(['scenes', s, 'variables'], cloneJson(def));
-    for (const def of source.messages) if (used.has(def.id) && !scene.messages.some((x) => x.id === def.id)) tx.push(['scenes', s, 'messages'], cloneJson(def));
+    for (const { list, def } of usedDefs(p, source, scene)) tx.push(['scenes', s, list], def);
   }
   return done(tx, label('addToScene', { kind: 'participant', id: deviceId, name: device.name }));
 }

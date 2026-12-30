@@ -102,8 +102,8 @@ export interface EditorStore {
   /** Shows a screen in the Pantalla panel without changing what is selected. */
   openScreenIn(screenId: string | null): void;
   dismissNotice(): void;
-  /** Saves now what is waiting to be saved. */
-  flush(): Promise<void>;
+  /** Saves now what is waiting to be saved, or what the last time could not be; false when it could not. */
+  flush(): Promise<boolean>;
 }
 
 export interface StoreOptions {
@@ -336,7 +336,9 @@ export function createStore(options: StoreOptions): EditorStore {
       notice.value = null;
     },
     flush() {
-      return saveTimer !== null ? save() : saving;
+      const saved = saveTimer !== null || saveState.peek() === 'failed' ? save() : saving;
+      // Read-only, another tab keeps the project: there is nothing of this one to lose.
+      return saved.then(() => readOnly.peek() || saveState.peek() !== 'failed');
     },
   };
   return store;

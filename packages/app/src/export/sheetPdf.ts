@@ -88,6 +88,8 @@ const SOFT = '#4a5160';
 const RULE = '#d5dbe8';
 
 export interface Thumbnail {
+  /** A duplicated scene has the same screens, by the same ids. */
+  sceneId: string;
   deviceId: string;
   screenId: string;
   png: ArrayBuffer;
@@ -191,7 +193,7 @@ export async function sheetPdf(pages: readonly SheetPage[], paper: Paper, lang: 
     doc.moveDown(0.8);
     for (const t of page.tables) table(section, t);
 
-    const mine = thumbnails.filter((th) => page.screens.some((s) => s.deviceId === th.deviceId && s.screenId === th.screenId));
+    const mine = thumbnails.filter((th) => th.sceneId === page.sceneId && page.screens.some((s) => s.deviceId === th.deviceId && s.screenId === th.screenId));
     if (mine.length > 0) {
       if (doc.y > bottom() - 160) doc.addPage();
       heading(section, 'H2', w.ex.h.screens.toLocaleUpperCase(lang), 9, SOFT);

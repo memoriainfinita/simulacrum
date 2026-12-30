@@ -11,7 +11,7 @@ import { presentation } from '../engine/view.ts';
 import type { Project } from '../model/schema.ts';
 import type { Value } from '../vars/store.ts';
 import { isSystemVariable } from '../vars/system.ts';
-import { TimelineBuilder, virtualStart, type Timeline } from './timeline.ts';
+import { MAX_INSTANTS, TimelineBuilder, virtualStart, type Timeline } from './timeline.ts';
 
 export interface VariableChange {
   variableId: string;
@@ -64,13 +64,13 @@ export function runScene(project: Project, sceneId: string, takeId: string | nul
   };
 
   let truncated = false;
-  for (let guard = 0; guard < 100_000; guard++) {
+  for (let visited = 0; ; visited++) {
     const wakes = devices.map((d) => nextWake(d.ctx, d.state));
     let at: number | null = null;
     for (const w of wakes) if (w !== null && (at === null || w < at)) at = w;
     for (const m of inbox) if (at === null || m.input.centralUs < at) at = m.input.centralUs;
     if (at === null) break;
-    if (at > untilUs) {
+    if (at > untilUs || visited >= MAX_INSTANTS) {
       truncated = true;
       break;
     }

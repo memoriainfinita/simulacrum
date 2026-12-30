@@ -19,6 +19,7 @@ import { DeviceLink } from '../net/deviceLink.ts';
 import { browserClock } from '../ports/clock.ts';
 import { browserStorage, noStorage } from '../ports/storage.ts';
 import { noTransport } from '../ports/transport.ts';
+import { settings } from '../settings.ts';
 import { pendingUpdate } from '../sw/pending.ts';
 import { packOf as packOfProject } from '../system/packs.ts';
 import { RePair } from './RePair.tsx';
@@ -83,6 +84,8 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
         storage: link?.storage ?? (actor.solo ? browserStorage(deviceId) : noStorage),
         offsetUs: actor.central?.current.peek()?.estimate.peek()?.offsetUs ?? 0,
         files: received.files,
+        // On its own, this browser's; joined, the central says which with each take.
+        lateUs: settings.peek().lateDropMs * 1000,
       });
       if (gone) {
         void h.stop();
@@ -94,7 +97,9 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
       h.sounds.muted = muted;
       // The central refuses to send and the device keeps its scene while this clock runs.
       stopWatch = effect(() => {
-        actor.clockRunning.value = h.frame.value?.state.clock.running ?? false;
+        const clock = h.frame.value?.state.clock;
+        actor.clockRunning.value = clock?.running ?? false;
+        if (actor.underWay) actor.underWay.value = clock !== undefined && (clock.running || clock.baseUs > 0);
       });
       if (import.meta.env.DEV) Object.assign(globalThis, { simHost: h });
       setShown({ kind: 'play', host: h, slice, received });
@@ -105,6 +110,7 @@ export function Simulation({ actor, muted, onLeave }: { actor: PreparingActor; m
       if (currentHost.peek() === host) currentHost.value = null;
       link?.dispose();
       actor.clockRunning.value = false;
+      if (actor.underWay) actor.underWay.value = false;
       if (host) void host.save().finally(() => host?.stop());
     };
   }, [active?.sceneId, plays, arrivals, deviceId]);

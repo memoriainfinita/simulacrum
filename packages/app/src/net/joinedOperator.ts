@@ -84,7 +84,11 @@ export class JoinedOperator {
         const s = this.central.current.value;
         if (!s) return;
         s.link.files.addEventListener('message', this.onChunk);
-        return () => s.link.files.removeEventListener('message', this.onChunk);
+        return () => {
+          s.link.files.removeEventListener('message', this.onChunk);
+          // What was coming in on that link does not go on.
+          if (this.transfer) void this.transfer.receiver.abort();
+        };
       }),
       // Linked to every actor and to the operators paired before this one, to succeed the central (board AV).
       effect(() => {

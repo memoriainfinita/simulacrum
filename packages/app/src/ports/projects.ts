@@ -7,6 +7,7 @@ import { createScene, FORMAT_VERSION, loadProject, loadSystemPack, uniqueName, t
 
 type SystemRef = Project['systems'][number];
 import { buildArchive, openArchive, type OpenedArchive } from './archive.ts';
+import { outOfSpace } from './files.ts';
 import { copyMissing, opfsMediaStore } from './mediaFiles.ts';
 import { asCopy, backupKey, backupPlan, backupRange, newProjectId, projectFiles, recentFirst, type BackupRow, type ProjectMeta } from './projectRules.ts';
 import { systemFiles } from '../system/packs.ts';
@@ -117,6 +118,20 @@ async function projectsDir(create: boolean): Promise<FileSystemDirectoryHandle |
   }
 }
 
+/**
+ * Makes a project under an id of its own: if it fails halfway, the files
+ * written go too. Nothing would list them, and they would take up the space.
+ */
+async function making<T>(id: string, make: () => Promise<T>): Promise<T> {
+  const before = await (await projectsDir(false))?.getDirectoryHandle(id).then(() => true, () => false);
+  try {
+    return await make();
+  } catch (e) {
+    if (!before) await (await projectsDir(false))?.removeEntry(id, { recursive: true }).catch(() => {});
+    throw e;
+  }
+}
+
 async function copyFiles(fromId: string, toId: string, paths: readonly string[]): Promise<void> {
   const from = opfsMediaStore(fromId);
   const to = opfsMediaStore(toId);
@@ -136,9 +151,11 @@ export async function duplicateProject(id: string): Promise<string> {
   if (!loaded || loaded.status !== 'ok') throw new Error('unreadable');
   const newId = newProjectId();
   const copy = asCopy(loaded.value, newId, await takenNames());
-  await copyFiles(id, newId, projectFiles(copy));
-  await saveProjectAndMeta(newId, copy, { opened: Date.now(), example: (await getMeta(id))?.example ?? false });
-  return newId;
+  return making(newId, async () => {
+    await copyFiles(id, newId, projectFiles(copy));
+    await saveProjectAndMeta(newId, copy, { opened: Date.now(), example: (await getMeta(id))?.example ?? false });
+    return newId;
+  });
 }
 
 /** "Recuperar": a backup opened as a project of its own, beside the one it came from. */
@@ -150,14 +167,16 @@ export async function recoverBackup(id: string, key: string, suffix: (name: stri
   const newId = newProjectId();
   const copy = asCopy({ ...loaded.value, name: suffix(loaded.value.name) }, newId, await takenNames());
   copy.trash = loaded.value.trash;
-  await copyFiles(id, newId, [
-    ...new Set([
-      ...projectFiles(copy),
-      ...copy.trash.flatMap((e) => (e.kind === 'media' ? [(e.item as { file: string }).file] : e.kind === 'system' ? systemFiles(e.item as Project['systems'][number]) : [])),
-    ]),
-  ]);
-  await saveProjectAndMeta(newId, copy, { opened: Date.now() });
-  return newId;
+  return making(newId, async () => {
+    await copyFiles(id, newId, [
+      ...new Set([
+        ...projectFiles(copy),
+        ...copy.trash.flatMap((e) => (e.kind === 'media' ? [(e.item as { file: string }).file] : e.kind === 'system' ? systemFiles(e.item as Project['systems'][number]) : [])),
+      ]),
+    ]);
+    await saveProjectAndMeta(newId, copy, { opened: Date.now() });
+    return newId;
+  });
 }
 
 /**
@@ -168,18 +187,20 @@ export async function recoverBackup(id: string, key: string, suffix: (name: stri
 export async function createExampleCopy(example: Project, exampleBase: string, media?: (done: number, of: number) => void): Promise<string> {
   const newId = newProjectId();
   const copy = asCopy(example, newId, await takenNames());
-  for (const r of copy.scenes.flatMap((s) => s.takes.flatMap((t) => t.recordings))) {
-    if (!r.file.startsWith('logs/')) continue;
-    try {
-      const res = await fetch(new URL(r.file, exampleBase));
-      if (res.ok && !res.headers.get('content-type')?.startsWith('text/html')) await writeLogFile(newId, r.file.slice('logs/'.length), await res.blob());
-    } catch {
-      // Not served there: the copy has no recorded attempt, as a project that never played.
+  return making(newId, async () => {
+    for (const r of copy.scenes.flatMap((s) => s.takes.flatMap((t) => t.recordings))) {
+      if (!r.file.startsWith('logs/')) continue;
+      try {
+        const res = await fetch(new URL(r.file, exampleBase));
+        if (res.ok && !res.headers.get('content-type')?.startsWith('text/html')) await writeLogFile(newId, r.file.slice('logs/'.length), await res.blob());
+      } catch {
+        // Not served there: the copy has no recorded attempt, as a project that never played.
+      }
     }
-  }
-  if (media) await copyMissing(opfsMediaStore(newId), copy, exampleBase, media).catch(() => []);
-  await saveProjectAndMeta(newId, copy, { opened: Date.now(), example: true });
-  return newId;
+    if (media) await copyMissing(opfsMediaStore(newId), copy, exampleBase, media).catch(() => []);
+    await saveProjectAndMeta(newId, copy, { opened: Date.now(), example: true });
+    return newId;
+  });
 }
 
 export interface NewProject {
@@ -226,7 +247,8 @@ export type Imported = Exclude<OpenedArchive, { status: 'ok' }> | { status: 'ok'
 
 /**
  * Takes an archive in. A project whose id is already here comes in as a copy;
- * a name already taken gets "(2)". Media that fail their check count as missing.
+ * a name already taken gets "(2)". Media that fail their check count as missing;
+ * without space for them all, nothing comes in.
  */
 export async function importArchive(blob: Blob): Promise<Imported> {
   const opened = await openArchive(blob);
@@ -235,12 +257,18 @@ export async function importArchive(blob: Blob): Promise<Imported> {
   const copied = existing.some((m) => m.id === opened.project.id);
   const id = copied ? newProjectId() : opened.project.id;
   const project = asCopy(opened.project, id, existing.map((m) => m.name));
+  return making(id, () => bringIn(opened, project, copied));
+}
+
+async function bringIn(opened: Extract<OpenedArchive, { status: 'ok' }>, project: Project, copied: boolean): Promise<Imported> {
+  const id = project.id;
   const files = opfsMediaStore(id);
   const missing = [...opened.missing];
   for (const entry of opened.assets) {
     try {
       if (!(await files.has(entry.path))) await files.write(entry.path, await entry.read());
-    } catch {
+    } catch (e) {
+      if (outOfSpace(e)) throw e;
       const m = project.media.find((x) => x.file === entry.path);
       const s = project.systems.find((x) => systemFiles(x).includes(entry.path));
       if (m) missing.push(m.name);
@@ -250,7 +278,8 @@ export async function importArchive(blob: Blob): Promise<Imported> {
   for (const entry of opened.logs) {
     try {
       await writeLogFile(id, entry.path.slice('logs/'.length), await entry.read());
-    } catch {
+    } catch (e) {
+      if (outOfSpace(e)) throw e;
       // A broken log is left out: the take keeps its other attempts.
     }
   }

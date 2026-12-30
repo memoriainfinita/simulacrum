@@ -5,10 +5,19 @@
 // asked for again next time.
 import { loadProject, projectChain, type Project } from '@simulacrum/core';
 import { opfsHandle, opfsMediaStore, type MediaStore } from '../ports/mediaFiles.ts';
+import { projectFiles } from '../ports/projectRules.ts';
 import type { FileSink } from './fileStream.ts';
 
 const MANIFEST = 'manifest.json';
 export const RECEIVED_ROOT = 'received';
+
+/** Every file a device's part of a scene draws with, the fonts cut for it included. */
+export function sliceFiles(slice: Project): string[] {
+  return [...projectFiles(slice), ...slice.systems.flatMap((s) => Object.values(s.subsets ?? {}))];
+}
+
+/** What the manifest holds that is not in use. */
+export const unusedFiles = (manifest: Readonly<Record<string, string>>, used: ReadonlySet<string>): string[] => Object.keys(manifest).filter((path) => !used.has(path));
 
 export class ReceivedProject {
   readonly files: MediaStore;
@@ -68,6 +77,25 @@ export class ReceivedProject {
         };
       },
     };
+  }
+
+  /**
+   * Deletes what no scene held uses any more (a medium replaced, a font cut
+   * for other text). With a scene that cannot be read nothing goes: what it
+   * uses is not known.
+   */
+  async sweep(): Promise<void> {
+    const used = new Set<string>();
+    for (const sceneId of Object.keys(this.scenes())) {
+      const slice = await this.scene(sceneId);
+      if (!slice) return;
+      for (const f of sliceFiles(slice)) used.add(f);
+      used.add(`scenes/${sceneId}.json`);
+    }
+    for (const path of unusedFiles(this.manifest, used)) {
+      await this.files.remove(path).catch(() => {});
+      delete this.manifest[path];
+    }
   }
 
   async saveManifest(): Promise<void> {

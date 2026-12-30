@@ -9,7 +9,7 @@ import { t } from '../i18n.ts';
 import { ARCHIVE_ACCEPT, pickFiles } from '../ports/files.ts';
 import { duplicateProject } from '../ports/projects.ts';
 import { comboFor, comboLabel, matches } from '../system/shortcuts.ts';
-import { describeImport, exportToFile, importFiles } from '../home/importing.ts';
+import { describeImport, failure, exportToFile, importFiles } from '../home/importing.ts';
 import { NewProjectDialog } from '../home/NewProjectDialog.tsx';
 import { SettingsView } from '../settings/SettingsView.tsx';
 import type { EditorContext } from './panels.tsx';
@@ -63,9 +63,14 @@ export const PROJECT_ITEMS: { id: ProjectItemId; shortcut?: string; stored?: boo
 
 function useProjectActions(ctx: EditorContext): ProjectActions {
   const id = ctx.store.project.value.id;
+  /** What is not saved yet is, or it is said: leaving, copying or exporting without it would lose it. */
+  const saved = async () => {
+    if (await ctx.store.flush()) return true;
+    message.value = { lines: [t.proj.notSaved], failed: true };
+    return false;
+  };
   const leave = async (url: string) => {
-    await ctx.store.flush();
-    location.assign(url);
+    if (await saved()) location.assign(url);
   };
   const open = async () => {
     const files = await pickFiles(ARCHIVE_ACCEPT, false);
@@ -96,10 +101,10 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
           case 'open':
             return await open();
           case 'duplicate':
-            await ctx.store.flush();
-            return await leave(editorUrl(await duplicateProject(id)));
+            if (await saved()) await leave(editorUrl(await duplicateProject(id)));
+            return;
           case 'export': {
-            await ctx.store.flush();
+            if (!(await saved())) return;
             const missing = await exportToFile(id);
             message.value = { lines: [missing.length > 0 ? t.proj.exportedWithout(missing.length) : t.proj.exported], failed: false };
             return;
@@ -112,8 +117,8 @@ function useProjectActions(ctx: EditorContext): ProjectActions {
             return;
           }
         }
-      } catch {
-        message.value = { lines: [t.proj.failed], failed: true };
+      } catch (e) {
+        message.value = { lines: [failure(e)], failed: true };
       }
     },
   };
@@ -127,7 +132,7 @@ export function ProjectDialogs({ ctx }: { ctx: EditorContext }) {
     devicesScene.value = null;
     focusAfterModal(() => document.querySelector<HTMLElement>(PROJECT_ENTRY));
   };
-  if (dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then(() => location.assign(editorUrl(id)))} />;
+  if (dialog === 'new') return <NewProjectDialog onClose={close} onCreated={(id) => void ctx.store.flush().then((ok) => (ok ? location.assign(editorUrl(id)) : (close(), (message.value = { lines: [t.proj.notSaved], failed: true }))))} />;
   if (dialog === 'trash') return <TrashDialog ctx={ctx} onClose={close} />;
   if (dialog === 'devices') return <DevicesDialog ctx={ctx} onClose={close} {...(devicesScene.value ? { sceneId: devicesScene.value } : {})} />;
   if (dialog === 'settings')

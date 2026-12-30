@@ -4,6 +4,7 @@
 // what was shot; export compares the fingerprint and warns. It detects
 // changes, nothing more: it is not a cryptographic hash.
 import type { EngineContext } from '../engine/context.ts';
+import type { Device, Scene, Take } from '../model/schema.ts';
 import { notice, type Notice } from '../notice.ts';
 
 /** Editor labels (screen, rule, element and device names, what a variable or order is for) and map positions do not change what plays. */
@@ -40,8 +41,35 @@ function hash53(text: string): string {
  * grows after each take.
  */
 export function flowFingerprint(ctx: EngineContext, takeId: string | null): string {
-  const { scene, participant, device } = ctx;
-  const take = scene.takes.find((t) => t.id === takeId);
+  // What the camera covers is measured on the real device when it enters the simulation: it plays the same.
+  const { cutout: _k, ...device } = ctx.device;
+  return hash53(JSON.stringify(canonical(subject(ofDevice(ctx, takeId), device))));
+}
+
+interface Part {
+  ctx: EngineContext;
+  scene: Pick<Scene, 'messages' | 'slate'>;
+  take: Take | undefined;
+}
+
+const whole = (ctx: EngineContext, takeId: string | null): Part => ({ ctx, scene: ctx.scene, take: ctx.scene.takes.find((t) => t.id === takeId) });
+
+/** Only what concerns the device, so it is the same from the whole project and from the part a real device holds (projectForActor). */
+function ofDevice(ctx: EngineContext, takeId: string | null): Part {
+  const id = ctx.device.id;
+  const { scene, take } = whole(ctx, takeId);
+  return {
+    ctx,
+    scene: {
+      messages: scene.messages.filter((m) => m.from === id || m.to === id),
+      slate: { ...scene.slate, deviceIds: scene.slate.deviceIds.filter((x) => x === id) },
+    },
+    take: take && { ...take, initial: { ...take.initial, startScreens: Object.fromEntries(Object.entries(take.initial.startScreens).filter(([x]) => x === id)) } },
+  };
+}
+
+function subject({ ctx, scene: part, take }: Part, device: Partial<Device>): unknown {
+  const { scene, participant } = ctx;
   const used = new Set<string>();
   JSON.stringify(participant, (k, x) => {
     if (typeof x === 'string' && /mediaId$/i.test(k)) used.add(x);
@@ -49,17 +77,26 @@ export function flowFingerprint(ctx: EngineContext, takeId: string | null): stri
   });
   const media = [...ctx.media.values()].filter((m) => used.has(m.id)).sort((a, b) => (a.id < b.id ? -1 : 1));
   const { calibration: _c, tracking: _t, ...plays } = device;
-  const subject = {
+  return {
     participant,
     device: plays,
-    scene: { locale: scene.locale, fiction: scene.fiction, variables: scene.variables, messages: scene.messages, commands: scene.commands, slate: scene.slate },
+    scene: { locale: scene.locale, fiction: scene.fiction, variables: scene.variables, messages: part.messages, commands: scene.commands, slate: part.slate },
     take: take ? { durationUs: take.durationUs, initial: take.initial } : null,
     media,
   };
-  return hash53(JSON.stringify(canonical(subject)));
+}
+
+/**
+ * Whether a log was recorded with the flow as it is now. Logs from before
+ * 2026-12-29 took in the whole scene, or a real device's part of it, and the
+ * device's cutout: they match if any of those does.
+ */
+export function flowMatches(ctx: EngineContext, header: { takeId: string | null; flow: string }): boolean {
+  if (flowFingerprint(ctx, header.takeId) === header.flow) return true;
+  return [whole, ofDevice].some((part) => hash53(JSON.stringify(canonical(subject(part(ctx, header.takeId), ctx.device)))) === header.flow);
 }
 
 /** Before exporting a take: null when the log was recorded with the flow as it is now. */
 export function checkLogFlow(ctx: EngineContext, header: { takeId: string | null; deviceId: string; flow: string }): Notice | null {
-  return flowFingerprint(ctx, header.takeId) === header.flow ? null : notice('logProjectChanged', { takeId: header.takeId ?? '', deviceId: header.deviceId });
+  return flowMatches(ctx, header) ? null : notice('logProjectChanged', { takeId: header.takeId ?? '', deviceId: header.deviceId });
 }

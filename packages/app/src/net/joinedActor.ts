@@ -75,6 +75,10 @@ export class JoinedActor {
   readonly arrivals = signal(0);
   /** The operator's Activar or Desactivar for this device. */
   readonly asked = signal<{ on: boolean; n: number } | null>(null);
+  /** The scene being played has begun: running, or stopped past its 00:00. */
+  readonly underWay = signal(false);
+  /** A scene that finished arriving with the clock running: the one being played goes on to its end, and Reiniciar brings it. */
+  private readonly pendingArrival = signal(false);
   private received: ReceivedProject | null = null;
   private transfer: { id: string; receiver: FileReceiver } | null = null;
   private readonly stop: () => void;
@@ -150,7 +154,11 @@ export class JoinedActor {
       const s = this.central.current.value;
       if (!s) return;
       s.link.files.addEventListener('message', this.onChunk);
-      return () => s.link.files.removeEventListener('message', this.onChunk);
+      return () => {
+        s.link.files.removeEventListener('message', this.onChunk);
+        // What was coming in on that link does not go on.
+        if (this.transfer) void this.transfer.receiver.abort();
+      };
     });
     // What the camera's cutout covers of the screen, as the stage measures it in the simulation (2026-12-21):
     // once to each central, and again when it changes (rotation, full screen).
@@ -165,7 +173,13 @@ export class JoinedActor {
       sentHole = { to: s, key };
       this.central.send({ type: 'cutout', deviceId, area: hole });
     });
+    const offArrivals = effect(() => {
+      if (!this.pendingArrival.value || this.underWay.value) return;
+      this.pendingArrival.value = false;
+      this.arrivals.value = this.arrivals.peek() + 1;
+    });
     this.stop = () => {
+      offArrivals();
       offHole();
       offChecks();
       offProfile();
@@ -228,6 +242,7 @@ export class JoinedActor {
     } catch {
       status = 'failed';
     }
+    if (status === 'ok') await r.sweep().catch(() => {});
     await r.saveManifest().catch(() => (status = 'failed'));
     if (this.transfer === transfer) {
       this.transfer = null;
@@ -236,7 +251,13 @@ export class JoinedActor {
     this.central.send({ type: 'pushDone', transferId: m.transferId, status });
     this.held.value = r.scenes();
     this.central.send({ type: 'held', projectId: m.projectId, scenes: this.held.peek() });
-    this.arrivals.value++;
+    // A failed one brought nothing new: a scene being played is not started again for it.
+    if (status !== 'ok') return;
+    if (this.clockRunning.peek()) this.pendingArrival.value = true;
+    else {
+      this.pendingArrival.value = false;
+      this.arrivals.value++;
+    }
   }
 
   /** "Reemparejar" (board AV): the central again, as the same device; what was missed comes as on a takeover. */

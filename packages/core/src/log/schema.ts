@@ -4,6 +4,8 @@ import * as v from 'valibot';
 import { IdSchema, MicrosSchema, ValueSchema } from '../model/schema.ts';
 
 const n = v.number();
+/** Chain depth of what sent it; absent in logs recorded before format 6. */
+const depth = v.exactOptional(v.pipe(v.number(), v.integer(), v.minValue(0)));
 const target = v.variant('kind', [
   v.strictObject({ kind: v.literal('element'), elementId: IdSchema }),
   v.strictObject({ kind: v.literal('screen') }),
@@ -18,6 +20,7 @@ export const VarOpSchema = v.strictObject({
   run: v.pipe(v.number(), v.integer(), v.minValue(0)),
   kind: v.picklist(['set', 'increment']),
   value: ValueSchema,
+  depth,
 });
 
 export const EnvelopeSchema = v.strictObject({
@@ -27,6 +30,7 @@ export const EnvelopeSchema = v.strictObject({
   sentAtUs: MicrosSchema,
   seq: v.pipe(v.number(), v.integer(), v.minValue(0)),
   run: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  depth,
 });
 
 export const ClockCommandSchema = v.variant('kind', [

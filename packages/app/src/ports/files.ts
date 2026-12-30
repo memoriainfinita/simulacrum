@@ -17,6 +17,9 @@ export function pickFiles(accept: string, multiple: boolean): Promise<File[]> {
 
 export const ARCHIVE_ACCEPT = '.simulacrum,application/zip';
 
+/** The browser had no space left for it. */
+export const outOfSpace = (e: unknown): boolean => e instanceof Error && e.name === 'QuotaExceededError';
+
 /** Hands a file to the browser to save. */
 export function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);

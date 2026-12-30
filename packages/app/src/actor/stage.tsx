@@ -195,7 +195,8 @@ function DeviceScreen({ host, pack, files, frame, pressed, pressedKey, notificat
   const popup = screenOf(view.popupId);
 
   // Transition in progress against the scene clock.
-  const t = host.transition.value;
+  const last = host.transition.value;
+  const t = last && last.run === state.run ? last : null;
   let under: Screen | undefined;
   let leaving: Screen | undefined;
   let enterCss: CSSProperties = {};

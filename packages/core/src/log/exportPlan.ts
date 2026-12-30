@@ -10,7 +10,7 @@ import { mediaPositions } from '../engine/view.ts';
 import { initialState, type InputLog } from './inputLog.ts';
 
 export interface ExportSpan {
-  /** Central instant of scene 00:00: the end of the slate after the first Iniciar. */
+  /** Central instant of scene 00:00: the end of the slate after the Iniciar that got there (one stopped during the slate does not count). */
   zeroCentralUs: number;
   /** Central instant of the last input: the video ends here. */
   endCentralUs: number;
@@ -23,12 +23,14 @@ export function exportSpan(ctx: EngineContext, log: InputLog): ExportSpan | null
   let zero: number | null = state.clock.running ? state.clock.anchorUs - state.clock.baseUs : null;
   for (const input of log.inputs) {
     state = step(ctx, state, input).state;
-    if (zero === null && input.type === 'clock' && input.command.kind === 'start' && state.clock.running) {
+    // Until 00:00 has passed, each Iniciar sets it again: the slate may be stopped and started over.
+    if ((zero === null || !state.started) && input.type === 'clock' && input.command.kind === 'start' && state.clock.running) {
       // Scene time at the anchor is the base; 00:00 is that far before or after it.
       zero = state.clock.anchorUs - state.clock.baseUs;
     }
   }
-  if (zero === null) return null;
+  // Never started, or stopped during the slate for good.
+  if (zero === null || (!state.started && !state.clock.running)) return null;
   const last = log.inputs.reduce((m, i) => Math.max(m, i.centralUs), zero);
   return { zeroCentralUs: zero, endCentralUs: Math.max(zero, last) };
 }

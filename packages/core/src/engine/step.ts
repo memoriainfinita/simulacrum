@@ -7,7 +7,7 @@ import { pauseClock, sceneTimeAt, startClock, stoppedClock, type SceneClock } fr
 import { ENGINE_VERSION } from '../format/versions.ts';
 import { notice, type NoticeCode } from '../notice.ts';
 import { applyOp, createStore, resetVariables, validValue, type Value, type VarOp } from '../vars/store.ts';
-import { isSystemVariable, SYSTEM_VARIABLES } from '../vars/system.ts';
+import { clampSystem, isSystemVariable, SYSTEM_VARIABLES, type SystemVariableId } from '../vars/system.ts';
 import type { EngineContext } from './context.ts';
 import { isTypingKey, scriptSteps } from './typing.ts';
 import { testCondition } from './view.ts';
@@ -519,13 +519,15 @@ class Run {
   }
 
   private textSent(screen: Screen, element: Element): void {
+    // What was typed freely leaves the field, whatever the element was waiting for.
+    const free = this.screenState(screen.id).free;
+    if (free) delete free[element.id];
     if (element.type === 'conversation') {
       const conv = this.conversation(screen.id, element.id);
       const next = element.items[conv.revealed];
       if (next && next.from === 'actor' && next.arrival.after === 'textSent') {
         const st = this.screenState(screen.id);
         st.typed[element.id] = 0;
-        if (st.free) delete st.free[element.id];
         conv.pending = null;
         this.revealItem(screen.id, element.id, conv.revealed);
       }
@@ -569,7 +571,9 @@ class Run {
     s.vars = result.store;
     // Before 00:00 the value is kept, so every device agrees, but no rule runs.
     // Fires once, and only if the final value changed after reconciling.
-    if (result.changed && s.started) this.broadcast({ type: 'variableChanged', variableId: op.variableId });
+    if (!result.changed || !s.started) return;
+    this.broadcast({ type: 'variableChanged', variableId: op.variableId }, op.depth ?? 0);
+    this.advance(s.centralUs);
   }
 
   private message(envelope: Extract<EngineInput, { type: 'message' }>['envelope']): void {
@@ -588,7 +592,9 @@ class Run {
     for (const [screenId, st] of Object.entries(s.screenStates)) {
       for (const elementId of Object.keys(st.conversations)) this.scheduleNext(screenId, elementId);
     }
-    this.broadcast({ type: 'messageReceived', messageId: envelope.messageId });
+    this.broadcast({ type: 'messageReceived', messageId: envelope.messageId }, envelope.depth ?? 0);
+    // What it scheduled for this same instant goes on with its chain.
+    this.advance(s.centralUs);
   }
 
   /** Events not tied to a touch reach the popup, the screen below it and the device. */
@@ -679,14 +685,19 @@ class Run {
           this.note('variableTypeMismatch', { variableId: action.variableId });
           return false;
         }
+        // A system variable stays in its range: the write is the value it ends at.
+        const system = isSystemVariable(action.variableId) && typeof value === 'number';
+        const current = s.vars.values[action.variableId];
+        const clamped = system ? clampSystem(action.variableId as SystemVariableId, action.type === 'setVariable' ? value : Number(current) + value) : null;
         const op: VarOp = {
           variableId: action.variableId,
           deviceId: s.deviceId,
           atUs: this.centralOf(this.at),
           seq: ++s.varSeq,
           run: s.run,
-          kind: action.type === 'setVariable' ? 'set' : 'increment',
-          value,
+          kind: clamped !== null || action.type === 'setVariable' ? 'set' : 'increment',
+          value: clamped ?? value,
+          depth: depth + 1,
         };
         const result = applyOp(s.vars, op);
         s.vars = result.store;
@@ -704,7 +715,7 @@ class Run {
         if (def.to === s.deviceId) return false;
         this.effects.push({
           type: 'sendMessage',
-          envelope: { messageId: def.id, from: s.deviceId, to: def.to, sentAtUs: this.centralOf(this.at), seq: ++s.messageSeq, run: s.run },
+          envelope: { messageId: def.id, from: s.deviceId, to: def.to, sentAtUs: this.centralOf(this.at), seq: ++s.messageSeq, run: s.run, depth: depth + 1 },
         });
         return false;
       }

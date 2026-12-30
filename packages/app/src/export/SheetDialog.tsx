@@ -74,7 +74,7 @@ async function thumbnails(project: Project, pages: readonly SheetPage[], ctx: Ed
         });
         const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
         render(null, box);
-        if (blob) out.push({ deviceId: s.deviceId, screenId: s.screenId, png: await blob.arrayBuffer(), width, height });
+        if (blob) out.push({ sceneId: scene.id, deviceId: s.deviceId, screenId: s.screenId, png: await blob.arrayBuffer(), width, height });
       }
     }
   } finally {

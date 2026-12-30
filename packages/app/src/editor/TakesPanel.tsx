@@ -8,7 +8,7 @@
 // browser: each one numbered, marked Editor or Dispositivo, with a warning if
 // the flow changed since, its logs to download and "Reproducir".
 import { useEffect, useState } from 'preact/hooks';
-import { captureInitial, createContext, create, duplicate, flowFingerprint, moveToTrash, update, type Project, type Scene, type Take, type Value } from '@simulacrum/core';
+import { captureInitial, createContext, create, duplicate, flowMatches, moveToTrash, update, type Project, type Scene, type Take, type Value } from '@simulacrum/core';
 import { t } from '../i18n.ts';
 import { listLogs, readStoredLog, type StoredLog } from '../ports/storage.ts';
 import { formatBytes, freshName } from './dataModel.ts';
@@ -46,7 +46,7 @@ async function readAttempts(project: Project, scene: Scene, take: Take): Promise
       try {
         const header = JSON.parse(lines[0] ?? '{}') as { mode?: string; flow?: string };
         source = header.mode === 'preview' ? 'editor' : header.mode === 'simulation' ? 'device' : source;
-        if (scene.participants.some((p) => p.deviceId === l.deviceId) && header.flow !== flowFingerprint(createContext(project, scene.id, l.deviceId), take.id)) flowChanged = true;
+        if (scene.participants.some((p) => p.deviceId === l.deviceId) && !flowMatches(createContext(project, scene.id, l.deviceId), { takeId: take.id, flow: header.flow ?? '' })) flowChanged = true;
       } catch {
         // An unreadable header: counted, without a mark.
       }

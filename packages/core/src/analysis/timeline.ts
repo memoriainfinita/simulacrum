@@ -7,6 +7,13 @@ import type { EngineContext } from '../engine/context.ts';
 import { createDeviceState, nextWake, step } from '../engine/step.ts';
 import type { DeviceState, Effect } from '../engine/types.ts';
 
+/**
+ * Instants a derivation visits before giving up. The chain limit already stops
+ * what repeats at one instant; this stops a flow that goes round every few
+ * milliseconds, whose steps would block the interface.
+ */
+export const MAX_INSTANTS = 20_000;
+
 export interface ScreenSpan {
   screenId: string;
   overlay: boolean;
@@ -24,7 +31,7 @@ export interface SoundSpan {
 export interface Timeline {
   screens: ScreenSpan[];
   sounds: SoundSpan[];
-  /** The horizon was reached while signals were still pending. */
+  /** The horizon, or the limit of instants, was reached while signals were still pending. */
   truncated: boolean;
 }
 
@@ -91,10 +98,10 @@ export function deriveTimeline(ctx: EngineContext, takeId: string | null, horizo
   let state = virtualStart(ctx, takeId);
   const builder = new TimelineBuilder();
   let truncated = false;
-  for (let guard = 0; guard < 100_000; guard++) {
+  for (let visited = 0; ; visited++) {
     const wake = nextWake(ctx, state);
     if (wake === null) break;
-    if (wake > horizonUs) {
+    if (wake > horizonUs || visited >= MAX_INSTANTS) {
       truncated = true;
       break;
     }

@@ -18,7 +18,7 @@ import { ScreenStill, StillContext, stillBase } from '../editor/thumbnail.tsx';
 import { Modal, usePopover } from '../editor/popover.tsx';
 import { SettingsView } from '../settings/SettingsView.tsx';
 import { pendingUpdate } from '../sw/pending.ts';
-import { describeImport, exportToFile, importFiles } from './importing.ts';
+import { describeImport, exportToFile, failure, importFiles } from './importing.ts';
 import { NewProjectDialog } from './NewProjectDialog.tsx';
 import { OfferField } from '../join/JoinPage.tsx';
 
@@ -145,7 +145,7 @@ export function Home({ options }: { options: HomeOptions }) {
               ) : (
                 <ul class="sim-cards">
                   {projects.map((p) => (
-                    <ProjectCard key={p.id} meta={p} options={options} onChanged={() => void refresh()} onReport={(lines) => setReport({ lines, failed: false })} />
+                    <ProjectCard key={p.id} meta={p} options={options} onChanged={() => void refresh()} onReport={(lines, failed) => setReport({ lines, failed })} />
                   ))}
                 </ul>
               )}
@@ -153,7 +153,7 @@ export function Home({ options }: { options: HomeOptions }) {
             <section aria-labelledby="sim-examples">
               <h2 id="sim-examples">{t.home.examples}</h2>
               <ul class="sim-cards">
-                <ExampleCard options={options} disabled={failed} />
+                <ExampleCard options={options} disabled={failed} onFailed={(line) => setReport({ lines: [line], failed: true })} />
               </ul>
             </section>
             {!joinFirst && <JoinCard phone={phone} first={false} />}
@@ -262,7 +262,7 @@ function when(ms: number): string {
 
 type CardDialog = 'rename' | 'delete' | null;
 
-function ProjectCard({ meta, options, onChanged, onReport }: { meta: ProjectMeta; options: HomeOptions; onChanged: () => void; onReport: (lines: string[]) => void }) {
+function ProjectCard({ meta, options, onChanged, onReport }: { meta: ProjectMeta; options: HomeOptions; onChanged: () => void; onReport: (lines: string[], failed: boolean) => void }) {
   const [ref, seen] = useOnScreen<HTMLLIElement>();
   const [project, setProject] = useState<Project | null>(null);
   const [menu, setMenu] = useState(false);
@@ -283,13 +283,19 @@ function ProjectCard({ meta, options, onChanged, onReport }: { meta: ProjectMeta
   const act = async (what: 'open' | 'duplicate' | 'export' | 'rename' | 'delete') => {
     setMenu(false);
     if (what === 'open') location.assign(editorUrl(meta.id));
-    else if (what === 'duplicate') {
-      await duplicateProject(meta.id);
-      onChanged();
-    } else if (what === 'export') {
-      const missing = await exportToFile(meta.id);
-      onReport([missing.length > 0 ? t.proj.exportedWithout(missing.length) : t.proj.exported]);
-    } else setDialog(what);
+    else if (what === 'rename' || what === 'delete') setDialog(what);
+    else
+      try {
+        if (what === 'duplicate') {
+          await duplicateProject(meta.id);
+          onChanged();
+        } else {
+          const missing = await exportToFile(meta.id);
+          onReport([missing.length > 0 ? t.proj.exportedWithout(missing.length) : t.proj.exported], false);
+        }
+      } catch (e) {
+        onReport([failure(e)], true);
+      }
   };
   const files = opfsMediaStore(meta.id);
   return (
@@ -361,10 +367,15 @@ function CardMenu({ onClose, children }: { onClose: () => void; children: preact
 
 function RenameDialog({ meta, onClose, onDone }: { meta: ProjectMeta; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(meta.name);
+  const [failed, setFailed] = useState<string | null>(null);
   const submit = async (e: Event) => {
     e.preventDefault();
     if (name.trim() === '') return;
-    await renameProject(meta.id, name.trim());
+    try {
+      await renameProject(meta.id, name.trim());
+    } catch (e) {
+      return setFailed(failure(e));
+    }
     onDone();
     onClose();
   };
@@ -376,6 +387,7 @@ function RenameDialog({ meta, onClose, onDone }: { meta: ProjectMeta; onClose: (
           <span>{t.home.projectName}</span>
           <input value={name} autofocus aria-invalid={name.trim() === ''} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         </label>
+        <Failed text={failed} />
         <div class="sim-modal-actions">
           <button type="button" class="sim-button" onClick={onClose}>
             {t.sc.cancel}
@@ -389,13 +401,23 @@ function RenameDialog({ meta, onClose, onDone }: { meta: ProjectMeta; onClose: (
   );
 }
 
+function Failed({ text }: { text: string | null }) {
+  return text === null ? null : (
+    <p role="alert" class="sim-bad">
+      {text}
+    </p>
+  );
+}
+
 function DeleteDialog({ meta, onClose, onDone, onExport }: { meta: ProjectMeta; onClose: () => void; onDone: () => void; onExport: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <Modal label={t.home.deleteHeading(meta.name)} onClose={onClose}>
       <div class="sim-modal-form">
         <h2>{t.home.deleteHeading(meta.name)}</h2>
         <p>{t.home.deleteText}</p>
+        <Failed text={failed} />
         <div class="sim-modal-actions">
           <button type="button" class="sim-button" onClick={onExport}>
             {t.home.exportFirst}
@@ -409,10 +431,16 @@ function DeleteDialog({ meta, onClose, onDone, onExport }: { meta: ProjectMeta; 
             disabled={busy}
             onClick={() => {
               setBusy(true);
-              void removeProject(meta.id).then(() => {
-                onDone();
-                onClose();
-              });
+              void removeProject(meta.id).then(
+                () => {
+                  onDone();
+                  onClose();
+                },
+                (e: unknown) => {
+                  setFailed(failure(e));
+                  setBusy(false);
+                },
+              );
             }}
           >
             {t.home.deleteDo}
@@ -423,7 +451,7 @@ function DeleteDialog({ meta, onClose, onDone, onExport }: { meta: ProjectMeta; 
   );
 }
 
-function ExampleCard({ options, disabled }: { options: HomeOptions; disabled: boolean }) {
+function ExampleCard({ options, disabled, onFailed }: { options: HomeOptions; disabled: boolean; onFailed: (line: string) => void }) {
   const [busy, setBusy] = useState(false);
   const example = options.example;
   const devices = example.devices.map((d) => d.name);
@@ -435,7 +463,11 @@ function ExampleCard({ options, disabled }: { options: HomeOptions; disabled: bo
     setBusy(true);
     void createExampleCopy(example, options.exampleBase, media ? (done, of) => setCopying({ done, of }) : undefined).then(
       (id) => location.assign(withExample(url(id))),
-      () => (setBusy(false), setCopying(null)),
+      (e: unknown) => {
+        setBusy(false);
+        setCopying(null);
+        onFailed(failure(e));
+      },
     );
   };
   return (

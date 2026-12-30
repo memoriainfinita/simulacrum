@@ -6,7 +6,7 @@ import * as v from 'valibot';
 import { frameTimeUs, sceneTimeAt } from '../clock/sceneClock.ts';
 import { migrateLogLine, versionOf, type Json, type MigrationChain } from '../format/migrate.ts';
 import { ENGINE_VERSION, FORMAT_VERSION, projectChain } from '../format/versions.ts';
-import type { EngineContext } from '../engine/context.ts';
+import { DEFAULT_LATE_US, type EngineContext, type EngineOptions } from '../engine/context.ts';
 import { createDeviceState, step } from '../engine/step.ts';
 import type { DeviceState, Effect, EngineInput, TakeOrigin } from '../engine/types.ts';
 import { IdSchema, MicrosSchema } from '../model/schema.ts';
@@ -26,6 +26,8 @@ export interface LogHeader {
   origin: TakeOrigin;
   /** Fingerprint of the flow it was recorded with (flowFingerprint); export warns if it changed. */
   flow: string;
+  /** How late a message could arrive and still count (Settings); absent in logs from before 2026-12-30: 2 s. */
+  lateUs?: number;
 }
 
 export interface InputLog {
@@ -53,6 +55,7 @@ const HeaderSchema = v.strictObject({
     soundSeq: count,
   }),
   flow: v.string(),
+  lateUs: v.exactOptional(count),
 });
 
 /** A new log for the take the state is in, starting from the state's origin. */
@@ -69,10 +72,14 @@ export function newLog(state: DeviceState, ctx: EngineContext): InputLog {
       autoStart: state.autoStart,
       origin: { ...state.origin },
       flow: flowFingerprint(ctx, state.takeId),
+      lateUs: ctx.maxMessageDelayUs,
     },
     inputs: [],
   };
 }
+
+/** The engine options a log was recorded with: its replay takes and drops the same messages. */
+export const optionsOf = (header: LogHeader): EngineOptions => ({ maxMessageDelayUs: header.lateUs ?? DEFAULT_LATE_US });
 
 /** The state the take began in, rebuilt from a log header: replay starts from here. */
 export function initialState(ctx: EngineContext, header: LogHeader): DeviceState {

@@ -35,6 +35,25 @@ describe('export span', () => {
     expect(exportSpan(d.ctx, log)).toEqual({ zeroCentralUs: zero, endCentralUs: zero + 4 * S });
   });
 
+  it('an Iniciar stopped during the slate does not count: 00:00 is the next one\'s', () => {
+    const d = new Driver(phone(), { autoStart: false });
+    const start = (at: number) => d.send(at, { type: 'clock', command: { kind: 'start', atCentralUs: at } });
+    start(1 * S);
+    d.send(1.2 * S, { type: 'clock', command: { kind: 'pause', atCentralUs: 1.2 * S } });
+    const log = newLog(createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: false }), d.ctx);
+    log.inputs = recorded(d);
+    expect(exportSpan(d.ctx, log)).toBeNull();
+    start(20 * S);
+    const zero = d.state.clock.anchorUs - d.state.clock.baseUs;
+    // Paused and started again once running: 00:00 stays where it was.
+    d.send(22 * S, { type: 'clock', command: { kind: 'pause', atCentralUs: 22 * S } });
+    start(30 * S);
+    d.tap(31 * S, 'e-accept');
+    log.inputs = recorded(d);
+    expect(zero).toBeGreaterThan(19 * S);
+    expect(exportSpan(d.ctx, log)).toEqual({ zeroCentralUs: zero, endCentralUs: 31 * S });
+  });
+
   it('is null for an attempt that never started', () => {
     const d = new Driver(phone(), { autoStart: false });
     const log = newLog(createDeviceState(d.ctx, { centralUs: 0, takeId: 'take-1', autoStart: false }), d.ctx);

@@ -205,6 +205,26 @@ function ImageElement({ el, d, style, common }: { el: Extract<Element, { type: '
   return url ? <img {...common} src={url} alt={name} draggable={false} style={{ ...style, objectFit: 'cover', display: 'block' }} /> : <div {...common} role="img" aria-label={name} style={style} />;
 }
 
+/** When the event comes, or the video turns out not to be readable. */
+function eventOrError(v: HTMLVideoElement, event: 'loadeddata' | 'seeked'): Promise<void> {
+  if (v.error) return Promise.resolve();
+  return new Promise((resolve) => {
+    const end = () => {
+      v.removeEventListener(event, end);
+      v.removeEventListener('error', end);
+      resolve();
+    };
+    v.addEventListener(event, end);
+    v.addEventListener('error', end);
+  });
+}
+
+/** Seconds between where a video is and where it should be; in a loop (`length`), the short way round. */
+export function drift(current: number, at: number, length: number | null): number {
+  const d = Math.abs(current - at);
+  return length === null ? d : Math.min(d, Math.abs(length - d));
+}
+
 function VideoElement({ el, d, style, common }: { el: Extract<Element, { type: 'video' }>; d: DrawContext; style: CSSProperties; common: Common }) {
   const url = useMediaUrl(d.ctx, d.files, el.mediaId);
   const ref = useRef<HTMLVideoElement>(null);
@@ -224,22 +244,25 @@ function VideoElement({ el, d, style, common }: { el: Extract<Element, { type: '
       // The clean video: the picture of this very instant, waited for before the frame is taken.
       if (!v.paused) v.pause();
       v.muted = true;
-      const ready = v.readyState >= 2 ? Promise.resolve() : new Promise<void>((r) => v.addEventListener('loadeddata', () => r(), { once: true }));
+      const ready = v.readyState >= 2 ? Promise.resolve() : eventOrError(v, 'loadeddata');
       d.seeks.add(
         ready.then(
           () =>
-            new Promise<void>((r) => {
+            {
+              // A video this browser cannot read shows as the device shows it, with no picture: the export goes on.
+              if (v.error) return;
               const end = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null;
               const target = end === null ? at : want.loop ? (want.offsetUs / 1e6) % end : Math.min(want.offsetUs / 1e6, end);
-              if (Math.abs(v.currentTime - target) < 0.0005) return r();
-              v.addEventListener('seeked', () => r(), { once: true });
+              if (Math.abs(v.currentTime - target) < 0.0005) return;
+              const there = eventOrError(v, 'seeked');
               v.currentTime = target;
-            }),
+              return there;
+            },
         ),
       );
       return;
     }
-    if (Math.abs(v.currentTime - at) > 0.25) v.currentTime = at;
+    if (drift(v.currentTime, at, want.loop ? duration : null) > 0.25) v.currentTime = at;
     v.loop = want.loop;
     v.muted = d.muted;
     if (d.playing && v.paused) void v.play().catch(() => {});

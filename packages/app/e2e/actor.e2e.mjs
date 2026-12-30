@@ -7,6 +7,7 @@ import { chromium, firefox } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isError } from './console.mjs';
 
 const BASE = process.env.SIM_URL ?? 'http://localhost:5181/';
@@ -159,6 +160,53 @@ async function run(name) {
     // The flash fades out in 300 ms.
     await page.waitForFunction(() => ![...document.querySelectorAll('[aria-hidden="true"]')].some((e) => e.style.borderRadius === '50%'), null, { timeout: 2000 });
     step('undefined tap answers with the flash, which fades');
+
+    // The central's Reiniciar after a navigation to the start screen: that transition is not drawn again,
+    // which left the screen invisible until the clock passed it (2026-12-30). In the same run and in another.
+    const core = `/@fs/${fileURLToPath(new URL('../../core/src/index.ts', import.meta.url)).replaceAll('\\', '/')}`;
+    for (const next of [0, 1]) {
+      const shown = await page.evaluate(
+        async ([core, next]) => {
+          const { seek, rebaseState } = await import(core);
+          const h = globalThis.simHost;
+          const at = (us, run) => h.replace({ ...rebaseState(seek(h.ctx, h.state.takeId, us).state, h.centralNow()), run });
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          at(5_000_000, h.state.run);
+          h.input({ type: 'clock', command: { kind: 'start', atCentralUs: h.centralNow() } });
+          const from = h.state.screen.id;
+          h.input({ type: 'command', commandId: 'cmd-hangup' });
+          await wait(600);
+          const to = h.transition.value?.to;
+          at(0, h.state.run + next);
+          await wait(200);
+          const css = [...document.querySelectorAll('[data-screen]')].map((e) => [e.dataset.screen, e.style.opacity, e.style.transform]);
+          h.input({ type: 'clock', command: { kind: 'start', atCentralUs: h.centralNow() } });
+          return { from, to, css };
+        },
+        [core, next],
+      );
+      assert.deepEqual(shown, { from: 's-call', to: 's-lock', css: [['s-lock', '', '']] });
+    }
+    step('back to 00:00 after a navigation: the start screen in sight, with no transition');
+
+    // The log cannot be written: told once, nothing fails, and it is written the next time.
+    const failed = await page.evaluate(async () => {
+      const h = globalThis.simHost;
+      const original = h.ports.storage.appendLog;
+      const wrote = [];
+      const told = () => h.notices.value.filter((n) => n.code === 'logNotSaved').length;
+      h.ports.storage.appendLog = () => Promise.reject(new DOMException('full', 'QuotaExceededError'));
+      h.input({ type: 'pointerMove', x: 11, y: 22 });
+      await h.save();
+      await h.save();
+      const once = told();
+      h.ports.storage.appendLog = async (...a) => void wrote.push(a[4]);
+      await h.save();
+      h.ports.storage.appendLog = original;
+      return { once, after: told(), wrote: wrote.some((t) => t.includes('"x":11')) };
+    });
+    assert.deepEqual(failed, { once: 1, after: 1, wrote: true });
+    step('a log that cannot be written is told once and written later');
 
     assert.deepEqual(errors, [], 'no page errors');
     console.log(`${name}: phone ok`);

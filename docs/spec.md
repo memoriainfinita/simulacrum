@@ -587,7 +587,7 @@ Licencias de las dependencias del núcleo, leídas con `pnpm view` el 2026-11-25
 |---|---|
 | valibot 1.5.0 | MIT |
 | typescript 7.0.2 (desarrollo) | Apache-2.0 |
-| vitest 5.1.0 (desarrollo) | MIT |
+| vitest 5.1.2 (desarrollo) | MIT |
 
 Bloque 13, leídas en `node_modules` y en los archivos de licencia el 2026-12-02:
 

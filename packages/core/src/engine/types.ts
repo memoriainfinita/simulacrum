@@ -135,6 +135,8 @@ export interface MessageEnvelope {
   to: string;
   /** Central-time instant of sending. */
   sentAtUs: number;
+  /** Chain depth of the rule that sent it: a loop between devices stops at the chain limit. */
+  depth?: number;
   seq: number;
   /** Run of the take it was sent in. */
   run: number;

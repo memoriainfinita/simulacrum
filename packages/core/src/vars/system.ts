@@ -6,6 +6,12 @@ import type { Fiction, SystemInitial, VariableDef } from '../model/schema.ts';
 export const SYSTEM_VARIABLES = ['system:battery', 'system:signal', 'system:wifi'] as const;
 export type SystemVariableId = (typeof SYSTEM_VARIABLES)[number];
 
+/** What each one can be, as in the fiction: percent, bars of coverage and bars of wifi. */
+const SYSTEM_MAX: Record<SystemVariableId, number> = { 'system:battery': 100, 'system:signal': 4, 'system:wifi': 3 };
+
+/** A value a rule writes, kept within what the variable can be. */
+export const clampSystem = (id: SystemVariableId, value: number): number => Math.min(SYSTEM_MAX[id], Math.max(0, value));
+
 export const isSystemVariable = (id: string): id is SystemVariableId =>
   (SYSTEM_VARIABLES as readonly string[]).includes(id);
 

@@ -494,6 +494,12 @@ async function operatorRun(c, phone, panel, phoneRow, errors) {
     assert.match(await phoneRow.locator('[data-latency]').innerText(), /^\d+ ms$/);
     step('entered from the panel; replica in the stage');
 
+    // The delay allowed to the messages is the central's (Ajustes), and the log says which it was.
+    await c.evaluate(async () => {
+      const { settings } = await import('/src/settings.ts');
+      settings.value = { ...settings.value, lateDropMs: 5000 };
+    });
+
     // Iniciar: the same scene time on both, from the slate on.
     const bar = c.locator('.sim-tl-bar');
     await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
@@ -535,8 +541,7 @@ async function operatorRun(c, phone, panel, phoneRow, errors) {
     const [stoppedD, stoppedC] = await Promise.all([deviceSceneUs(phone), c.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
     step('paused, device minus central (ms)', Math.round((stoppedD - stoppedC) / 1000));
     assert.ok(Math.abs(stoppedD - stoppedC) < 150_000);
-    // The phone's log reaches the central before the attempt ends (it writes every 2 s).
-    await c.waitForTimeout(2500);
+    // At once: what the phone's log still held arrives after the attempt ended.
     await bar.getByRole('button', { name: 'Reiniciar', exact: true }).click();
     await phone.waitForFunction(() => globalThis.simHost.state.screen.id === 's-lock' && globalThis.simHost.state.vars.values['v-count'] === 0, null, { timeout: 3000 });
     await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
@@ -549,13 +554,15 @@ async function operatorRun(c, phone, panel, phoneRow, errors) {
       async ([run]) => {
         const { readStoredLog } = await import('/src/ports/storage.ts');
         const text = await readStoredLog(globalThis.simEditor.store.project.peek().id, 'take-1', run, 'dev-phone');
-        return text ? { headers: text.split('\n').filter((l) => l.includes('"mode"')).length, first: JSON.parse(text.split('\n')[0]) } : null;
+        return text ? { headers: text.split('\n').filter((l) => l.includes('"mode"')).length, first: JSON.parse(text.split('\n')[0]), last: JSON.parse(text.trim().split('\n').at(-1)) } : null;
       },
       [run1],
     );
     assert.ok(header, 'the phone log is stored');
     assert.equal(header.first.mode, 'simulation', 'marked Dispositivo');
     assert.equal(header.headers, 1, 'one header');
+    assert.equal(header.first.lateUs, 5_000_000, 'the delay set on the central');
+    assert.equal(header.last.command?.kind, 'pause', `the log reaches its Parar: ${JSON.stringify(header.last)}`);
     step('the phone log of attempt', run1);
 
     // Salir: back to Listo; its preview simulates it again.
@@ -791,6 +798,43 @@ async function takeover(variant = 'unsent') {
   }
 }
 
+/** The link drops, as when the wifi cuts out. */
+async function cut(phone) {
+  await phone.evaluate(() => globalThis.simActor.central.current.value.link.close());
+  await phone.waitForFunction(() => globalThis.simActor.central.current.value === null, null, { timeout: 5000 });
+}
+
+/** Reemparejar on the central, and on the phone from its hidden menu. */
+async function backOn(c, phone) {
+  const centralId = await instanceOf(c);
+  const panel = c.locator('.sim-operator');
+  const detail = panel.locator('[data-detail="dev-phone"]');
+  if ((await detail.count()) === 0) await panel.locator('.sim-op-row[data-device="dev-phone"]').click();
+  await detail.getByRole('button', { name: 'Reemparejar' }).click({ timeout: 20000 });
+  const dialog = c.getByRole('dialog', { name: 'Reemparejar Móvil de Ana' });
+  assert.match(await dialog.innerText(), /Sigue en .+\. Al leer este código vuelve a la red como el mismo dispositivo\./);
+  const offer = await offerOf(dialog);
+  step('central: Reemparejar Móvil de Ana with its code');
+
+  // The hidden gesture: hold the corner.
+  const box = await phone.locator('[data-device]').boundingBox();
+  await phone.mouse.move(box.x + box.width - 8, box.y + 8);
+  await phone.mouse.down();
+  await phone.waitForTimeout(2300);
+  await phone.mouse.up();
+  await phone.getByRole('dialog').getByRole('button', { name: /^Reemparejar/ }).click();
+  const overlay = phone.locator('[data-repair]');
+  await overlay.getByLabel('Código del central').fill(offer);
+  await overlay.getByLabel('Código del central').press('Tab');
+  const answer = await overlay.locator('output[data-code]').getAttribute('data-code', { timeout: 10000 });
+  await dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(answer);
+  await dialog.getByRole('button', { name: 'Conectar' }).click();
+  await phone.waitForFunction((id) => globalThis.simActor.central.current.value?.remote.value?.instanceId === id, centralId, { timeout: 15000 });
+  await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  step('phone: code read from its menu; back on the network');
+  return detail;
+}
+
 /**
  * Reemparejar (boards AV, AW): the phone's link drops with the scene
  * playing. The central offers its code from the operator's panel; the phone
@@ -805,35 +849,9 @@ async function rePair() {
     const { c, phone } = await sceneForPhone(browser, errors);
     await phonePlaying(c, phone);
     const run = await phone.evaluate(() => globalThis.simHost.state.run);
-    const centralId = await instanceOf(c);
-    // The link drops, as when the wifi cuts out.
-    await phone.evaluate(() => globalThis.simActor.central.current.value.link.close());
-    await phone.waitForFunction(() => globalThis.simActor.central.current.value === null, null, { timeout: 5000 });
-    const panel = c.locator('.sim-operator');
-    await panel.locator('.sim-op-row[data-device="dev-phone"]').click();
-    const detail = panel.locator('[data-detail="dev-phone"]');
-    await detail.getByRole('button', { name: 'Reemparejar' }).click({ timeout: 20000 });
-    const dialog = c.getByRole('dialog', { name: 'Reemparejar Móvil de Ana' });
-    assert.match(await dialog.innerText(), /Sigue en .+\. Al leer este código vuelve a la red como el mismo dispositivo\./);
-    const offer = await offerOf(dialog);
-    step('central: Reemparejar Móvil de Ana with its code');
-
-    // The hidden gesture: hold the corner.
-    const box = await phone.locator('[data-device]').boundingBox();
-    await phone.mouse.move(box.x + box.width - 8, box.y + 8);
-    await phone.mouse.down();
-    await phone.waitForTimeout(2300);
-    await phone.mouse.up();
-    await phone.getByRole('dialog').getByRole('button', { name: /^Reemparejar/ }).click();
-    const overlay = phone.locator('[data-repair]');
-    await overlay.getByLabel('Código del central').fill(offer);
-    await overlay.getByLabel('Código del central').press('Tab');
-    const answer = await overlay.locator('output[data-code]').getAttribute('data-code', { timeout: 10000 });
-    await dialog.getByRole('textbox', { name: 'Código del dispositivo' }).fill(answer);
-    await dialog.getByRole('button', { name: 'Conectar' }).click();
-    await phone.waitForFunction((id) => globalThis.simActor.central.current.value?.remote.value?.instanceId === id, centralId, { timeout: 15000 });
-    await overlay.waitFor({ state: 'detached', timeout: 5000 });
-    step('phone: code read from its menu; back on the network');
+    await phone.evaluate(() => (globalThis.simMark = globalThis.simHost.state.origin.centralUs));
+    await cut(phone);
+    const detail = await backOn(c, phone);
 
     const state = await phone.evaluate(() => ({ run: globalThis.simHost.state.run, running: globalThis.simHost.state.clock.running }));
     assert.deepEqual(state, { run, running: true });
@@ -843,6 +861,7 @@ async function rePair() {
     const [d, e] = await Promise.all([deviceSceneUs(phone), c.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
     step('same attempt, same scene time (ms), a variable reaches it', Math.round((d - e) / 1000));
     assert.ok(Math.abs(d - e) < 150_000);
+    assert.equal(await phone.evaluate(() => globalThis.simHost.state.origin.centralUs === globalThis.simMark), true, 'it was where the scene is: nothing touched it');
 
     // Board AW: a message the phone dropped for arriving late, sent again from the panel.
     // The laptop's preview sends it, as its button does.
@@ -863,6 +882,85 @@ async function rePair() {
     await dropped.getByRole('button', { name: 'Enviar ahora' }).click();
     await phone.waitForFunction(() => globalThis.simGot.some((e) => e.messageId === 'msg-arrived' && e.from === 'operator'), null, { timeout: 5000 });
     step('dropped message named, Enviar ahora reaches the phone');
+
+    // A transfer that ends while the scene plays does not start it again: the next Reiniciar brings what came.
+    await phone.evaluate(() => {
+      globalThis.simPlaying = globalThis.simHost;
+      const a = globalThis.simActor;
+      const running = a.clockRunning.value;
+      a.clockRunning.value = false;
+      void a.push({ type: 'push', transferId: 't-late', projectId: a.roster.value.projectId, sceneIds: [], files: [], changedOnly: true });
+      a.clockRunning.value = running;
+    });
+    await phone.waitForTimeout(800);
+    assert.equal(await phone.evaluate(() => globalThis.simPlaying === globalThis.simHost), true, 'the scene goes on');
+    step('a transfer that ends while the scene plays leaves it alone');
+
+    // Cut again, and the central stops the scene meanwhile: the phone goes on by itself, and back on the
+    // network it stands where the scene does, with what was done on it (2026-12-30).
+    const gap = async () => {
+      const [x, y] = await Promise.all([deviceSceneUs(phone), c.evaluate(() => globalThis.simEditor.ctx.rehearsal.sceneNow())]);
+      return Math.round((x - y) / 1000);
+    };
+    const running = (on) => phone.waitForFunction((r) => globalThis.simHost.state.clock.running === r, on, { timeout: 5000 });
+    const bar = c.locator('.sim-tl-bar');
+    await phone.evaluate(() => globalThis.simHost.input({ type: 'scroll', elementId: 'e-conv', offset: 77 }));
+    const scrolled = () => phone.evaluate(() => Object.values(globalThis.simHost.state.screenStates).some((s) => s.scroll['e-conv'] === 77));
+    assert.equal(await scrolled(), true);
+    await phone.waitForTimeout(400);
+    await cut(phone);
+    await bar.getByRole('button', { name: 'Parar', exact: true }).click();
+    await phone.waitForTimeout(1000);
+    assert.equal(await phone.evaluate(() => globalThis.simHost.state.clock.running), true, 'without the central it goes on');
+    await backOn(c, phone);
+    await running(false);
+    const still = await gap();
+    assert.ok(Math.abs(still) < 150, `stopped where the scene is: ${still} ms`);
+    assert.equal(await scrolled(), true, 'its own state kept');
+    // The call at 3 s adds one: what the phone had, carried to where the scene stopped, says the same as the laptop's preview.
+    const counted = await phone.evaluate(() => globalThis.simHost.state.vars.values['v-count']);
+    assert.equal(counted, await c.evaluate(() => globalThis.simEditor.ctx.rehearsal.hosts.value.get('dev-laptop').state.vars.values['v-count']), 'its variables too');
+    await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
+    await running(true);
+    const going = await gap();
+    assert.ok(Math.abs(going) < 150, `one clock again: ${going} ms`);
+    step('scene stopped while the phone was cut off: back in step with its own state (ms)', { still, going, counted });
+
+    // The other way: started while it was cut off.
+    await bar.getByRole('button', { name: 'Parar', exact: true }).click();
+    await running(false);
+    await phone.waitForTimeout(400);
+    // Something was on its way: with the link gone it is no longer coming.
+    await phone.evaluate(() => {
+      const a = globalThis.simActor;
+      globalThis.simPlaying = globalThis.simHost;
+      void a.push({ type: 'push', transferId: 't-cut', projectId: a.roster.value.projectId, sceneIds: [], files: [{ path: 'assets/never.bin', hash: 'h', bytes: 10 }], changedOnly: true });
+    });
+    await phone.waitForFunction(() => globalThis.simActor.receiving.value !== null, null, { timeout: 5000 });
+    await cut(phone);
+    await phone.waitForFunction(() => globalThis.simActor.receiving.value === null, null, { timeout: 5000 });
+    assert.equal(await phone.evaluate(() => globalThis.simPlaying === globalThis.simHost), true, 'the scene it plays is not started again');
+    await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
+    await backOn(c, phone);
+    await running(true);
+    const joined = await gap();
+    assert.ok(Math.abs(joined) < 150, `started meanwhile: ${joined} ms`);
+    assert.equal(await scrolled(), true, 'its own state kept');
+    step('scene started while the phone was cut off, a transfer dropped with the link: in step (ms)', joined);
+
+    await phone.evaluate(() => (globalThis.simPlaying = globalThis.simHost));
+    await bar.getByRole('button', { name: 'Parar', exact: true }).click();
+    await running(false);
+    assert.equal(await phone.evaluate(() => globalThis.simPlaying === globalThis.simHost), true, 'stopped halfway, still the same');
+    await bar.getByRole('button', { name: 'Reiniciar', exact: true }).click();
+    await phone.waitForFunction(() => globalThis.simHost !== globalThis.simPlaying && globalThis.simHost?.frame.value, null, { timeout: 5000 });
+    await bar.getByRole('button', { name: 'Iniciar', exact: true }).click();
+    await running(true);
+    // Past the slate: the central's scene time stays at 0 during it.
+    await c.waitForFunction(() => globalThis.simEditor.ctx.rehearsal.sceneNow() > 300_000, null, { timeout: 5000 });
+    const anew = await gap();
+    assert.ok(Math.abs(anew) < 150, `one clock with what came: ${anew} ms`);
+    step('Reiniciar brings what arrived while it played (ms)', anew);
     assert.deepEqual(errors, []);
     console.log('  repair: no errors');
   } finally {

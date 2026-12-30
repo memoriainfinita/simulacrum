@@ -5,11 +5,13 @@
 // state for the replica go to it. Until the central says where the scene
 // stands (`take`) the device waits and takes no clock command.
 import { effect, type ReadonlySignal } from '@preact/signals';
-import { rebaseState, replicaUpdate, resumeFrom, sceneTimeAt, seek, shiftCentral, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
+import { replicaUpdate, sceneTimeAt, shiftCentral, type DeviceState, type Storage, type Transport, type Wire } from '@simulacrum/core';
 import type { ActorHost } from '../actor/host.ts';
 import { noStorage } from '../ports/storage.ts';
 import type { CentralLink } from './centralLink.ts';
 import { trace } from '../dev/trace.ts';
+import { attemptKey } from './attemptLogs.ts';
+import { stateForTake } from './takeState.ts';
 
 /** What reaches the engine from the central. */
 const INPUTS = new Set<Wire['type']>(['clock', 'message', 'variableOp', 'command', 'restartTake']);
@@ -43,6 +45,10 @@ export class DeviceLink {
   private timeOf: { instanceId: string; offsetUs: number } | null = null;
   /** The device's own state the central gave back, for the take that follows. */
   private resume: Extract<Wire, { type: 'resumeState' }> | null = null;
+  /** The attempts the central has put this device in: their log is sent to it, also what is left once they end. */
+  private readonly attempts = new Set<string>();
+  /** Log written while there was no central: sent when there is one again. */
+  private unsent: Extract<Wire, { type: 'log' }>[] = [];
 
   constructor(
     private readonly central: CentralLink,
@@ -65,7 +71,10 @@ export class DeviceLink {
       ...noStorage,
       appendLog: async (_projectId, takeId, run, deviceId, text) => {
         // Before the central says where the scene stands there is no attempt of its to keep.
-        if (record && this.joined) central.send({ type: 'log', takeId, run, deviceId, text });
+        if (!record || !this.attempts.has(attemptKey(takeId, run))) return;
+        const m = { type: 'log', takeId, run, deviceId, text } as const;
+        if (central.current.peek()) central.send(m);
+        else this.unsent.push(m);
       },
     };
     this.base.push(
@@ -76,6 +85,9 @@ export class DeviceLink {
         this.lastStatus = '';
         this.sent = null;
         this.sendStatus();
+        const unsent = this.unsent;
+        this.unsent = [];
+        for (const m of unsent) central.send(m);
       }),
     );
     void this.readBattery();
@@ -87,6 +99,7 @@ export class DeviceLink {
     for (const s of this.stops) s();
     this.stops = [];
     this.joined = false;
+    this.attempts.clear();
     this.sent = null;
     this.timeOf = null;
     if (!host) {
@@ -205,22 +218,21 @@ export class DeviceLink {
     if (!host || host.state.sceneId !== m.sceneId) return;
     const now = host.centralNow();
     const sceneUs = m.clock.running ? sceneTimeAt(m.clock, now) : m.clock.baseUs;
-    const at = Math.max(0, sceneUs);
     // Back after leaving the page (net/rejoin.ts): its own state, as the central's replica had it, carried to now; else from the flow alone.
     const own = this.resume;
     this.resume = null;
-    const mine = own && own.takeId === m.takeId && own.run === m.run && (own.state as unknown as DeviceState).sceneId === m.sceneId;
-    let reached: DeviceState;
-    if (mine) {
-      // To the central instant where its own clock reads the take's scene time now (the take may have paused meanwhile).
-      const left = own.state as unknown as DeviceState;
-      const until = left.clock.running ? left.clock.anchorUs + (at - left.clock.baseUs) : left.centralUs;
-      reached = resumeFrom(host.ctx, left, until).state;
-    } else reached = seek(host.ctx, m.takeId, at).state;
-    const state: DeviceState = { ...rebaseState(reached, now), run: m.run, mode: 'simulation' };
-    // The log of the state left behind is not one of the central's attempts.
+    const left = own && own.takeId === m.takeId && own.run === m.run ? (own.state as unknown as DeviceState) : null;
+    const state = stateForTake(host.ctx, m, left, now);
+    // The attempt it leaves ends here: its log says so, and replace() sends what it still holds.
+    if (this.joined && host.state.clock.running) {
+      const end = Math.max(now, host.state.centralUs);
+      host.inject({ type: 'clock', command: { kind: 'pause', atCentralUs: end }, centralUs: end });
+    }
     this.joined = false;
+    // Before the new state, whose log header carries it.
+    if (m.lateUs !== undefined) host.setLate(m.lateUs);
     host.replace(state);
+    this.attempts.add(attemptKey(m.takeId, m.run));
     this.joined = true;
     if (m.clock.running) {
       // In the slate (scene time below zero) it starts as the central did, so the slate ends together.

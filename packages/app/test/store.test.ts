@@ -72,6 +72,24 @@ describe('editor store', () => {
     expect(store.participant.value!.deviceId).toBe('dev-laptop');
   });
 
+  it('tries again what could not be saved, and says when it still cannot', async () => {
+    let full = true;
+    const saved: Project[] = [];
+    const saveProject = async (_id: string, json: unknown) => {
+      if (full) throw new DOMException('full', 'QuotaExceededError');
+      saved.push(json as Project);
+    };
+    const store = createStore({ project: project(), sceneId: 'scene-1', storage: { saveProject }, ids });
+    store.apply(update(store.project.value, screenRef('s-chat'), { name: 'A' }));
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS + 10);
+    expect(store.saveState.value).toBe('failed');
+    expect(await store.flush()).toBe(false);
+    full = false;
+    expect(await store.flush()).toBe(true);
+    expect(store.saveState.value).toBe('saved');
+    expect(saved.at(-1)!.scenes[0]!.participants[0]!.screens[2]!.name).toBe('A');
+  });
+
   it('saves a moment after the last change', async () => {
     const { store, saved } = setup();
     store.apply(update(store.project.value, screenRef('s-chat'), { name: 'A' }));

@@ -143,6 +143,72 @@ async function run(name, downloads) {
     assert.ok(!(await cardNames(page)).includes('Ensayo'));
     step('Cambiar nombre, and Eliminar after confirming');
 
+    // Without space: said, with nothing half made left behind (2026-12-30).
+    const folders = () =>
+      page.evaluate(async () => {
+        const names = [];
+        for await (const [n] of await (await navigator.storage.getDirectory()).getDirectoryHandle('projects')) names.push(n);
+        return names.sort();
+      });
+    const held = await folders();
+    await page.evaluate(() => {
+      const proto = FileSystemFileHandle.prototype;
+      globalThis.simWritable = proto.createWritable;
+      proto.createWritable = () => Promise.reject(new DOMException('full', 'QuotaExceededError'));
+    });
+    await cardMenu(page, 'Llamada de Marta', 'Duplicar');
+    await page.getByRole('alert').filter({ hasText: 'No queda espacio en este navegador' }).waitFor();
+    assert.deepEqual(await folders(), held, 'no folder left by the copy');
+    const again = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Importar', exact: true }).click();
+    await (await again).setFiles(file);
+    await page.getByRole('alert').filter({ hasText: 'no cabe en el espacio que queda' }).waitFor();
+    assert.deepEqual(await folders(), held, 'no folder left by the import');
+    assert.equal(await cards(page).count(), 2);
+    await page.evaluate(() => {
+      FileSystemFileHandle.prototype.createWritable = globalThis.simWritable;
+      globalThis.simDelete = IDBObjectStore.prototype.delete;
+      IDBObjectStore.prototype.delete = () => {
+        throw new DOMException('no', 'UnknownError');
+      };
+    });
+    await cardMenu(page, 'Llamada de Marta (2)', 'Eliminar');
+    const del = page.getByRole('dialog', { name: 'Eliminar «Llamada de Marta (2)»' });
+    await del.getByRole('button', { name: 'Eliminar', exact: true }).click();
+    await del.getByRole('alert').filter({ hasText: 'No se pudo hacer' }).waitFor();
+    assert.equal(await del.getByRole('button', { name: 'Eliminar', exact: true }).isEnabled(), true);
+    await page.evaluate(() => (IDBObjectStore.prototype.delete = globalThis.simDelete));
+    await page.keyboard.press('Escape');
+    step('no space or a failure: Inicio says so and leaves nothing half made');
+
+    // A change that could not be saved is not left behind: the menu says so and stays; Ctrl+S tries again.
+    await page.locator('.sim-card-open').filter({ has: page.getByText('Llamada de Marta (2)', { exact: true }) }).click();
+    await editorReady(page);
+    await page.evaluate(() => {
+      globalThis.simPut = IDBObjectStore.prototype.put;
+      // As the browser does without space: the transaction is dropped.
+      IDBObjectStore.prototype.put = function () {
+        queueMicrotask(() => {
+          try {
+            this.transaction.abort();
+          } catch {
+            // The other write of the same save did it.
+          }
+        });
+      };
+    });
+    await page.getByRole('button', { name: '+ Pantalla' }).click();
+    await page.waitForFunction(() => globalThis.simEditor.store.saveState.value === 'failed', null, { timeout: 5000 });
+    await menu(page, 'Inicio');
+    await page.getByText('Los últimos cambios no se pudieron guardar').waitFor();
+    assert.ok(projectId(page), 'still in the editor');
+    await page.evaluate(() => (IDBObjectStore.prototype.put = globalThis.simPut));
+    await page.keyboard.press('Control+s');
+    await saved(page);
+    await menu(page, 'Inicio');
+    await homeReady(page);
+    step('an unsaved change keeps the editor open; Ctrl+S saves it');
+
     // A new project: a name and a first device.
     await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
     const dialog = page.getByRole('dialog', { name: 'Nuevo proyecto' });

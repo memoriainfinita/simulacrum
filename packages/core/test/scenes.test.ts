@@ -10,6 +10,7 @@ import { moveToTrash, planRestore, removeFromScene, restore } from '../src/edit/
 import { v2to3 } from '../src/format/v3.ts';
 import { fieldText } from '../src/engine/view.ts';
 import { createContext } from '../src/engine/context.ts';
+import { checkIntegrity } from '../src/format/integrity.ts';
 import { ProjectSchema } from '../src/model/schema.ts';
 import type { IdSource } from '../src/ports.ts';
 import { Driver, marta, phone, S, structuredCloneJson } from './helpers.ts';
@@ -132,5 +133,34 @@ describe('simulation settings', () => {
     const ctx = createContext(p, 'scene-1', 'dev-phone');
     expect(ctx.variables.get('system:battery')!.initial).toBe(12);
     expect(createContext(p, 'scene-1', 'dev-laptop').variables.get('system:battery')!.initial).toBe(p.scenes[0]!.fiction.battery);
+  });
+});
+
+describe('a copied flow brings its orders (2026-12-29)', () => {
+  const withOrder = () => {
+    const p = marta();
+    const scene = p.scenes[0]!;
+    scene.commands.push({ id: 'cmd-x', name: 'X' }, { id: 'cmd-unused', name: 'Unused' });
+    scene.participants.find((x) => x.deviceId === 'dev-phone')!.rules.push({ id: 'r-x', event: { type: 'remoteCommand', commandId: 'cmd-x' }, actions: [] });
+    return p;
+  };
+  const copy = (p: ReturnType<typeof marta>, flows: Parameters<typeof createScene>[1]['flows']) =>
+    ok(createScene(p, { id: 'scene-b', name: 'B', locale: 'es', fiction: p.scenes[0]!.fiction, flows, firstScreenName: 'x' }, ids()));
+
+  it('to a new scene: the ones its rules answer, no others', () => {
+    const p = copy(withOrder(), [{ deviceId: 'dev-phone', from: { sceneId: 'scene-1' } }]);
+    const names = p.scenes[1]!.commands.map((c) => c.id);
+    expect(names).toContain('cmd-x');
+    expect(names).not.toContain('cmd-unused');
+    expect(checkIntegrity(p).filter((n) => n.code === 'brokenReference' && n.params['kind'] !== 'device')).toEqual([]);
+  });
+
+  it('to a scene that already has one with that name: it gets "(2)"', () => {
+    const p = copy(withOrder(), [{ deviceId: 'dev-laptop', from: 'empty' }]);
+    const target = p.scenes[1]!;
+    target.commands.push({ id: 'cmd-other', name: 'X' });
+    const out = ok(addToScene(p, 'scene-b', 'dev-phone', { sceneId: 'scene-1' }, 'x', ids()));
+    expect(out.scenes[1]!.commands.find((c) => c.id === 'cmd-x')).toEqual({ id: 'cmd-x', name: 'X (2)' });
+    expect(checkIntegrity(out).filter((n) => n.code === 'brokenReference' && n.params['kind'] !== 'device')).toEqual([]);
   });
 });

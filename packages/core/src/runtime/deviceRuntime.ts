@@ -35,6 +35,8 @@ interface TakeLog {
 export class DeviceRuntime {
   private readonly logs = new Map<string, TakeLog>();
   private readonly unsubscribe: () => void;
+  /** The write under way: the next one waits for it, so lines keep their order and none is written twice. */
+  private writing: Promise<void> | null = null;
 
   /** `headerWritten`: the log of the current take already exists (resuming). */
   constructor(
@@ -119,16 +121,25 @@ export class DeviceRuntime {
   }
 
   /** Writes the inputs recorded since the last call to each take's log. */
-  async flushLog(): Promise<void> {
+  flushLog(): Promise<void> {
+    const write = this.writing ? this.writing.then(() => this.writeLogs(), () => this.writeLogs()) : this.writeLogs();
+    this.writing = write;
+    const done = () => {
+      if (this.writing === write) this.writing = null;
+    };
+    write.then(done, done);
+    return write;
+  }
+
+  /** What a failed write could not keep stays pending, header included, for the next one. */
+  private async writeLogs(): Promise<void> {
     for (const log of this.logs.values()) {
-      const lines: string[] = [];
-      if (!log.headerWritten) {
-        lines.push(JSON.stringify(log.header));
-        log.headerWritten = true;
-      }
-      lines.push(...log.pending);
-      log.pending = [];
-      if (lines.length) await this.ports.storage.appendLog(this.options.projectId, log.takeId, log.run, this.current.deviceId, lines.join('\n') + '\n');
+      const count = log.pending.length;
+      const lines = [...(log.headerWritten ? [] : [JSON.stringify(log.header)]), ...log.pending];
+      if (lines.length === 0) continue;
+      await this.ports.storage.appendLog(this.options.projectId, log.takeId, log.run, this.current.deviceId, lines.join('\n') + '\n');
+      log.headerWritten = true;
+      log.pending.splice(0, count);
     }
   }
 

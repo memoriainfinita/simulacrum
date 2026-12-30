@@ -57,6 +57,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
 - El estado es JSON plano, y es lo que se guarda como instantánea.
 - Orden de evaluación de reglas: notificación, elemento, pantalla, dispositivo. Corren todas las que cumplen su condición. La que navega (ir a pantalla, volver, cerrar popup) corta el resto del evento, aunque termina sus propias acciones. "Volver" sin adónde ir y "Cerrar popup" sin popup no navegan y no cortan.
 - Los eventos encadenados pasan por una cola, con límite de profundidad de 32 y aviso `chainLimit`. El límite cubre también las cadenas que pasan por un temporizador del mismo instante: un sonido de duración 0 cuyo fin lo vuelve a reproducir se corta en el límite.
+- La cadena sigue de un dispositivo a otro (desde el formato 6): los mensajes y las escrituras de variables llevan su profundidad (`depth`), así que dos dispositivos que se responden sin fin se paran en el mismo límite, en el cálculo y en vivo.
 - Los eventos que no son toques llegan a los elementos y a la pantalla del popup, luego a los de la pantalla de debajo, y después al dispositivo. Los niveles se leen al procesar cada evento de la cola, no al encolarlo: una regla que escribe una variable y luego navega no hace correr las reglas de la pantalla que deja. "Pantalla mostrada" no salta si se ha salido ya de esa pantalla.
 - Popup:
   - uno a la vez;
@@ -102,8 +103,8 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
 - Una operación repetida (mismo dispositivo y secuencia) se ignora.
 - Compactación: cada variable guarda solo las operaciones desde su última escritura; lo anterior ya no cuenta. Una operación que llega tarde y es anterior a esa escritura se ignora, porque la escritura la taparía. El valor es el mismo que con la lista entera, y la lista no crece sin límite en una toma larga.
 - "Variable cambia" salta con las escrituras de otros dispositivos solo si cambia el valor final.
-- Batería, cobertura y wifi son variables `system:*` de cada dispositivo. Toman su valor inicial de la hora de la ficción, o del propio del participante en esa escena (`participant.system`, desde el formato 3), y no se difunden a la red.
-- Los mensajes llevan el instante de envío en hora del central. Se descartan si llegan con más de 2 s de retraso, con el aviso `messageDropped` y `reason: late`.
+- Batería, cobertura y wifi son variables `system:*` de cada dispositivo. Toman su valor inicial de la hora de la ficción, o del propio del participante en esa escena (`participant.system`, desde el formato 3), y no se difunden a la red. Una regla no puede sacarlas de su rango (batería 0–100, cobertura 0–4, wifi 0–3): la escritura guarda el valor recortado.
+- Los mensajes llevan el instante de envío en hora del central. Se descartan si llegan con más retraso del que se fija en Ajustes (1, 2 o 5 s; `maxMessageDelayUs`, 2 s por defecto), con el aviso `messageDropped` y `reason: late`.
 - Un mensaje repetido (mismo origen y secuencia) se ignora.
 
 ## Modelo y formato
@@ -127,9 +128,10 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - `reservedId`: variable del usuario con el prefijo `system:`.
 - Ningún aviso bloquea la carga.
 - Migraciones encadenadas de n a n+1. Migrar un proyecto migra también las líneas de sus registros.
-- Versiones: `FORMAT_VERSION = 4` y `ENGINE_VERSION = 1`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
+- Versiones: `FORMAT_VERSION = 6` y `ENGINE_VERSION = 2`. La migración de 1 a 2 (`format/v2.ts`, 2026-12-01) pasa el leído de cada mensaje a `readWhen` de su conversación (`sent` si alguno estaba leído, si no `never`), también en la papelera.
 - La migración de 2 a 3 (`format/v3.ts`, 2026-12-01, bloque 9) rellena los campos nuevos, también en la papelera: en la simulación de cada dispositivo, `hiddenGesture.sizePx` 64 (en coordenadas del perfil), `flashUs` 120000, `scripted` activada y `autoStartDelayUs` 0; en la hora de la ficción, `carrier` vacío (el operador de red, que la barra de estado muestra solo si tiene texto). `participant.system` (batería, cobertura y wifi propios del dispositivo en la escena) es opcional y no se rellena.
 - La migración de 3 a 4 (`format/v4.ts`, 2026-12-01, bloque 10) añade `recordInputs` a cada escena, activado, también en la papelera. La papelera admite tomas (`kind: 'take'`, con la escena de origen).
+- La migración de 5 a 6 (`format/v6.ts`, 2026-12-29) no cambia el proyecto: sube la versión porque cambian el motor (profundidad de cadena entre dispositivos, rango de las variables del sistema, escritura libre que se vacía al enviar también en un campo) y los mensajes entre dispositivos.
 
 ## Registro, instantánea y runtime
 
@@ -138,6 +140,9 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
 - `parseLog` devuelve `engineDiffers` cuando el registro es de otra versión del motor: la repetición puede no coincidir con lo rodado.
 - `replayFrames` reproduce fotograma a fotograma para la exportación.
 - Huella del flujo (`log/fingerprint.ts`): `flowFingerprint` resume lo que el motor lee para ese dispositivo (su flujo, los ajustes de la escena, el estado inicial de la toma y los medios que usa), sin los nombres de pantallas, reglas, elementos y dispositivo, ni la lista de grabaciones. `checkLogFlow` da `logProjectChanged` si el flujo cambió después de grabar: la repetición ya no daría lo rodado. Detecta cambios; no es un hash criptográfico. No cubre el contenido del paquete de sistema, que vive fuera de `project.json`.
+- La huella solo cuenta lo que afecta al dispositivo (sus mensajes, su claqueta, su pantalla de inicio en la toma) y no el hueco de la cámara (`cutout`), así que sale igual del proyecto entero que de la parte que recibe un aparato (2026-12-29). `flowMatches` acepta también las huellas anteriores a esa fecha.
+- La cabecera lleva el retraso admitido a los mensajes (`lateUs`, 2026-12-30): `optionsOf` da las opciones del motor con las que repetir el registro, y sin él valen 2 s. Con dispositivos reales lo fija el central y viaja en `take`.
+- `exportSpan`: el 00:00 es el del Iniciar que llega a pasar la claqueta; uno parado durante ella no cuenta, y un intento que no pasa de ella no se puede exportar.
 - Instantánea: estado completo, con hora del central y de pared leídas al guardarla. Al reanudar, el instante se recalcula con `wall()`. Una instantánea de otra versión no se reanuda.
 - `presentation` da los efectos que ponen la salida donde está el estado: sonidos y vídeos desde su posición, tema, brillo y notificación. Se usan al reanudar y al saltar a un instante.
 - `DeviceRuntime`:
@@ -145,7 +150,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - sella cada entrada con la hora del central, sin bajar de la última procesada: si el desfase se corrige hacia atrás, el registro guarda el instante que usó el motor;
   - traduce los `Wire` recibidos en entradas;
   - envía mensajes y operaciones de variables por `Transport`;
-  - escribe el registro con `flushLog()`, uno por intento: un reinicio completo (otro `run`, de la misma toma o de otra) abre un registro nuevo con su propia cabecera, y la entrada del reinicio queda en el anterior;
+  - escribe el registro con `flushLog()`, uno por intento: un reinicio completo (otro `run`, de la misma toma o de otra) abre un registro nuevo con su propia cabecera, y la entrada del reinicio queda en el anterior; las escrituras van de una en una, y lo que una fallida no guardó, cabecera incluida, espera a la siguiente;
   - escribe la instantánea con `saveSnapshot()`;
   - al reanudar, primero se pone al día con lo que venció mientras estaba cerrado; de eso solo salen los mensajes, las variables y los avisos, y después aplica `presentation`.
 - Ensayo del editor (bloque 10): `rebaseState` (`engine/seek.ts`) lleva un estado buscado con `seekScene`, con el reloj parado, al reloj monótono real (desplaza el instante del central, el origen, las operaciones de variables y el ancla del reloj). `shiftLog` desplaza un registro entero en el tiempo del central, órdenes de reloj, variables y envíos incluidos, para reproducirlo en vivo; `firstStartUs` da su primer Iniciar. `DeviceRuntime.inject` procesa una entrada de un registro con su propio instante, sin bajar del último procesado.
@@ -159,7 +164,7 @@ Revisado el 2026-11-25: errores y huecos arreglados con las recomendaciones que 
   - Las reglas sin flecha propia (no navegan, solo vuelven o cierran popup, o solo lanzan una notificación) van como insignias.
   - También señala las pantallas inalcanzables.
 - `mapPositions`: la posición guardada de cada pantalla (`Screen.map`, decidido el 2026-11-26), o, sin ella, a un paso a la derecha de la anterior de la lista. La posición no entra en la huella del flujo.
-- `deriveTimeline`: ejecuta el motor sin entradas hasta un horizonte. Da las pantallas (la última abierta queda "hasta toque") y los tramos de sonido, también los que empiezan y acaban en el mismo instante (duración 0 o parados al momento).
+- `deriveTimeline`: ejecuta el motor sin entradas hasta un horizonte. Da las pantallas (la última abierta queda "hasta toque") y los tramos de sonido, también los que empiezan y acaban en el mismo instante (duración 0 o parados al momento). Se corta a los 20.000 instantes (`MAX_INSTANTS`) y lo dice con `truncated`, igual que el cálculo de la escena entera.
 - `deriveSceneTimeline` y `seekScene` (`analysis/scene.ts`): toda la escena a la vez, sin entradas. Los mensajes y las variables que mandan las señales de tiempo llegan a los demás dispositivos en su instante. Dan la línea de tiempo de cada dispositivo, la pista de variables y el salto a un instante con los efectos de `presentation`. `seek` sigue sirviendo para un dispositivo solo.
 - `conversationRules`: la vista de solo lectura del grupo "De Conversación".
 
@@ -193,8 +198,8 @@ Diseño aprobado por mykl el 2026-11-25.
   - Del proyecto mismo solo se edita el nombre (`{kind:'project'}`).
   - Escenas, pantallas, dispositivos, medios y paquetes no se quitan con `remove`: van a la papelera (`useTrash`). La última escena no va a la papelera (`lastScene`).
   - Duplicar pantalla, elemento o regla da ids nuevos a todo lo copiado y apunta a las copias las referencias internas; una escena copiada conserva los ids de dentro, que son únicos por escena, salvo los de sus tomas, que son nuevos y sin grabaciones (los registros se guardan por id de toma). Un nombre repetido pasa a «(2)» (`uniqueName`).
-  - `createScene` (AT): cada dispositivo con mapa vacío o con su flujo copiado de otra escena; variables y mensajes copiados de otra escena si se pide. Un flujo copiado se trae además las variables y los mensajes que usa y que la escena nueva no tenga.
-  - `addToScene` (AT): un dispositivo del proyecto entra en una escena con mapa vacío o con su flujo copiado de otra, con las variables y mensajes que use; un dispositivo que ya está se rechaza (`alreadyInScene`).
+  - `createScene` (AT): cada dispositivo con mapa vacío o con su flujo copiado de otra escena; variables y mensajes copiados de otra escena si se pide. Un flujo copiado se trae además las variables, los mensajes y las órdenes que usa y que la escena nueva no tenga; si el nombre ya está, entra con "(2)".
+  - `addToScene` (AT): un dispositivo del proyecto entra en una escena con mapa vacío o con su flujo copiado de otra, con las variables, mensajes y órdenes que use; un dispositivo que ya está se rechaza (`alreadyInScene`).
   - `setDeviceType` (`device.ts`, AF): cambia el tipo y ajusta lo que depende de él (teclado emulado, sin respuesta a toques en un monitor, la vibración pasa a destello fuera de móvil y tableta). Las reglas que dejan de funcionar no se tocan: dan `eventNotForDevice`.
   - `resizeDevice` (`device.ts`, AF): cambia resolución y orientación del perfil; con "ajustar", escala en el mismo paso los marcos y los puntos de las zonas libres de todas las escenas, cada eje por su lado.
   - `createDevice` (AF): el dispositivo y su flujo en la escena que se edita, con mapa vacío o copiando el flujo de otro dispositivo en cada escena donde esté; un solo paso.

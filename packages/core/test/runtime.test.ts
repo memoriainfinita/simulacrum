@@ -291,4 +291,29 @@ describe('DeviceRuntime', () => {
     operator.send({ type: 'command', deviceId: 'dev-phone', commandId: 'cmd-hangup' });
     expect(r.state.screen.id).toBe('s-lock');
   });
+
+  it('keeps what a failed write could not save, header included, and writes nothing twice when two meet', async () => {
+    const clock = new FakeClock();
+    const ctx = phone();
+    const io = ports(clock, new Bus().endpoint('phone'));
+    const write = io.storage.appendLog.bind(io.storage);
+    let fail = true;
+    io.storage.appendLog = async (...a) => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      if (fail) throw new Error('quota');
+      return write(...a);
+    };
+    const r = new DeviceRuntime(ctx, createDeviceState(ctx, { centralUs: 0, takeId: 'take-1', autoStart: true }), io, { projectId: 'p', offsetUs: 0 });
+    const move = (x: number) => (clock.tick(S), r.input({ type: 'pointerMove', x, y: 0 }));
+    move(1);
+    await expect(r.flushLog()).rejects.toThrow('quota');
+    fail = false;
+    move(2);
+    const first = r.flushLog();
+    move(3);
+    await Promise.all([first, r.flushLog()]);
+    const parsed = parseLog((await io.storage.readLog('p', 'take-1', 0, 'dev-phone'))!);
+    if (parsed.status !== 'ok') throw new Error(parsed.status);
+    expect(parsed.log.inputs.map((i) => (i.type === 'pointerMove' ? i.x : null))).toEqual([1, 2, 3]);
+  });
 });

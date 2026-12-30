@@ -121,6 +121,8 @@ export function opfsMediaStore(projectId: string, root = 'projects'): MediaStore
       return out;
     },
     async remove(path) {
+      // Written again later (a device sent it anew), it has another URL.
+      cache.delete(path);
       const { dirs, name } = split(path);
       try {
         await (await dir(dirs, false)).removeEntry(name);

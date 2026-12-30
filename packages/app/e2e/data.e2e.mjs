@@ -403,6 +403,18 @@ async function run(name) {
     assert.equal(p.scenes[0].fiction.battery, 80);
     step('project and files kept across a reload; the sweep keeps fresh files');
 
+    // Take logs: writes that meet keep every line, in order (2026-12-29).
+    const kept = await page.evaluate(async () => {
+      const { logStorage, removeLogs } = await import('/src/ports/storage.ts');
+      const lines = Array.from({ length: 20 }, (_, i) => `line ${i}\n`);
+      await Promise.all(lines.map((l) => logStorage.appendLog('e2e-logs', 'take-x', 0, 'dev-x', l)));
+      const text = await logStorage.readLog('e2e-logs', 'take-x', 0, 'dev-x');
+      await removeLogs('e2e-logs', ['take-x']);
+      return text === lines.join('');
+    });
+    assert.equal(kept, true);
+    step('twenty log writes at once keep every line');
+
     // Narrow panel: filters become chips.
     const direction = () => page.evaluate(() => getComputedStyle(document.querySelector('.sim-media-filters')).flexDirection);
     await page.evaluate(() => (document.querySelector('.sim-media').style.width = '900px'));

@@ -7,7 +7,7 @@
 // from the state it reports. Its log arrives here and is kept with the mark
 // "Dispositivo". The operator's panel reads and drives all this.
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
-import { applyReplica, update, type DeviceState, type Notice, type Value, type Wire } from '@simulacrum/core';
+import { applyReplica, notice, update, type DeviceState, type Notice, type Value, type Wire } from '@simulacrum/core';
 import type { ShootState } from '../actor/shoot.tsx';
 import { ActorHost } from '../actor/host.ts';
 import type { Rehearsal, TakePoint } from '../editor/rehearsal.ts';
@@ -20,6 +20,9 @@ import type { CentralNet } from './central.ts';
 import type { Deliveries } from './delivery.ts';
 import type { PeerSession } from './peer.ts';
 import { trace } from '../dev/trace.ts';
+import { settings } from '../settings.ts';
+import { AttemptLogs, attemptKey } from './attemptLogs.ts';
+import { isThere, ownState } from './takeState.ts';
 
 export type DeviceStatus = Extract<Wire, { type: 'status' }>;
 
@@ -30,7 +33,7 @@ export interface LiveDevice {
 
 const NOTICES_KEPT = 30;
 
-export const takeMessage = (p: TakePoint): Wire => ({ type: 'take', sceneId: p.sceneId, takeId: p.takeId, run: p.run, clock: { running: p.clock.running, baseUs: p.clock.baseUs, anchorUs: p.clock.anchorUs } });
+export const takeMessage = (p: TakePoint, lateUs: number): Wire => ({ type: 'take', sceneId: p.sceneId, takeId: p.takeId, run: p.run, clock: { running: p.clock.running, baseUs: p.clock.baseUs, anchorUs: p.clock.anchorUs }, lateUs });
 
 export class LiveStage {
   /** deviceId → what its real device last said. */
@@ -65,12 +68,14 @@ export class LiveStage {
   /** `to:messageId` → the envelope last carried to the real devices. */
   private readonly envelopes = new Map<string, Extract<Wire, { type: 'message' }>['envelope']>();
   private wasLive: ReadonlySet<string> = new Set();
-  /**
-   * deviceId → the take and run it was last told, how many times, and whether
-   * from 00:00 paused. Each `take` gives the device a new runtime and a new log
-   * header: its log is kept only when it holds the whole attempt, once.
-   */
-  private told = new Map<string, { key: string; times: number; fromStart: boolean }>();
+  /** Which of the devices' logs are kept here. */
+  private readonly logs = new AttemptLogs();
+  /** Devices whose log could not be written here: told once each. */
+  private readonly logFailed = new Set<string>();
+  /** deviceId → the session it last said it was playing on. */
+  private readonly playedOn = new Map<string, PeerSession>();
+  /** Back on another session while playing: whether it is where the scene is, once its replica comes. */
+  private readonly toCheck = new Set<string>();
   private recordedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -84,11 +89,18 @@ export class LiveStage {
     rehearsal.bus.out = (m) => {
       if (m.type === 'message' || m.type === 'variableOp') this.toLive(m, null);
     };
+    let attempt: string | null = null;
     this.stops.push(
       rehearsal.onNet((e) => {
         if (!this.linked.peek()) return;
         if (e.kind === 'clock') return this.toActors({ type: 'clock', command: e.command });
         for (const s of this.actorSessions()) this.sendTake(s, e.point);
+      }),
+      effect(() => {
+        const a = rehearsal.attempt.value;
+        const now = a ? attemptKey(a.takeId, a.run) : null;
+        if (attempt !== null && attempt !== now) this.logs.ended(attempt, performance.now());
+        attempt = now;
       }),
       effect(() => {
         for (const s of this.net.peers.value) {
@@ -128,6 +140,8 @@ export class LiveStage {
    */
   seed(deviceIds: readonly string[]): void {
     for (const id of deviceIds) {
+      const session = this.deliveries.sessionOf(id);
+      if (session) this.playedOn.set(id, session);
       this.patch(id, { status: { type: 'status', deviceId: id, state: 'simulation', screenId: null, battery: null, charging: null } });
       this.deliveries.sessionOf(id)?.send({ type: 'replicaRequest', deviceId: id });
     }
@@ -191,21 +205,38 @@ export class LiveStage {
   }
 
   private sendTake(session: PeerSession, point: TakePoint): void {
-    session.send(takeMessage(point));
+    session.send(takeMessage(point, settings.peek().lateDropMs * 1000));
     const remote = session.remote.peek();
     const deviceId = remote ? this.net.deviceOf(remote.instanceId)?.id : undefined;
     if (!deviceId || this.devices.peek()[deviceId]?.status?.state !== 'simulation') return;
-    const key = `${point.takeId}#${point.run}`;
-    const before = this.told.get(deviceId);
-    const fromStart = !point.clock.running && point.clock.baseUs === 0;
-    this.told.set(deviceId, before?.key === key ? { key, times: before.times + 1, fromStart: before.fromStart } : { key, times: 1, fromStart });
+    // A new take is an answer to any doubt about where the device is.
+    this.toCheck.delete(deviceId);
+    const key = attemptKey(point.takeId, point.run);
+    const recording = this.rehearsal.attempt.peek();
+    const whole = recording !== null && attemptKey(recording.takeId, recording.run) === key && !point.clock.running && point.clock.baseUs === 0;
+    this.logs.told(deviceId, key, whole, performance.now());
   }
 
-  /** A device's log is kept when it is of the attempt being recorded and the device played all of it. */
-  private keeps(deviceId: string, takeId: string, run: number): boolean {
-    const attempt = this.rehearsal.attempt.peek();
-    const told = this.told.get(deviceId);
-    return attempt !== null && attempt.takeId === takeId && attempt.run === run && told?.key === `${takeId}#${run}` && told.times === 1 && told.fromStart;
+  /**
+   * A device that lost its link while it played went on by itself: if the
+   * scene was stopped, started or moved meanwhile, it is told where it stands,
+   * with its own state when that is not past it. If not, nothing touches it.
+   */
+  private check(deviceId: string, session: PeerSession, state: DeviceState): void {
+    this.toCheck.delete(deviceId);
+    const left = this.left.get(deviceId);
+    this.left.delete(deviceId);
+    if (!this.linked.peek()) return;
+    const point = this.rehearsal.point();
+    const now = browserClock.monotonic();
+    if (isThere(state, point, now)) return;
+    this.giveBack(session, deviceId, ownState([state, left], point, now));
+    this.sendTake(session, point);
+  }
+
+  /** The device's own state, for the take that follows. */
+  private giveBack(session: PeerSession, deviceId: string, own: DeviceState | null): void {
+    if (own) session.send({ type: 'resumeState', deviceId, takeId: own.takeId, run: own.run, state: own as unknown as Record<string, unknown> });
   }
 
   private toActors(m: Wire): void {
@@ -225,6 +256,10 @@ export class LiveStage {
     this.devices.value = { ...all, [deviceId]: { ...before, ...change } };
   }
 
+  private note(deviceId: string, n: Notice): void {
+    this.patch(deviceId, { notices: [...(this.devices.peek()[deviceId]?.notices ?? []).slice(-(NOTICES_KEPT - 1)), n] });
+  }
+
   private receive(session: PeerSession, m: Wire): void {
     const remote = session.remote.peek();
     const deviceId = remote ? this.net.deviceOf(remote.instanceId)?.id : undefined;
@@ -234,15 +269,22 @@ export class LiveStage {
         if (m.deviceId !== deviceId) return;
         const was = this.devices.peek()[deviceId]?.status?.state;
         this.patch(deviceId, { status: m });
+        const before = this.playedOn.get(deviceId);
+        if (m.state === 'simulation') this.playedOn.set(deviceId, session);
+        else this.playedOn.delete(deviceId);
+        if (m.state === 'simulation' && was === 'simulation' && before !== undefined && before !== session) {
+          this.toCheck.add(deviceId);
+          session.send({ type: 'replicaRequest', deviceId });
+        }
         // Entering: where the scene stands, and its first full replica.
         if (m.state === 'simulation' && was !== 'simulation') {
+          this.logs.entered(deviceId);
           if (this.linked.peek()) {
             const point = this.rehearsal.point();
             const left = this.left.get(deviceId);
             this.left.delete(deviceId);
             // Back in the attempt it left: its own state first, which the take that follows carries to now.
-            if (left && left.sceneId === point.sceneId && left.takeId === point.takeId && left.run === point.run)
-              session.send({ type: 'resumeState', deviceId, takeId: left.takeId, run: left.run, state: left as unknown as Record<string, unknown> });
+            this.giveBack(session, deviceId, ownState([left], point, browserClock.monotonic()));
             this.sendTake(session, point);
           }
           session.send({ type: 'replicaRequest', deviceId });
@@ -259,16 +301,25 @@ export class LiveStage {
         }
         this.states.set(deviceId, next);
         void this.showReplica(deviceId, next.state);
+        if (m.full && this.toCheck.has(deviceId)) this.check(deviceId, session, next.state);
         return;
       }
       case 'log':
         // Read-only (another tab holds the project): this editor keeps no takes, as with its previews.
-        if (m.deviceId !== deviceId || this.store.readOnly.peek() || !this.keeps(deviceId, m.takeId, m.run)) return;
-        void logStorage.appendLog(this.store.project.peek().id, m.takeId, m.run, m.deviceId, m.text).then(() => {
-          // The takes list reads the logs again, once the burst is in.
-          clearTimeout(this.recordedTimer);
-          this.recordedTimer = setTimeout(() => this.rehearsal.recorded.value++, 300);
-        });
+        if (m.deviceId !== deviceId || this.store.readOnly.peek() || !this.logs.takes(deviceId, attemptKey(m.takeId, m.run), m.text, performance.now())) return;
+        void logStorage.appendLog(this.store.project.peek().id, m.takeId, m.run, m.deviceId, m.text).then(
+          () => {
+            this.logFailed.delete(deviceId);
+            // The takes list reads the logs again, once the burst is in.
+            clearTimeout(this.recordedTimer);
+            this.recordedTimer = setTimeout(() => this.rehearsal.recorded.value++, 300);
+          },
+          () => {
+            if (this.logFailed.has(deviceId)) return;
+            this.logFailed.add(deviceId);
+            this.note(deviceId, notice('logNotSaved'));
+          },
+        );
         return;
       case 'calibration': {
         // The profile a device measured (AK), kept in the project as an edit that can be undone.
@@ -290,7 +341,7 @@ export class LiveStage {
       }
       case 'notice':
         if (m.deviceId !== deviceId) return;
-        this.patch(deviceId, { notices: [...(this.devices.peek()[deviceId]?.notices ?? []).slice(-(NOTICES_KEPT - 1)), { code: m.code, params: m.params } as Notice] });
+        this.note(deviceId, { code: m.code, params: m.params } as Notice);
         return;
       case 'message':
       case 'variableOp':

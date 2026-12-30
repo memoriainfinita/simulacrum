@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { ANY_SCREEN, flowMap } from '../src/analysis/map.ts';
 import { deriveSceneTimeline, seekScene } from '../src/analysis/scene.ts';
 import { seek } from '../src/engine/seek.ts';
-import { conversationView, frameView, renderText } from '../src/engine/view.ts';
+import { conversationView, fieldText, frameView, renderText } from '../src/engine/view.ts';
 import { loadProject } from '../src/format/load.ts';
 import { checkIntegrity } from '../src/format/integrity.ts';
-import type { Project } from '../src/model/schema.ts';
+import type { Action, Project } from '../src/model/schema.ts';
+import { createContext } from '../src/engine/context.ts';
+import { flowFingerprint, flowMatches } from '../src/log/fingerprint.ts';
 import { projectForActor } from '../src/protocol/control.ts';
 import { projectChain } from '../src/format/versions.ts';
 import { nextWake } from '../src/engine/step.ts';
@@ -317,5 +319,80 @@ describe('whole scene', () => {
     expect(r['dev-laptop']!.state.vars.values['v-count']).toBe(1);
     expect(r['dev-phone']!.state.clock.running).toBe(false);
     expect(r['dev-phone']!.effects).toEqual([{ type: 'playSound', key: 1, mediaId: 'm-ring', offsetUs: 7 * S, loop: true }]);
+  });
+});
+
+describe('system variables stay in their range (2026-12-29)', () => {
+  const after = (actions: Action[]) => {
+    const p = marta();
+    p.scenes[0]!.participants[0]!.rules.push({ id: 'r-sys', event: { type: 'key', combo: { key: 'x', ctrl: false, alt: false, shift: false, meta: false } }, actions });
+    const d = new Driver(phone(p));
+    d.at(S);
+    d.key(2 * S, 'x');
+    return d.state.vars.values;
+  };
+
+  it('a rule that subtracts too much stops at 0, and at the top when it adds', () => {
+    expect(after([{ type: 'incrementVariable', variableId: 'system:battery', by: -500 }])['system:battery']).toBe(0);
+    expect(after([{ type: 'incrementVariable', variableId: 'system:battery', by: 500 }])['system:battery']).toBe(100);
+    expect(after([{ type: 'setVariable', variableId: 'system:signal', value: 9 }])['system:signal']).toBe(4);
+    expect(after([{ type: 'setVariable', variableId: 'system:wifi', value: -1 }])['system:wifi']).toBe(0);
+  });
+
+  it('counts from the limit afterwards', () => {
+    const add = (by: number): Action => ({ type: 'incrementVariable', variableId: 'system:battery', by });
+    expect(after([add(-500), add(7)])['system:battery']).toBe(7);
+  });
+});
+
+describe('free typing in a field (2026-12-29)', () => {
+  it('leaves the field empty once sent', () => {
+    const p = marta();
+    p.devices.find((x) => x.id === 'dev-phone')!.simulation.scripted = false;
+    const part = p.scenes[0]!.participants.find((x) => x.deviceId === 'dev-phone')!;
+    const start = part.screens.find((x) => x.id === part.startScreenId)!;
+    const like = p.scenes[0]!.participants.flatMap((x) => x.screens.flatMap((q) => q.elements)).find((e) => e.type === 'conversation' || e.type === 'field')!;
+    start.elements.push({ id: 'e-free', name: 'free', frame: like.frame, rules: [], type: 'field', script: '' } as never);
+    const d = new Driver(phone(p));
+    d.at(S);
+    d.tap(S + 1, 'e-free');
+    for (const k of ['h', 'i']) d.key(S + 2, k);
+    expect(fieldText(d.ctx, d.state, 'e-free')).toBe('hi');
+    d.key(S + 3, 'Enter');
+    expect(fieldText(d.ctx, d.state, 'e-free')).toBe('');
+  });
+});
+
+describe('fingerprint of a real device (2026-12-29)', () => {
+  const scene3 = () => {
+    const p = marta();
+    const scene = p.scenes[0]!;
+    // A slate on both devices and a message the phone has no part in.
+    scene.slate = { ...scene.slate, enabled: true, deviceIds: scene.participants.map((x) => x.deviceId) };
+    scene.messages.push({ id: 'other', name: 'other', from: 'dev-laptop', to: 'dev-tv' });
+    scene.takes[0]!.initial.startScreens['dev-laptop'] = 's-desk';
+    return p;
+  };
+  const print = (p: Project) => flowFingerprint(createContext(p, 'scene-1', 'dev-phone'), 'take-1');
+
+  it('is the same from its part of the project as from the whole project', () => {
+    const p = scene3();
+    expect(print(projectForActor(p, 'dev-phone', ['scene-1']))).toBe(print(p));
+  });
+
+  it('does not change with the cutout the device measures, but does with its own slate', () => {
+    const p = scene3();
+    const before = print(p);
+    p.devices.find((x) => x.id === 'dev-phone')!.cutout = { top: 30, right: 0, bottom: 0, left: 0 };
+    expect(print(p)).toBe(before);
+    p.scenes[0]!.slate.deviceIds = ['dev-laptop'];
+    expect(print(p)).not.toBe(before);
+  });
+
+  it('a log recorded before, from the whole project or from its part, still matches', () => {
+    // Hashes the version before gave for this same scene.
+    const ctx = createContext(scene3(), 'scene-1', 'dev-phone');
+    for (const flow of ['0dd1d7fd5dc958', '13659d7549b439']) expect(flowMatches(ctx, { takeId: 'take-1', flow })).toBe(true);
+    expect(flowMatches(ctx, { takeId: 'take-1', flow: '00000000000000' })).toBe(false);
   });
 });
